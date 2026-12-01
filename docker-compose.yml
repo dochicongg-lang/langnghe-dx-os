@@ -110,7 +110,7 @@ services:
     command: start-dev --import-realm
     mem_limit: 512m
     environment:
-      JAVA_OPTS_APPEND: "-Xms128m -Xmx384m -XX:+UseSerialGC"
+      JAVA_OPTS_APPEND: "-Xms128m -Xmx384m"
       # Issuer của token luôn là KC_HOSTNAME dù APISIX gọi qua http://keycloak:8080 (backchannel động)
       # Mặc định trang đăng nhập nằm CÙNG gốc với giao diện (cổng 3000): Next chuyển tiếp /realms/<realm>/* và /resources/* sang Keycloak (xem frontend/next.config.ts),
       # nên người dùng không thấy địa chỉ đổi sang cổng 8080. Muốn như cũ (Keycloak ở cổng riêng): đặt KC_HOSTNAME_URL=http://localhost:8080 trong .env.
@@ -342,7 +342,14 @@ services:
 
   # ---- Tầng 2 (Giao diện Next.js) ----
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        PUBLIC_API_PROXY_TARGET: http://apisix:9080
+        KEYCLOAK_PROXY_TARGET: http://keycloak:8080
+        NEXT_PUBLIC_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+        NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_WEB_CLIENT_ID:-dxos-web}
+        NEXT_PUBLIC_IOT_BUCKET: ${IOT_BUCKET:-dxos-iot}
     image: dxos/frontend:local
     container_name: dxos-frontend
     restart: unless-stopped
@@ -352,7 +359,7 @@ services:
       KEYCLOAK_PROXY_TARGET: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM}
       NEXT_PUBLIC_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
-      NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+      NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_WEB_CLIENT_ID:-dxos-web}
       NEXT_PUBLIC_IOT_BUCKET: ${IOT_BUCKET:-dxos-iot}
     depends_on:
       apisix:

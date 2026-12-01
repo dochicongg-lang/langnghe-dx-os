@@ -239,7 +239,7 @@ curl -fsS -X PUT "$ADMIN/routes/s3" -H "X-API-KEY: $APISIX_ADMIN_KEY" -d @- <<JS
 {
   "name": "s3-sts",
   "uri": "/*",
-  "hosts": ["s3.localhost", "apisix"],
+  "hosts": ["s3.localhost"],
   "plugins": {
     ${AUDIT_LOGGER},
     "serverless-pre-function": { "phase": "rewrite", "functions": ["return function(conf, ctx) local a = ngx.req.get_uri_args(); if a['retention'] ~= nil or a['legal-hold'] ~= nil or a['object-lock'] ~= nil or ngx.req.get_headers()['x-amz-bypass-governance-retention'] ~= nil then return 403, {error = 'Khong duoc phep thay doi khoa/giu du lieu (Object Lock) qua cong nay'} end; local p = ngx.var.uri or ''; if p == '/${DOCS_BUCKET}' or p:find('/${DOCS_BUCKET}/', 1, true) == 1 then return 403, {error = 'Kho tep dinh kem chi truy cap qua API nghiep vu'} end; if p == '/${ANCHOR_BUCKET}' or p:find('/${ANCHOR_BUCKET}/', 1, true) == 1 then return 403, {error = 'Kho ban neo chi truy cap qua API nghiep vu'} end; if p == '/${LAKE_BUCKET}' or p:find('/${LAKE_BUCKET}/', 1, true) == 1 then return 403, {error = 'Ho du lieu chi truy cap qua API phan tich'} end end"] }
