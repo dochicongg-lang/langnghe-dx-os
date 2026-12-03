@@ -4,7 +4,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Logo from "@/components/Logo";
+import PublicFooter from "@/components/PublicFooter";
+import PublicHeader from "@/components/PublicHeader";
 import ProductImage from "@/components/ProductImage";
 import { SkeletonGrid } from "@/components/Skeleton";
 
@@ -67,42 +68,25 @@ export default function PublicDirectoryPage() {
   }, [q, sector, village, stars]);
 
   return (
-    <div className="min-h-screen bg-canvas text-stone-800">
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <Link href="/gioi-thieu" className="flex items-center gap-3">
-            <Logo className="h-10 w-auto" />
-          </Link>
-          <nav className="flex items-center gap-3 text-sm font-medium">
-            <Link href="/gioi-thieu" className="text-stone-600 hover:text-stone-900">
-              Giới thiệu
-            </Link>
-            <Link href="/tra-cuu-ho-so" className="text-stone-600 hover:text-stone-900">
-              Tra cứu hồ sơ OCOP
-            </Link>
-            <Link href="/vao" className="rounded-lg bg-brand-600 px-3.5 py-2 font-semibold text-white hover:bg-brand-700">
-              Đăng nhập
-            </Link>
-          </nav>
-        </div>
-      </header>
+    <div className="flex min-h-screen flex-col bg-canvas text-stone-800">
+      <PublicHeader active="danh-ba" />
 
-      <main className="mx-auto max-w-6xl px-4 py-10">
+      <main className="page-enter mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Cổng Truy xuất nguồn gốc &amp; OCOP công khai</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Danh bạ sản phẩm làng nghề</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Cổng Truy xuất nguồn gốc &amp; OCOP</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-[0.015em] text-stone-900 sm:text-4xl">Danh bạ sản phẩm làng nghề</h1>
           <p className="mt-2 max-w-2xl text-sm text-stone-600">
-            Tra cứu sản phẩm làng nghề theo ngành nghề, địa phương và hạng sao OCOP chính thức. Mỗi sản phẩm hỗ trợ định danh chuẩn quốc gia TCVN 13274:2020 (GS1 Digital Link) và xuất sự kiện EPCIS 2.0.
+            Tra cứu sản phẩm theo ngành nghề, địa phương và hạng sao OCOP.
           </p>
         </div>
 
         <section aria-label="Bộ lọc danh bạ" className="mb-8 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
           <label className="block text-xs font-medium text-stone-600">
-            Từ khóa / Mã / GTIN
+            Tên sản phẩm hoặc nghệ nhân
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Tên sản phẩm, mã, nghệ nhân…"
+              placeholder="Tìm theo tên sản phẩm, nghệ nhân…"
               className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-brand-500"
             />
           </label>
@@ -183,7 +167,7 @@ export default function PublicDirectoryPage() {
                           </span>
                         )}
                       </div>
-                      <h2 className="mt-2.5 text-lg font-semibold text-stone-900">
+                      <h2 className="mt-2.5 text-base font-bold leading-snug text-stone-900">
                         <Link href={`/verify/${encodeURIComponent(item.code)}`} className="hover:text-brand-700 hover:underline">
                           {item.name}
                         </Link>
@@ -209,6 +193,7 @@ export default function PublicDirectoryPage() {
           </>
         )}
       </main>
+      <PublicFooter />
     </div>
   );
 }

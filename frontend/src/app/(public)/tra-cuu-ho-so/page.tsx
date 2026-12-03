@@ -5,7 +5,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import Logo from "@/components/Logo";
+import PublicFooter from "@/components/PublicFooter";
+import PublicHeader from "@/components/PublicHeader";
 import { SkeletonList } from "@/components/Skeleton";
 import { fmtDate } from "@/lib/trace";
 
@@ -87,12 +88,14 @@ function ReceiptLookupInner() {
   const info = data ? (STATE_INFO[data.state] ?? { label: data.state, step: 1, tone: "bg-stone-100 text-stone-700" }) : null;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Dịch vụ công trực tuyến · Không cần đăng nhập</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">Tra cứu tiến độ hồ sơ OCOP</h1>
-      <p className="mt-2 text-sm text-stone-600">
-        Nhập <strong>Mã biên nhận</strong> (ví dụ: <code>BN-20261125-AB12</code>) hoặc <strong>Mã hồ sơ</strong> (<code>OCOP-...</code>) để kiểm tra trạng thái xử lý. Hệ thống bảo mật thông tin cá nhân và tài liệu nội bộ của chủ thể.
-      </p>
+    <main className="page-enter mx-auto w-full max-w-6xl px-4 py-10">
+      <div className="mb-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Dịch vụ công trực tuyến</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-[0.015em] text-stone-900 sm:text-4xl">Tra cứu tiến độ hồ sơ OCOP</h1>
+        <p className="mt-2 max-w-2xl text-sm text-stone-600">
+          Nhập <strong>Mã biên nhận</strong> (<code>BN-...</code>) hoặc <strong>Mã hồ sơ</strong> (<code>OCOP-...</code>) để xem tiến độ.
+        </p>
+      </div>
 
       <form
         onSubmit={(e) => {
@@ -130,7 +133,7 @@ function ReceiptLookupInner() {
               <p className="font-mono text-xs text-stone-500">
                 Mã biên nhận: <strong className="text-stone-800">{data.receipt_code}</strong> · Mã hồ sơ: {data.code}
               </p>
-              <h2 className="mt-1 text-xl font-semibold text-stone-900">{data.product_name}</h2>
+              <h2 className="mt-1 text-2xl font-bold text-stone-900">{data.product_name}</h2>
               <p className="mt-0.5 text-sm text-stone-600">
                 Nhóm: {data.product_group_label} · Đơn vị tiếp nhận: {data.coop_name}
               </p>
@@ -190,28 +193,14 @@ function ReceiptLookupInner() {
 
 export default function ReceiptLookupPage() {
   return (
-    <div className="min-h-screen bg-canvas text-stone-800">
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <Link href="/gioi-thieu" className="flex items-center gap-3">
-            <Logo className="h-10 w-auto" />
-          </Link>
-          <nav className="flex items-center gap-3 text-sm font-medium">
-            <Link href="/danh-ba" className="text-stone-600 hover:text-stone-900">
-              Danh bạ sản phẩm
-            </Link>
-            <Link href="/gioi-thieu" className="text-stone-600 hover:text-stone-900">
-              Giới thiệu
-            </Link>
-            <Link href="/vao" className="rounded-lg bg-brand-600 px-3.5 py-2 font-semibold text-white hover:bg-brand-700">
-              Đăng nhập
-            </Link>
-          </nav>
-        </div>
-      </header>
-      <Suspense fallback={<div className="mx-auto max-w-4xl p-8"><SkeletonList rows={4} /></div>}>
-        <ReceiptLookupInner />
-      </Suspense>
+    <div className="flex min-h-screen flex-col bg-canvas text-stone-800">
+      <PublicHeader active="tra-cuu-ho-so" />
+      <div className="flex-1">
+        <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-10"><SkeletonList rows={4} /></div>}>
+          <ReceiptLookupInner />
+        </Suspense>
+      </div>
+      <PublicFooter />
     </div>
   );
 }

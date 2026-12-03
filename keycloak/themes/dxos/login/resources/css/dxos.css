@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0
  * Copyright 2026 The Làng Nghề Số contributors
  */
-/* Theme đăng nhập "Làng Nghề Số": màu đất nung (gốm) trên nền kem ấm. Cùng bảng màu với giao diện web (frontend/src/app/globals.css). */
+/* Theme đăng nhập "Làng Nghề Số": màu đất nung (gốm) trên nền kem ấm. Chỉ dùng 2 font (Cormorant Garamond + Be Vietnam Pro) đồng bộ với giao diện web. */
 :root {
   --dx-brand-50: #fdf4ef;
   --dx-brand-100: #fbe6d9;
@@ -19,15 +19,16 @@
   --pf-v5-global--link--Color: var(--dx-brand-600);
   --pf-v5-global--link--Color--hover: var(--dx-brand-700);
   --pf-v5-global--BorderColor--100: var(--dx-line);
-  --pf-v5-global--FontFamily--text: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --pf-v5-global--FontFamily--text: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
   --pf-v5-global--FontFamily--heading: var(--pf-v5-global--FontFamily--text);
   --keycloak-card-top-color: var(--dx-brand-600);
 }
 
 html,
 body,
-.pf-v5-c-login {
-  font-family: var(--pf-v5-global--FontFamily--text);
+.pf-v5-c-login,
+.pf-v5-c-login *:not(i) {
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
 }
 
 .login-pf body,
@@ -287,48 +288,110 @@ body {
   box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.55);
 }
 
-/* Phông tiêu đề Playfair Display (giấy phép SIL OFL, tự lưu trong theme để không phụ thuộc Internet), cùng phông và kiểu viết hoa với giao diện web */
+/* Chỉ nạp đúng 2 bộ font (Cormorant Garamond cho tiêu đề, Be Vietnam Pro cho nội dung) lưu cục bộ trong theme */
 @font-face {
-  font-family: "Playfair Display";
+  font-family: "Be Vietnam Pro";
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("../fonts/playfair-vietnamese.woff2") format("woff2");
+  src: url("../fonts/be-vietnam-pro-400-vietnamese.woff2") format("woff2");
   unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
 }
 @font-face {
-  font-family: "Playfair Display";
+  font-family: "Be Vietnam Pro";
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("../fonts/playfair-latin.woff2") format("woff2");
+  src: url("../fonts/be-vietnam-pro-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/be-vietnam-pro-500-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/be-vietnam-pro-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/be-vietnam-pro-600-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/be-vietnam-pro-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/be-vietnam-pro-700-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/be-vietnam-pro-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-600-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-700-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-700-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 #kc-page-title,
 .pf-v5-c-login__main-header .pf-v5-c-title,
 h1,
 h2 {
-  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   text-transform: uppercase;
-  letter-spacing: 0.01em;
-}
-
-/* Phông nội dung Source Sans 3 (giấy phép SIL OFL, tự lưu trong theme): dùng cho nhãn, ô nhập, nút; tiêu đề giữ Playfair Display */
-@font-face {
-  font-family: "Source Sans 3";
-  font-style: normal;
-  font-weight: 200 900;
-  font-display: swap;
-  src: url("../fonts/sourcesans3-vietnamese.woff2") format("woff2");
-  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: "Source Sans 3";
-  font-style: normal;
-  font-weight: 200 900;
-  font-display: swap;
-  src: url("../fonts/sourcesans3-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  letter-spacing: 0.02em;
 }
 
 /* ===== Bố cục đăng nhập: thẻ hẹp, căn giữa cả ngang lẫn dọc ===== */
@@ -637,4 +700,211 @@ body::-webkit-scrollbar,
 .pf-v5-c-login__container {
   padding-top: 1rem !important;
   padding-bottom: 1rem !important;
+}
+
+/* ===== Nâng cấp thẩm mỹ khung đăng nhập: thẻ kính mờ ấm, đổ bóng sâu, hoạt ảnh vào trang và điểm nhấn đất nung ===== */
+@keyframes dx-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pf-v5-c-login__container {
+  width: min(26rem, 100%) !important;
+  padding-top: 1.5rem !important;
+  padding-bottom: 1.5rem !important;
+  animation: dx-card-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dx-bg::after {
+  background:
+    radial-gradient(ellipse at center, rgba(28, 16, 10, 0.22) 0, rgba(28, 16, 10, 0.48) 100%),
+    linear-gradient(180deg, rgba(120, 53, 15, 0.14), rgba(20, 12, 8, 0.36));
+}
+
+/* Logo lớn (8.25rem), sắc nét (nền trắng đục #ffffff, không làm mờ) và hòa liền khối vào thẻ */
+#kc-header-wrapper {
+  height: 8.25rem !important;
+  filter: none !important;
+}
+#kc-header-wrapper::before {
+  width: 8.25rem !important;
+  height: 8.25rem !important;
+  background: #ffffff url("../img/logo.png") center / 66% no-repeat !important;
+  image-rendering: -webkit-optimize-contrast;
+}
+.pf-v5-c-login__header {
+  height: 8.25rem !important;
+  margin-bottom: -4.125rem !important;
+}
+
+.pf-v5-c-login__main {
+  padding-top: 3.3rem !important;
+  border-radius: 1.5rem !important;
+  background: #ffffff !important;
+  border: 1px solid #e7e5e4 !important;
+  box-shadow:
+    0 24px 48px -16px rgba(28, 16, 10, 0.48),
+    0 0 0 1px rgba(192, 74, 31, 0.08) !important;
+}
+
+.pf-v5-c-login__main-header {
+  padding: 0 2.25rem 1.25rem !important;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 0 2.25rem 2.5rem !important;
+}
+
+#kc-form-login,
+.pf-v5-c-login__main-body .pf-v5-c-form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.65rem !important;
+}
+
+.pf-v5-c-form__group:has(#username),
+.pf-v5-c-form__group:has(#password) {
+  margin: 0 !important;
+}
+
+.pf-v5-c-login__main-body .pf-v5-c-form__group-label {
+  padding-bottom: 0.25rem !important;
+}
+
+#kc-page-title,
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif !important;
+  font-size: 2rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  color: #1c1917 !important;
+  -webkit-text-stroke: 0.35px #1c1917;
+}
+
+/* Thông báo lỗi đăng nhập dạng chữ đỏ gọn dưới nút, căn giữa chuẩn xác */
+.dx-login-error,
+.dx-login-error .pf-v5-c-helper-text,
+.dx-login-error .pf-v5-c-helper-text__item,
+.dx-login-error .pf-v5-c-helper-text__item-text {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+}
+.dx-login-error {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  color: #b91c1c !important;
+  font-size: 0.84rem !important;
+  font-weight: 500 !important;
+  line-height: 1.45 !important;
+  margin: 0.25rem 0 0 !important;
+}
+
+#kc-form-buttons {
+  margin: 0 !important;
+  width: 100% !important;
+}
+
+.pf-v5-c-button.pf-m-primary.pf-m-block {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 3.15rem !important;
+  margin-top: 0 !important;
+  padding: 0 1rem 0 calc(1rem + 0.08em) !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+  background: linear-gradient(135deg, #d9602c 0%, #c04a1f 55%, #9f3a1a 100%) !important;
+  box-shadow: 0 12px 24px -10px rgba(159, 58, 26, 0.65) !important;
+  transition: filter 0.2s, transform 0.2s, box-shadow 0.2s !important;
+}
+
+.pf-v5-c-form__group-label .pf-v5-c-form__label-text {
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+}
+
+.pf-v5-c-form-control input {
+  font-size: 0.95rem !important;
+}
+
+.pf-v5-c-form__group > .pf-v5-c-form-control,
+.pf-v5-c-input-group {
+  height: 3.1rem !important;
+  background: #faf8f5 !important;
+  border-color: #e7e5e4 !important;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s !important;
+}
+
+.pf-v5-c-form__group > .pf-v5-c-form-control:focus-within,
+.pf-v5-c-input-group:focus-within {
+  background: #ffffff !important;
+  border-color: var(--dx-brand-600) !important;
+  box-shadow: 0 0 0 4px rgba(192, 74, 31, 0.12) !important;
+}
+
+/* #rememberMe nằm trong .pf-v5-c-form__helper-text của nhóm Mật khẩu: tách riêng khoảng trên/dưới ở đây để không đẩy cả ô Mật khẩu xuống */
+.pf-v5-c-form__group:has(#password) .pf-v5-c-form__helper-text:has(#rememberMe) {
+  margin: 1.15rem 0 0.6rem !important;
+  padding: 0 0 0 0.35rem !important;
+}
+.pf-v5-c-check,
+.checkbox label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 1.25rem !important;
+  font-size: 0.85rem !important;
+  line-height: 1.2 !important;
+  color: #57534e !important;
+  cursor: pointer;
+}
+.pf-v5-c-check__input,
+.checkbox input[type="checkbox"] {
+  accent-color: var(--dx-brand-600);
+  width: 0.95rem !important;
+  height: 0.95rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  top: 0 !important;
+  align-self: center !important;
+  position: static !important;
+  flex-shrink: 0 !important;
+  cursor: pointer;
+}
+.pf-v5-c-check__label {
+  display: inline-flex !important;
+  align-items: center !important;
+  font-size: 0.85rem !important;
+  line-height: 1 !important;
+  color: #57534e !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  cursor: pointer;
+}
+
+.pf-v5-c-button.pf-m-primary.pf-m-block:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 28px -10px rgba(159, 58, 26, 0.72) !important;
+}
+
+.pf-v5-c-button.pf-m-primary.pf-m-block:active {
+  transform: translateY(0);
 }

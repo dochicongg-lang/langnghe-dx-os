@@ -5,10 +5,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const ITEMS: [string, string][] = [
-  ["gia-tri", "Giá trị"],
-  ["cach-hoat-dong", "Cách hoạt động"],
-  ["nghe", "Các nghề"],
-  ["danh-cho-ai", "Dành cho ai"],
+  ["gia-tri", "Lợi ích"],
+  ["cach-hoat-dong", "Quy trình"],
+  ["nghe", "Làng nghề"],
+  ["danh-cho-ai", "Đối tượng"],
   ["cam-ket", "Cam kết"],
 ];
 
@@ -48,7 +48,7 @@ function glideTo(to: number, onDone: () => void): () => void {
   return cancel;
 }
 
-const PAD = 14; // gạch chân ngắn hơn chữ mỗi bên một đoạn cho gọn
+const PAD = 12; // gạch chân gọn vừa bằng độ rộng chữ
 
 /**
  * Thanh menu của trang giới thiệu.
@@ -126,7 +126,7 @@ export default function IntroNav() {
             onMouseEnter={() => { state.current.hover = id; setHover(id); refresh(); }}
             onFocus={() => { state.current.hover = id; setHover(id); refresh(); }}
             onBlur={() => { state.current.hover = ""; setHover(""); refresh(); }}
-            className={`keep-motion flex items-center px-[15px] font-display text-[13px] font-semibold uppercase tracking-[0.08em] transition-colors duration-300 ${on ? "text-brand-700" : pointed ? "text-stone-900" : "text-stone-600"}`}
+            className={`keep-motion flex items-center whitespace-nowrap px-3.5 font-display text-[15px] font-bold uppercase tracking-[0.07em] transition-colors duration-300 ${on ? "text-brand-700" : pointed ? "text-stone-900" : "text-stone-600"}`}
           >
             {label}
           </a>

@@ -40,7 +40,7 @@ const guides = [
 
 const faqs = [
   ["Hệ thống có cấp giấy chứng nhận OCOP không?", "Không. Hệ thống chỉ giúp bạn chuẩn bị hồ sơ và theo dõi tiến độ. Kết quả chính thức do cơ quan có thẩm quyền quyết định."],
-  ["Tôi không thấy một mục trên menu?", "Mỗi vai trò chỉ thấy những mục phù hợp với công việc của mình. Nếu cần thêm quyền, hãy nhờ quản trị viên."],
+  ["Vì sao tôi không thấy một số mục?", "Mỗi vai trò chỉ thấy những mục phù hợp với công việc của mình. Nếu cần thêm quyền, hãy nhờ quản trị viên."],
   ["Tải tệp lên bị báo lỗi?", "Kiểm tra tệp là ảnh JPG, PNG, WEBP hoặc PDF và không quá 5 MB. Nếu báo bộ quét chưa sẵn sàng, đợi vài phút rồi thử lại."],
   ["Quên mật khẩu thì sao?", "Hãy nhờ quản trị viên đặt lại mật khẩu cho bạn. Lần đăng nhập sau, bạn nên đổi sang mật khẩu mới của riêng mình."],
 ];
@@ -58,7 +58,7 @@ export default function HelpPage() {
       </figure>
 
       <section aria-labelledby="g-h">
-        <h2 id="g-h" className="mb-3 text-lg font-semibold text-stone-800">Hướng dẫn từng việc</h2>
+        <h2 id="g-h" className="mb-3 text-xl font-bold text-stone-900">Hướng dẫn từng việc</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {guides.map((g, i) => (
             <article key={g.title} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -84,7 +84,7 @@ export default function HelpPage() {
       </section>
 
       <section aria-labelledby="f-h">
-        <h2 id="f-h" className="mb-3 text-lg font-semibold text-stone-800">Câu hỏi thường gặp</h2>
+        <h2 id="f-h" className="mb-3 text-xl font-bold text-stone-900">Câu hỏi thường gặp</h2>
         <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white shadow-sm">
           {faqs.map(([q, a]) => (
             <details key={q} className="group p-4">
@@ -99,7 +99,7 @@ export default function HelpPage() {
       </section>
 
       <section id="lien-he" aria-labelledby="c-h" className="scroll-mt-6">
-        <h2 id="c-h" className="mb-3 text-lg font-semibold text-stone-800">Liên hệ hỗ trợ</h2>
+        <h2 id="c-h" className="mb-3 text-xl font-bold text-stone-900">Liên hệ hỗ trợ</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
             <Photo src="/illustrations/support.svg" className="mb-3 h-28 w-full rounded-lg object-cover object-top" />

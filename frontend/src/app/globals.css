@@ -23,8 +23,8 @@
   --color-brand-900: #6b2c18;
   --color-canvas: #faf8f5;
   --color-surface: #fdfcfb;
-  --font-sans: var(--font-source-sans), "Segoe UI", system-ui, sans-serif;
-  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-be-vietnam), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
 }
 
 :root {
@@ -46,13 +46,12 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
-/* Tiêu đề (h1-h3): phông Playfair Display, viết hoa toàn bộ. Nút, nhãn ô nhập, chú thích menu và đoạn văn giữ phông thường để dễ đọc. */
+/* Tiêu đề (h1-h2 và .font-display): phông Cormorant Garamond, viết hoa thanh thoát. h3 trở xuống, nút, nhãn và đoạn văn giữ Be Vietnam Pro để đồng đều kích thước và dễ đọc. */
 h1,
-h2,
-h3 {
+h2 {
   font-family: var(--font-display);
   text-transform: uppercase;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
 }
 
 /* Vòng focus rõ ràng cho bàn phím */
@@ -63,6 +62,21 @@ h3 {
 
 html {
   scroll-behavior: auto;
+  scrollbar-gutter: stable;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.page-enter {
+  animation: page-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Đường cong nung tự vẽ khi hiện ra; người chọn giảm chuyển động thì hiện sẵn */

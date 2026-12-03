@@ -2,18 +2,18 @@
 // Copyright 2026 The Làng Nghề Số contributors
 import AutoTitle from "@/components/AutoTitle";
 import type { Metadata } from "next";
-import { Geist_Mono, Playfair_Display, Source_Sans_3 } from "next/font/google";
+import { Be_Vietnam_Pro, Cormorant_Garamond, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-// Playfair Display: phông tiêu đề (h1-h3, viết hoa); Source Sans 3: phông nội dung, menu, nút, bảng (đủ dấu tiếng Việt, chữ nhỏ vẫn rõ); Geist Mono cho mã, khóa, số quyết định.
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
+// Cormorant Garamond: phông tiêu đề (h1-h3, viết hoa); Be Vietnam Pro: phông nội dung, menu phụ, nút, bảng (tối ưu dấu tiếng Việt ở cỡ nhỏ); Geist Mono cho mã, khóa, số quyết định.
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
   subsets: ["latin", "vietnamese"],
-  weight: ["600", "700", "800"],
+  weight: ["600", "700"],
 });
 
-const sourceSans = Source_Sans_3({
-  variable: "--font-source-sans",
+const beVietnam = Be_Vietnam_Pro({
+  variable: "--font-be-vietnam",
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700"],
 });
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${playfair.variable} ${sourceSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="vi" className={`${cormorant.variable} ${beVietnam.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         {children}
         <AutoTitle />

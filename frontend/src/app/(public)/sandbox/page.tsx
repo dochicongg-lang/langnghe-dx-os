@@ -2,7 +2,7 @@
 // Copyright 2026 The Làng Nghề Số contributors
 "use client";
 
-import Link from "next/link";
+import PublicHeader from "@/components/PublicHeader";
 import { useState } from "react";
 
 interface AntiFraudResult {
@@ -86,26 +86,15 @@ export default function SandboxPage() {
 
   return (
     <div className="min-h-screen bg-canvas text-stone-900">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">Kiểm tra an toàn hệ thống</p>
-            <h1 className="text-xl font-bold text-stone-900">Thử nghiệm phát hiện gian lận và bảo mật</h1>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2 text-sm">
-            <Link href="/doi-tac-tmdt" className="rounded-lg border border-stone-300 px-3 py-1.5 font-medium text-stone-700 hover:bg-stone-100">
-              Gian hàng đối tác
-            </Link>
-            <Link href="/gioi-thieu" className="rounded-lg bg-brand-600 px-3 py-1.5 font-medium text-white hover:bg-brand-700">
-              Về Làng Nghề Số
-            </Link>
-          </div>
-        </div>
-      </header>
+      <PublicHeader active="sandbox" />
+      <div className="mx-auto max-w-6xl px-4 pt-10">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Kiểm tra an toàn hệ thống</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-[0.015em] text-stone-900 sm:text-4xl">Thử nghiệm phát hiện gian lận và bảo mật</h1>
+      </div>
 
       <main className="mx-auto max-w-6xl grid gap-6 px-4 py-8 lg:grid-cols-2">
         <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-stone-900">1. Thử gửi số liệu lò nung bất thường</h2>
+          <h2 className="text-xl font-bold text-stone-900">1. Thử gửi số liệu lò nung bất thường</h2>
           <p className="mt-1 text-sm text-stone-600">
             Chọn một tình huống bên dưới để kiểm tra khả năng phát hiện số liệu giả trên máy chủ. Thử nghiệm này không làm thay đổi dữ liệu thật.
           </p>
@@ -155,7 +144,7 @@ export default function SandboxPage() {
         </section>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-stone-900">2. Thử truy cập khu vực nội bộ khi chưa đăng nhập</h2>
+          <h2 className="text-xl font-bold text-stone-900">2. Thử truy cập khu vực nội bộ khi chưa đăng nhập</h2>
           <p className="mt-1 text-sm text-stone-600">
             Kiểm tra phản hồi từ cổng bảo vệ khi gọi các API nội bộ không kèm quyền truy cập hợp lệ.
           </p>

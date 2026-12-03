@@ -65,3 +65,26 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", split); else split();
 })();
+
+// Di chuyển lỗi đăng nhập chung ([id^=input-error]) xuống dưới cùng biểu mẫu cho gọn mắt.
+(function () {
+  function relocateError() {
+    var form = document.getElementById("kc-form-login");
+    var err = document.querySelector("[id^=input-error]");
+    var user = document.getElementById("username");
+    if (!form || !err) return;
+    if (err.getAttribute("data-relocated")) return;
+    err.classList.add("dx-login-error");
+    err.setAttribute("data-relocated", "1");
+    form.appendChild(err);
+    if (user) {
+      user.removeAttribute("aria-invalid");
+      var wrap = user.closest(".pf-v5-c-form-control");
+      if (wrap) {
+        var util = wrap.querySelector(".pf-v5-c-form-control__utilities");
+        if (util) util.style.display = "none";
+      }
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", relocateError); else relocateError();
+})();
