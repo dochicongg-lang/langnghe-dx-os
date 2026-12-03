@@ -91,6 +91,27 @@ function auditSchemas(root = ROOT) {
     const data = JSON.parse(fs.readFileSync(path.join(root, dataRel), "utf8"));
     for (const err of validateAgainstSchema(schema, data)) errors.push(`${dataRel}: ${err}`);
   }
+  const exDir = path.join(root, "docs", "examples", "sector-che-thai-nguyen");
+  const exSectorPath = path.join(exDir, "sector-entry.json");
+  const exKilnPath = path.join(exDir, "kiln-profile-entry.json");
+  if (fs.existsSync(exSectorPath) && fs.existsSync(exKilnPath)) {
+    const sectorsSchema = JSON.parse(fs.readFileSync(path.join(root, "schemas", "sectors.schema.json"), "utf8"));
+    const baseSectors = JSON.parse(fs.readFileSync(path.join(root, "config", "sectors.json"), "utf8"));
+    const sectorEntry = JSON.parse(fs.readFileSync(exSectorPath, "utf8"));
+    const mergedSectors = { ...baseSectors, sectors: [...baseSectors.sectors, sectorEntry] };
+    for (const err of validateAgainstSchema(sectorsSchema, mergedSectors)) {
+      errors.push(`docs/examples/sector-che-thai-nguyen/sector-entry.json: ${err}`);
+    }
+
+    const kilnSchema = JSON.parse(fs.readFileSync(path.join(root, "schemas", "kiln-profiles.schema.json"), "utf8"));
+    const baseKiln = JSON.parse(fs.readFileSync(path.join(root, "config", "kiln-profiles.json"), "utf8"));
+    const kilnEntry = JSON.parse(fs.readFileSync(exKilnPath, "utf8"));
+    const profileKey = sectorEntry.profile || "che-sao-huong";
+    const mergedKiln = { ...baseKiln, profiles: { ...baseKiln.profiles, [profileKey]: kilnEntry } };
+    for (const err of validateAgainstSchema(kilnSchema, mergedKiln)) {
+      errors.push(`docs/examples/sector-che-thai-nguyen/kiln-profile-entry.json: ${err}`);
+    }
+  }
   const openapiPath = path.join(root, "openapi.yaml");
   if (!fs.existsSync(openapiPath)) errors.push("Thiếu openapi.yaml ở gốc kho mã");
   else {

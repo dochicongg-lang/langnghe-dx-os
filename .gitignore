@@ -19,6 +19,8 @@ frontend/public/photos/*.webp
 # Tệp cấu hình và script tiện ích cục bộ máy cá nhân (không đưa lên kho mã)
 docker-compose.override.yml
 .claude/
+noi_dung_bao_cao/
+noi-dung-bao-cao/
 auto-start.vbs
 cai-dat-windows-service.bat
 go-bo-windows-service.bat

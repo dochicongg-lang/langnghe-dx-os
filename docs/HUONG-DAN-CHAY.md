@@ -25,7 +25,7 @@ simulate-iot.js  ──ghi──▶   bucket dxos-iot    ◀─đọc──  Tra
 | Phần mềm | Kiểm tra bằng lệnh | Ghi chú |
 |---|---|---|
 | Docker Desktop | `docker --version` | Mở Docker Desktop và chờ nó báo "running" |
-| Node.js 18 trở lên | `node -v` | Dùng chạy frontend và simulator |
+| Node.js 20 trở lên (khuyên dùng 22 LTS) | `node -v` | Dùng chạy frontend và simulator |
 | Git (kèm Git Bash) | `git --version` | Script `.sh` chạy bằng Git Bash |
 
 ## 2. Chuẩn bị file cấu hình (chỉ làm lần đầu)
@@ -55,13 +55,15 @@ File `.env` chứa mật khẩu mẫu, đủ để chạy thử trên máy bạn
 docker compose up -d --build
 ```
 
+> **Hai chế độ triển khai:** mặc định chạy theo **chế độ Lite** (`~1,03 GiB` RAM, 8 container gồm cả `dxos-frontend`, hoặc 7 container lõi nếu chạy giao diện dev ngoài Docker bằng `npm run dev`). Nếu máy đủ RAM và cần thêm quét mã độc ClamAV cùng cầu nối MQTT/Ed25519, bật **chế độ Full**: `docker compose --profile full up -d --build`.
+
 Lần đầu Docker tải các image nên mất vài phút. Sau đó kiểm tra:
 
 ```bash
 docker compose ps
 ```
 
-**Kết quả đúng:** có 7 dòng (`dxos-postgres`, `dxos-minio`, `dxos-keycloak`, `dxos-flowable`, `dxos-etcd`, `dxos-apisix`, `dxos-trace-api`); các dòng postgres, minio, keycloak, etcd ghi `(healthy)`, còn lại ghi `Up`.
+**Kết quả đúng:** chế độ Lite có các dịch vụ lõi (`dxos-postgres`, `dxos-minio`, `dxos-keycloak`, `dxos-flowable`, `dxos-etcd`, `dxos-apisix`, `dxos-trace-api`, `dxos-frontend`); các dòng postgres, minio, keycloak, etcd ghi `(healthy)`, còn lại ghi `Up`.
 Keycloak cần khoảng 30–60 giây mới `healthy`. Nếu chưa, chờ rồi chạy lại `docker compose ps`.
 
 ## 4. Tạo các tuyến đường (route) trên cổng gác APISIX
@@ -76,6 +78,10 @@ bash scripts/setup-apisix-routes.sh
 `OK: route /api/workflow/* ...` và `OK: S3/STS qua http://s3.localhost:9080 ...`.
 
 Làm lại bước này mỗi khi bạn xóa dữ liệu Docker (`docker compose down -v`), vì route được lưu trong etcd.
+
+> **Mẹo kiểm chứng nhanh trên máy trắng (sau khi chạy xong bước 3 và 4):**
+> - Nạp dữ liệu sản phẩm & hồ sơ mẫu (`GOM-BT-0001..0003`): `node scripts/seed-demo.js`
+> - Tự kiểm chứng cách ly đa HTX (Zero-Trust): `node scripts/demo-zero-trust.js`
 
 ## 5. Chạy giả lập IoT
 

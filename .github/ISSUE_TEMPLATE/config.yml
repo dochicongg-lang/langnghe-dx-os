@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Làng Nghề Số contributors
+blank_issues_enabled: true
+contact_links:
+  - name: Báo cáo lỗ hổng bảo mật (riêng tư)
+    url: https://github.com/dochicongg-lang/langnghe-dx-os/blob/main/SECURITY.md
+    about: Vui lòng không đăng chi tiết khai thác lỗ hổng bảo mật trên issue công khai; xem quy trình báo cáo tại SECURITY.md.
+  - name: Hướng dẫn cài đặt & xử lý sự cố
+    url: https://github.com/dochicongg-lang/langnghe-dx-os/blob/main/docs/HUONG-DAN-CHAY.md
+    about: Tài liệu từng bước bật Docker, giả lập IoT và khắc phục các lỗi thường gặp khi chạy cục bộ.
+  - name: Ví dụ mở rộng ngành nghề thứ 3 (Chè Thái Nguyên)
+    url: https://github.com/dochicongg-lang/langnghe-dx-os/tree/main/docs/examples/sector-che-thai-nguyen
+    about: Bộ mẫu JSON và hướng dẫn kiểm chuẩn cho cộng đồng muốn thêm làng nghề mới.

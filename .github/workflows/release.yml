@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Làng Nghề Số contributors
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Phiên bản dạng X.Y.Z để chạy thử đóng gói (không đăng Release)"
+        required: true
+        default: "0.0.1"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Kiểm định, đóng gói phát hành & xuất SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cài đặt phụ thuộc frontend & trace-api
+        run: |
+          npm --prefix frontend ci
+          npm --prefix services/trace-api ci
+
+      - name: Kiểm tra tiền phát hành (SPDX, Schema, Giấy phép, CVE)
+        run: |
+          node scripts/add-license-headers.js --check
+          node scripts/validate-schemas.js
+          node scripts/check-licenses.js
+          npm --prefix services/trace-api audit --omit=dev --audit-level=high
+          npm --prefix frontend audit --omit=dev --audit-level=high
+
+      - name: Xác định phiên bản phát hành
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            RAW_VER="${GITHUB_REF_NAME}"
+          else
+            RAW_VER="${{ inputs.version }}"
+          fi
+          VER="${RAW_VER#v}"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "TAG=v$VER" >> "$GITHUB_ENV"
+
+      - name: Đóng gói mã nguồn LF, xuất CycloneDX SBOM & SHA256SUMS
+        run: |
+          bash scripts/make-release-archive.sh "${VER}"
+          npm --prefix services/trace-api sbom --sbom-format=cyclonedx --omit=dev > "dist/langnghe-dx-os-${VER}-trace-api.cdx.json"
+          npm --prefix frontend sbom --sbom-format=cyclonedx --omit=dev > "dist/langnghe-dx-os-${VER}-frontend.cdx.json"
+          (cd dist && sha256sum "langnghe-dx-os-${VER}.tar.gz" "langnghe-dx-os-${VER}-trace-api.cdx.json" "langnghe-dx-os-${VER}-frontend.cdx.json" > SHA256SUMS.txt)
+
+      - name: Lưu gói phát hành làm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ env.TAG }}
+          path: dist/*
+          retention-days: 30
+
+      - name: Tạo bản nháp GitHub Release khi đẩy tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --draft \
+            --generate-notes \
+            --title "Làng Nghề Số $TAG" \
+            --notes "Bản phát hành nguồn mở kèm gói mã nguồn chuẩn LF (\`.tar.gz\`), SBOM chuẩn CycloneDX và mã kiểm tra toàn vẹn \`SHA256SUMS.txt\`. Xem chi tiết thay đổi tại [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)."
