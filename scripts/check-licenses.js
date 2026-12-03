@@ -56,8 +56,11 @@ function isAllowedLicense(expr, pkgName = "") {
   const clean = expr.replace(/[()]/g, "").trim();
   if (ALLOWED_TOKENS.has(clean)) return true;
 
-  // Cho phép ngoại lệ đã ghi rõ trong THIRD-PARTY-NOTICES.md (gói nhị phân tùy chọn tối ưu ảnh Next.js, không dùng & không sửa).
-  if (/^@img\/sharp-/.test(pkgName) && clean === "Apache-2.0 AND LGPL-3.0-or-later") return true;
+  // Cho phép ngoại lệ đã ghi rõ trong THIRD-PARTY-NOTICES.md (gói nhị phân tùy chọn tối ưu ảnh Next.js trên Windows/Linux/WASM, không dùng & không sửa).
+  if (/^@img\/sharp-/.test(pkgName)) {
+    const parts = clean.split(/\s+(?:AND|OR)\s+/i).map((s) => s.trim());
+    if (parts.length > 0 && parts.every((p) => ALLOWED_TOKENS.has(p) || p === "LGPL-3.0-or-later")) return true;
+  }
 
   // Nếu là biểu thức OR: chỉ cần ít nhất một lựa chọn nằm trong danh sách tương thích.
   if (/\s+OR\s+/i.test(clean) && !/\s+AND\s+/i.test(clean)) {

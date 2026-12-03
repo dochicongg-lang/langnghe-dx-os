@@ -34,12 +34,6 @@ jobs:
       - name: Gói phát hành hợp lệ (đủ tệp, không CRLF, không chứa mục cấm)
         run: bash scripts/make-release-archive.sh --check
 
-      - name: Test đơn vị trace-api
-        working-directory: services/trace-api
-        run: |
-          npm ci
-          npm test
-
       - name: Kiểu và lint giao diện
         working-directory: frontend
         run: |
@@ -48,8 +42,27 @@ jobs:
           npx tsc --noEmit
           npx eslint src
 
+      - name: Test đơn vị trace-api
+        working-directory: services/trace-api
+        run: |
+          npm ci
+          npm test
+
       - name: Kiểm tra giấy phép phụ thuộc và đồng bộ THIRD-PARTY-NOTICES
         run: node scripts/check-licenses.js
+
+      - name: Xuất SBOM chuẩn CycloneDX (Supply Chain)
+        run: |
+          mkdir -p sbom
+          npm --prefix services/trace-api sbom --sbom-format=cyclonedx --omit=dev > sbom/trace-api.cdx.json
+          npm --prefix frontend sbom --sbom-format=cyclonedx --omit=dev > sbom/frontend.cdx.json
+
+      - name: Lưu tệp SBOM làm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom/*.cdx.json
+          retention-days: 30
 
       - name: Kiểm tra JSON Schema cấu hình và OpenAPI 3.1
         run: node scripts/validate-schemas.js
@@ -61,6 +74,7 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+          docker compose --profile full config --quiet
 
   integration:
     name: Kiểm thử tích hợp Docker thật (Zero-Trust, OCOP BPMN, Audit)
@@ -101,7 +115,7 @@ jobs:
             sleep 3
           done
           for i in $(seq 1 40); do
-            docker exec dxos-flowable sh -c "curl -fs http://127.0.0.1:8080/flowable-rest/service/actuator/health" >/dev/null 2>&1 && break
+            docker exec dxos-flowable sh -c "curl -fs http://127.0.0.1:8080/flowable-rest/actuator/health >/dev/null 2>&1 || wget -qO- http://127.0.0.1:8080/flowable-rest/actuator/health >/dev/null 2>&1" && break
             curl -fs "http://localhost:${KC_PORT:-8080}/realms/${KEYCLOAK_REALM}" >/dev/null 2>&1 || true
             sleep 3
           done

@@ -5,6 +5,19 @@ Số `#n` là pull request trên GitHub.
 
 ## [Chưa phát hành]
 
+### Thêm
+- **Chuẩn mở & Tương thích quốc gia:** Bổ sung đặc tả **OpenAPI 3.1.0** ([`openapi.yaml`](openapi.yaml)) kèm giao diện Scalar UI (`/api/trace/v1/docs`), bộ **JSON Schema** kiểm chuẩn cấu hình (`schemas/*.schema.json`) + `scripts/validate-schemas.js`; hỗ trợ phân giải **TCVN 13274 / GS1 Digital Link** (`/01/{gtin}/10/{lot}`) và xuất sự kiện **EPCIS 2.0 JSON-LD**; mở thêm trang công khai danh bạ sản phẩm (`/danh-ba`), tra cứu tiến độ hồ sơ (`/tra-cuu-ho-so`), trang đối tác TMĐT (`/doi-tac-tmdt`) và sandbox thử nghiệm (`/sandbox`).
+- **Quy trình OCOP & Lakehouse nâng cao:** Nâng cấp BPMN `workflows/dxos-ocop-support.bpmn20.xml` với Timer Boundary Events (`P12D`/`P15D`) và **Parallel Multi-Instance Hội đồng OCOP** (`councilScoring`), migration `0012_council_scores.sql`, xuất biên bản **PDF kèm mã băm SHA-256** (`services/trace-api/pdf.js`); tách riêng bucket `dxos-lake` cho DuckDB Lakehouse với phân vùng Hive và partition pruning.
+- **Chống gian lận IoT & Thu nhận biên MQTT:** Bổ sung thuật toán **Heat Work (°C·giờ)**, **Sakoe-Chiba DTW**, phát hiện **`curve-replay`** & **`synthetic-smooth`** trong `kiln.js`; bổ sung broker **Eclipse Mosquitto** và `services/iot-mqtt-bridge` xác thực chữ ký **Ed25519** từ thiết bị biên (`iot-signing.js`, `iot-edge-keygen.js`, `simulate-esp32-mqtt.js`).
+- **Quản trị Nguồn mở, Bảo mật & Tài liệu kiến trúc:** Thêm `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/PULL_REQUEST_TEMPLATE.md`, bộ 5 bản ghi quyết định kiến trúc (`docs/adr/`), báo cáo đo đạc & kiểm chứng đối kháng (`docs/BENCHMARK-VA-KIEM-CHUNG.md`), và gói ví dụ mở rộng ngành nghề thứ 3 (`docs/examples/sector-che-thai-nguyen/`).
+- **Đóng gói container & Tối ưu 2 chế độ:** Container hóa `frontend` (Next.js standalone) kèm profile `prod` (Caddy HTTPS); phân tách cấu hình Compose **Lite** mặc định (8 dịch vụ nền, tắt 5 engine Flowable không dùng, giới hạn `mem_limit`) và **Full** (`--profile full` gồm ClamAV, Mosquitto, IoT Bridge, Caddy); hỗ trợ `CLAMAV_REQUIRED=false` ở Lite (`avStatus: "skipped-lite-profile"`).
+
+### Sửa
+- **Khắc phục lỗ hổng Zero-Trust tại `/api/iot/readings`:** Xóa bỏ route Frontend dùng `MINIO_ROOT_USER` mở công khai; chuyển toàn bộ luồng đọc số liệu cảm biến vào `GET /api/trace/v1/iot/readings` qua APISIX + Keycloak JWT, lọc chặt theo `coop` và đọc MinIO bằng tài khoản chỉ-đọc `TRACE_S3_USER`.
+- **Gỡ bỏ hardcode 2 nghề ở Frontend:** Giao diện giám sát và trang `/intelligence`, `/trace/[code]` nhận cấu hình động hoàn toàn từ `config/sectors.json` và `config/kiln-profiles.json`.
+- **Đồng bộ Proof of Freedom & Sửa CI:** Cập nhật `THIRD-PARTY-NOTICES.md` (`clamav/clamav:1.4`, 3 phông chữ Next.js), tự động hóa `scripts/check-licenses.js` + xuất **SBOM CycloneDX** trên CI; sửa thứ tự cài đặt `frontend` trước khi chạy unit test `trace-api`, sửa đường dẫn `/flowable-rest/actuator/health` trên CI, sửa lỗi JVM Keycloak `-XX:+UseSerialGC`, Next standalone build proxy targets, và host route `s3-sts` trong `scripts/setup-apisix-routes.sh`.
+- **Cải tiến giao diện & Dọn kho mã:** Tách monolith `services/trace-api/server.js` thành 8 router module trong `routes/`; hoàn thiện shimmer skeleton thống nhất, OCOP wizard và cân bằng dòng chữ UI; gộp `CLAUDE.md` vào `docs/KIEN-TRUC-VA-QUY-UOC.md`.
+
 ## [0.3.4] - 2026-11-16
 
 ### Thêm

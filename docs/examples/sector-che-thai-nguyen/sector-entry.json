@@ -1,0 +1,21 @@
+{
+  "key": "che",
+  "label": "Chè thủ công",
+  "match": ["chè", "che", "trà", "tra", "tân cương"],
+  "intelligence": "roast",
+  "analysis": "roast",
+  "profile": "che-sao-huong",
+  "devicePrefix": "roaster",
+  "defaultDevice": "roaster-01",
+  "sensorStage": "sao-len-huong",
+  "ocopGroup": "do-uong",
+  "stages": [
+    { "key": "nguyen-lieu", "label": "Thu hái búp chè" },
+    { "key": "lam-heo", "label": "Làm héo tự nhiên" },
+    { "key": "diet-men", "label": "Ốp / diệt men" },
+    { "key": "vo-che", "label": "Vò chè" },
+    { "key": "sao-len-huong", "label": "Sao khô và lên hương" },
+    { "key": "dong-goi", "label": "Đóng gói hút chân không" },
+    { "key": "phan-phoi", "label": "Phân phối" }
+  ]
+}
