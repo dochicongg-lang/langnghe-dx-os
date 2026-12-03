@@ -27,7 +27,7 @@ Cần: **Docker Engine / Docker Compose v2**, **Node.js 20+** (khuyến nghị 2
 
 | Chế độ | Lệnh khởi chạy | Dịch vụ chạy | RAM cấu hình / mục tiêu | Mục đích sử dụng |
 |---|---|---|---|---|
-| **Mặc định (Lite)** | `bash scripts/upgrade.sh` *(hoặc `docker compose up -d`)* | **8 dịch vụ chạy nền** (`postgres`, `minio`, `keycloak`, `flowable`, `etcd`, `apisix`, `trace-api`, `frontend`) + `minio-init` | Giới hạn cấu hình ~1,6–1,9 GB RAM *(đo thực tế trên máy chạy Docker bằng `docker stats --no-stream`)* | Demo trên laptop 8–16 GB RAM, phát triển & chấm thi nhanh. `CLAMAV_REQUIRED=false` ghi nhận `avStatus: "skipped-lite-profile"`. |
+| **Mặc định (Lite)** | `bash scripts/upgrade.sh` *(hoặc `docker compose up -d`)* | **8 dịch vụ chạy nền** (`postgres`, `minio`, `keycloak`, `flowable`, `etcd`, `apisix`, `trace-api`, `frontend`) + `minio-init` | **~1,03 GiB RAM** đo thực tế (~43s healthy; xem [Báo cáo đo đạc](docs/BENCHMARK-VA-KIEM-CHUNG.md)) | Demo trên laptop 8–16 GB RAM, phát triển & chấm thi nhanh. `CLAMAV_REQUIRED=false` ghi nhận `avStatus: "skipped-lite-profile"`. |
 | **Đầy đủ (Full)** | `CLAMAV_REQUIRED=true docker compose --profile full up -d --build` | **Tất cả 12 dịch vụ** (thêm `clamav`, `mosquitto`, `iot-mqtt-bridge`, `caddy`) | ~3,2–3,8 GB RAM *(ClamAV 1.4 nạp CSDL mẫu virus)* | Triển khai đầy đủ: quét mã độc bắt buộc, thu nhận IoT MQTT + Ed25519 và Caddy HTTPS reverse proxy. |
 
 > Có thể bật lẻ từng nhóm dịch vụ bằng `--profile iot` (chỉ thêm `mosquitto` + `iot-mqtt-bridge`) hoặc `--profile prod` (thêm `caddy`). Trước khi đưa ra Internet thật, đặt `CLAMAV_REQUIRED=true`, dùng MinIO Object Lock `COMPLIANCE` và kiểm tra bằng `node scripts/prod-check.js`.
@@ -58,7 +58,7 @@ node scripts/seed-demo.js     # Nạp dữ liệu mẫu gốm & lụa (an toàn 
   - Tra cứu trạng thái hồ sơ OCOP công khai: `http://localhost:3000/tra-cuu-ho-so`
   - Truy xuất nguồn gốc sản phẩm mẫu: `http://localhost:3000/verify/GOM-BT-0001`
   - Chuẩn GS1 Digital Link: `http://localhost:3000/01/08936001230018/10/GOM-BT-0001`
-  - Tài liệu API tương tác (Scalar OpenAPI 3.1): `http://localhost:9080/api/trace/v1/docs` (hoặc `/api/trace/v1/docs` qua proxy cùng gốc)
+  - Tài liệu API tương tác công khai (Scalar OpenAPI 3.1): `http://localhost:3000/api/public/trace/docs` (hoặc `/api/trace/v1/docs` qua APISIX JWT)
 
 ---
 
@@ -122,13 +122,17 @@ flowchart LR
 
 ## 5. Giao diện hệ thống (`docs/screenshots/`)
 
-| # | Màn hình | Tệp minh họa |
-|---|---|---|
-| 1 | Trang truy xuất công khai QR / GS1 Digital Link (Mobile) | [`docs/screenshots/01-public-trace-mobile.png`](docs/screenshots/01-public-trace-mobile.png) |
-| 2 | Danh bạ sản phẩm OCOP & tra cứu hồ sơ công khai (Desktop) | [`docs/screenshots/02-public-directory-desktop.png`](docs/screenshots/02-public-directory-desktop.png) |
-| 3 | Không gian Intelligence — Đường cong nhiệt, DTW & cảnh báo gian lận | [`docs/screenshots/03-intelligence-kiln-dtw.png`](docs/screenshots/03-intelligence-kiln-dtw.png) |
-| 4 | Quy trình OCOP Flowable, Hội đồng đa thành viên & biên bản PDF | [`docs/screenshots/04-ocop-council-bpmn.png`](docs/screenshots/04-ocop-council-bpmn.png) |
-| 5 | Tài liệu API OpenAPI 3.1 (Scalar UI) | [`docs/screenshots/05-openapi-scalar-docs.png`](docs/screenshots/05-openapi-scalar-docs.png) |
+| 1. Truy xuất QR công khai (Mobile) | 2. Danh bạ sản phẩm OCOP công khai |
+|---|---|
+| ![Truy xuất QR công khai trên mobile](docs/screenshots/01-public-trace-mobile.png) | ![Danh bạ sản phẩm làng nghề công khai](docs/screenshots/02-public-directory-desktop.png) |
+
+| 3. Giám sát đa ngành & Phân tích lò nung | 4. Quy trình hồ sơ OCOP & kết quả Hội đồng |
+|---|---|
+| ![Phân tích đường cong nhiệt độ lò nung](docs/screenshots/03-intelligence-kiln-dtw.png) | ![Chi tiết hồ sơ OCOP trên Flowable](docs/screenshots/04-ocop-council-bpmn.png) |
+
+| 5. Tài liệu API tương tác OpenAPI 3.1 (Scalar UI) |
+|---|
+| ![Tài liệu OpenAPI 3.1 Scalar UI](docs/screenshots/05-openapi-scalar-docs.png) |
 
 ---
 
@@ -138,7 +142,7 @@ flowchart LR
 
 ```bash
 # Kiểm tra tĩnh, chuẩn mở & Proof of Freedom (không cần Docker)
-cd services/trace-api && npm test                 # 225 unit test
+cd services/trace-api && npm test                 # 226 unit test
 cd frontend && npx tsc --noEmit && npx eslint src # Kiểu TypeScript & ESLint
 node scripts/add-license-headers.js --check       # 100% tệp mã có SPDX Apache-2.0
 node scripts/check-licenses.js                    # Kiểm tra giấy phép Docker, font & NPM
@@ -159,6 +163,8 @@ node scripts/check-lakehouse.js                   # DuckDB Lakehouse Hive Parque
 - **Ranh giới pháp lý:** Hệ thống **hỗ trợ lập, sơ duyệt, chấm điểm Hội đồng và theo dõi hồ sơ OCOP**, không thay thế giấy chứng nhận OCOP của cơ quan nhà nước có thẩm quyền. Trang công khai luôn tách bạch rõ kết quả OCOP chính thức và xác nhận dữ liệu của nền tảng.
 - **Triển khai Internet thật:** Đổi toàn bộ mật khẩu mặc định, tắt/xóa tài khoản thử, bật MinIO Object Lock chế độ `COMPLIANCE`, bật `CLAMAV_REQUIRED=true` (`--profile full`), chạy HTTPS qua Caddy (`--profile prod` hoặc `--profile full`) và vượt qua kiểm tra `node scripts/prod-check.js`. Xem thêm [`docs/TRIEN-KHAI-INTERNET.md`](docs/TRIEN-KHAI-INTERNET.md) và [`docs/HUONG-DAN-CHAY.md`](docs/HUONG-DAN-CHAY.md).
 
-## Giấy phép & Đóng góp
+## Kiến trúc, Quản trị & Giấy phép
 
-Phát hành theo **[Giấy phép Apache 2.0](LICENSE)** · Thông báo bản quyền ở [NOTICE](NOTICE) · Danh mục thành phần bên thứ ba ở [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) · Lịch sử thay đổi ở [CHANGELOG.md](CHANGELOG.md) · Hướng dẫn đóng góp ở [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Quyết định kiến trúc (ADR) & Đo đạc:** [`docs/adr/`](docs/adr/README.md) · [`docs/BENCHMARK-VA-KIEM-CHUNG.md`](docs/BENCHMARK-VA-KIEM-CHUNG.md) · Ví dụ mở rộng ngành thứ 3: [`docs/examples/sector-che-thai-nguyen/`](docs/examples/sector-che-thai-nguyen/README.md)
+- **Bảo mật & Cộng đồng:** [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Giấy phép Apache 2.0:** [`LICENSE`](LICENSE) · [`NOTICE`](NOTICE) · [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) · [`CHANGELOG.md`](CHANGELOG.md)
