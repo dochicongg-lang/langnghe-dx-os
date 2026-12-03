@@ -8,6 +8,7 @@ import Card, { PageTitle } from "@/components/Card";
 import EmptyState from "@/components/EmptyState";
 import Pager, { usePaged } from "@/components/Pager";
 import QrCode from "@/components/QrCode";
+import { SkeletonTable } from "@/components/Skeleton";
 import Tip from "@/components/Tip";
 import { inviteStatusLabels, type Invitation, type MembersData } from "@/lib/members";
 import { roleLabels, visibleRoles } from "@/lib/roles";
@@ -108,8 +109,12 @@ export default function MembersPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageTitle title="Thành viên" />
-      {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {!data && !error && <p className="text-sm text-stone-500">Đang tải…</p>}
+      {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
+      {!data && !error && (
+        <Card>
+          <SkeletonTable rows={5} cols={4} />
+        </Card>
+      )}
       {data && (
         <div className="space-y-6">
           <Card title="Mời thành viên mới">

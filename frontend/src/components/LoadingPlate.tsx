@@ -27,13 +27,6 @@ export default function LoadingPlate({ label = "Đang xác thực…" }: { label
     return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => {
-    PHOTOS.forEach((src) => {
-      const img = new Image();
-      img.src = src;
-    });
-  }, []);
-
   const petals = Array.from({ length: 8 }, (_, i) => i * 45);
   const dots = Array.from({ length: 24 }, (_, i) => i * 15);
   return (

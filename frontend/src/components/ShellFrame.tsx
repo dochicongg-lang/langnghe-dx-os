@@ -25,13 +25,13 @@ export default function ShellFrame({ children }: { children: React.ReactNode }) 
       <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenu={() => setNavOpen(true)} />
-        <main id="noi-dung" tabIndex={-1} className="flex-1 p-4 outline-none md:p-6">
+        <main id="noi-dung" tabIndex={-1} className="flex-1 p-4 outline-none md:p-5">
           {allowed ? (
             children
           ) : (
-            <div className="mx-auto mt-10 max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
+            <div className="mx-auto mt-10 max-w-md rounded-2xl border border-stone-200 bg-surface p-8 text-center">
               <p className="text-lg font-semibold text-stone-900">Trang này không thuộc vai trò của bạn</p>
-              <p className="mt-2 text-sm text-stone-600">Tài khoản hiện tại không được cấp quyền xem nội dung này. Nếu cần, hãy liên hệ quản trị viên.</p>
+              <p className="mt-2 text-sm text-stone-600">Tài khoản hiện tại chưa được cấp quyền truy cập mục này.</p>
               <Link href="/" className="mt-5 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
                 Về trang chủ
               </Link>

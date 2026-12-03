@@ -11,6 +11,8 @@ import { contactChannels } from "@/lib/contact";
 
 interface Answer {
   matched: boolean;
+  mode?: "llm-rag" | "bm25" | "bm25-fallback";
+  model?: string;
   referral?: boolean; // không tìm thấy: chỉ đường tới người có thẩm quyền
   answer: string;
   related?: { title: string; text: string }[];
@@ -128,7 +130,14 @@ export default function AssistantPanel() {
       )}
       {res && (
         <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-4" role="status">
-          <p className="text-xs text-stone-500">Câu hỏi: {asked}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-stone-500">Câu hỏi: {asked}</p>
+            {res.matched && res.mode && (
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-medium text-brand-700">
+                {res.mode === "llm-rag" ? "Tổng hợp thông minh" : "Trích từ quy định"}
+              </span>
+            )}
+          </div>
           <p className={`mt-1 text-sm leading-relaxed ${res.matched ? "text-stone-900" : "text-stone-600"}`}>{res.answer}</p>
           {res.referral && <Referral />}
           {res.sources.length > 0 && (

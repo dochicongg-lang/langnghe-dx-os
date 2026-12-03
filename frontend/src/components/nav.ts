@@ -15,22 +15,21 @@ export interface NavItem {
   desc?: string | ((user: NavUser) => string);
 }
 
-export const homeNav: NavItem = { href: "/", icon: "home", title: "Trang chủ" };
+export const homeNav: NavItem = { href: "/", icon: "home", title: "Tổng quan" };
 
 export const businessNav: NavItem[] = [
-  { href: "/trace", icon: "box", title: "Sản phẩm", desc: "Thông tin và nguồn gốc" },
-  { href: "/ocop", icon: "file", title: "Hồ sơ OCOP", // Cán bộ (có quyền duyệt) thấy việc duyệt; nghệ nhân thấy việc lập và theo dõi hồ sơ của mình
-    desc: (u) => (u.permissions["application.review"] ? "Tiếp nhận và duyệt hồ sơ" : "Tạo và theo dõi hồ sơ") },
+  { href: "/trace", icon: "box", title: "Sản phẩm & Truy xuất" },
+  { href: "/ocop", icon: "file", title: "Hồ sơ OCOP" },
 ];
 
-export const helpNav: NavItem = { href: "/help", icon: "help", title: "Trợ giúp", desc: "Hướng dẫn và hỗ trợ" };
+export const helpNav: NavItem = { href: "/help", icon: "help", title: "Tài liệu & Hỗ trợ" };
 
 export const platformNav: NavItem[] = [
-  { href: "/nen-tang", icon: "layers", title: "Cấu trúc nền tảng", desc: "Các nghề trên một nền tảng" },
-  { href: "/thanh-vien", icon: "user", title: "Thành viên", desc: "Quản lý tài khoản" },
-  { href: "/process", icon: "flow", title: "Việc đang xử lý", desc: "Tiến độ xử lý hồ sơ" },
-  { href: "/data", icon: "database", title: "Dữ liệu", desc: "Lịch sử và lưu trữ" },
-  { href: "/intelligence", icon: "chart", title: "Phân tích", desc: "Phân tích mẻ và trợ lý" },
+  { href: "/nen-tang", icon: "layers", title: "Kiến trúc đa ngành" },
+  { href: "/thanh-vien", icon: "user", title: "Nhân sự & Phân quyền" },
+  { href: "/process", icon: "flow", title: "Điều phối quy trình" },
+  { href: "/data", icon: "database", title: "Lưu trữ & Đối soát" },
+  { href: "/intelligence", icon: "chart", title: "Giám sát & Phân tích" },
 ];
 
 const PATHS: Record<IconName, string> = {

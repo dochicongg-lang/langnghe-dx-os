@@ -24,11 +24,17 @@ export function getKeycloak(): Keycloak {
  */
 export function initKeycloak(mode: "check-sso" | "login-required" = "login-required"): Promise<boolean> {
   if (!initPromise) {
-    initPromise = getKeycloak().init({
-      onLoad: mode,
-      pkceMethod: "S256",
-      checkLoginIframe: false,
+    const timeout = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("Quá thời gian kết nối dịch vụ đăng nhập (Keycloak)")), 12_000);
     });
+    initPromise = Promise.race([
+      getKeycloak().init({
+        onLoad: mode,
+        pkceMethod: "S256",
+        checkLoginIframe: false,
+      }),
+      timeout,
+    ]);
   }
   return initPromise;
 }

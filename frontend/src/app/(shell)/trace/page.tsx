@@ -13,6 +13,7 @@ import Pager, { usePaged } from "@/components/Pager";
 import SuggestInput, { uniqueSuggestions } from "@/components/SuggestInput";
 import { MiniProgress } from "@/components/ProcessProgress";
 import ProductImage from "@/components/ProductImage";
+import { SkeletonGrid } from "@/components/Skeleton";
 import StageIcon from "@/components/StageIcon";
 import { useSectors, stageLabelOf } from "@/lib/sectors";
 import { fmtDate, type ProductSummary } from "@/lib/trace";
@@ -31,6 +32,7 @@ export default function TracePage() {
   const [showForm, setShowForm] = useState(false);
   const [q, setQ] = useState("");
   const [sectorFilter, setSectorFilter] = useState("all");
+  const [catInput, setCatInput] = useState("");
   const sectors = useSectors();
 
   // Từ trang chủ hoặc trang Cấu trúc nền tảng vào thẳng một ngành (?sector=lua)
@@ -112,9 +114,29 @@ export default function TracePage() {
                             <span className="mb-1 block text-stone-600">Mã (để trống sẽ tự tạo)</span>
                             <input name="code" maxLength={40} className={inputCls} placeholder="GOM-BT-0002" />
                           </label>
+                          {(sectors ?? []).length > 0 && (
+                            <label className="block text-sm">
+                              <span className="mb-1 block text-stone-600">Ngành nghề</span>
+                              <select
+                                className={inputCls}
+                                defaultValue=""
+                                onChange={(e) => {
+                                  const s = (sectors ?? []).find((x) => x.key === e.target.value);
+                                  if (s) setCatInput(s.label);
+                                }}
+                              >
+                                <option value="">— Chọn nhanh ngành nghề —</option>
+                                {(sectors ?? []).map((s) => (
+                                  <option key={s.key} value={s.key}>
+                                    {s.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
                           <label className="block text-sm">
-                            <span className="mb-1 block text-stone-600">Danh mục</span>
-                            <SuggestInput name="category" items={categorySug} maxLength={100} className={inputCls} placeholder="Gốm sứ" />
+                            <span className="mb-1 block text-stone-600">Danh mục chi tiết</span>
+                            <SuggestInput name="category" value={catInput} onChange={setCatInput} items={categorySug} maxLength={100} className={inputCls} placeholder="Gốm sứ / Lụa tơ tằm" />
                           </label>
                           <label className="block text-sm">
                             <span className="mb-1 block text-stone-600">Làng nghề</span>
@@ -141,8 +163,8 @@ export default function TracePage() {
           </p>
         )}
 
-        {error && <p className="text-sm text-red-600">Không tải được dữ liệu: {error}</p>}
-        {!error && !products && <p className="text-sm text-stone-500">Đang tải…</p>}
+        {error && <p className="text-sm text-red-600" role="alert">Không tải được dữ liệu: {error}</p>}
+        {!error && !products && <SkeletonGrid cards={6} />}
         {products && products.length === 0 && (
           <Card>
             <EmptyState
@@ -167,7 +189,7 @@ export default function TracePage() {
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {paged.items.map((p) => (
                 <li key={p.code}>
-                  <Link href={`/trace/${encodeURIComponent(p.code)}`} className="group block overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm transition hover:border-brand-300 hover:shadow">
+                  <Link href={`/trace/${encodeURIComponent(p.code)}`} className="group block overflow-hidden rounded-xl border border-stone-200 bg-surface transition hover:border-brand-400">
                     <ProductImage category={p.category} seed={p.code} className="h-36 w-full" />
                     <div className="p-4">
                       <p className="break-words text-base font-semibold text-stone-900 group-hover:text-brand-700">{p.name}</p>

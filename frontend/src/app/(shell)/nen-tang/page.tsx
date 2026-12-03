@@ -23,9 +23,9 @@ function Chain({ sector }: { sector: Sector }) {
   );
 }
 
-function Cell({ title, children, tone = "bg-white" }: { title: string; children: React.ReactNode; tone?: string }) {
+function Cell({ title, children, tone = "bg-stone-50" }: { title: string; children: React.ReactNode; tone?: string }) {
   return (
-    <div className={`rounded-xl border border-stone-200 p-4 ${tone}`}>
+    <div className={`rounded-xl p-4 ${tone}`}>
       <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">{title}</p>
       <div className="text-sm leading-relaxed text-stone-700">{children}</div>
     </div>
@@ -38,8 +38,8 @@ function Tag({ ok, children }: { ok: boolean; children: React.ReactNode }) {
 
 export default function PlatformPage() {
   const sectors = useSectors();
-  const gom = sectors?.find((s) => s.key === "gom");
-  const lua = sectors?.find((s) => s.key === "lua");
+  const primary = sectors?.[0];
+  const secondary = sectors?.[1];
 
   const tiers = [
     {
@@ -62,8 +62,8 @@ export default function PlatformPage() {
       letter: "D",
       title: "Data: dữ liệu và truy xuất",
       common: "Mỗi sản phẩm có hành trình bảy công đoạn, lưu bền vững, có kho lưu trữ lâu dài và kho khóa chống sửa. Người mua quét mã QR là xem được. Điểm khác giữa các ngành nằm ở chuỗi công đoạn:",
-      a: gom ? <Chain sector={gom} /> : null,
-      b: lua ? <Chain sector={lua} /> : null,
+      a: primary ? <Chain sector={primary} /> : null,
+      b: secondary ? <Chain sector={secondary} /> : null,
       link: { href: "/trace", label: "Xem sản phẩm theo ngành" },
     },
     {
@@ -99,8 +99,8 @@ export default function PlatformPage() {
             </div>
             <div className="mt-4 grid gap-3 lg:grid-cols-[1.2fr_1fr_1fr]">
               <Cell title="Dùng chung" tone="bg-brand-50">{t.common}</Cell>
-              <Cell title={gom?.label ?? "Gốm sứ"}>{t.a}</Cell>
-              <Cell title={lua?.label ?? "Lụa và dệt"}>{t.b}</Cell>
+              <Cell title={primary?.label ?? "Ngành 1"}>{t.a}</Cell>
+              <Cell title={secondary?.label ?? "Ngành 2"}>{t.b}</Cell>
             </div>
             <Link href={t.link.href} className="mt-3 inline-block text-sm font-medium text-brand-700 hover:underline">
               {t.link.label} ›

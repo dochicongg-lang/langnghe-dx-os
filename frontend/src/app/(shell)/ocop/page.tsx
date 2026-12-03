@@ -12,6 +12,7 @@ import Pager, { usePaged } from "@/components/Pager";
 import SuggestInput, { uniqueSuggestions } from "@/components/SuggestInput";
 import Photo from "@/components/Photo";
 import ProductImage from "@/components/ProductImage";
+import { SkeletonList } from "@/components/Skeleton";
 import { useSectors } from "@/lib/sectors";
 import { fmtDate, type ProductSummary } from "@/lib/trace";
 import { stateLabels, stateTone, starsForScore, type OcopProfile, type OcopSummary } from "@/lib/ocop";
@@ -33,6 +34,7 @@ export default function OcopPage() {
   const [score, setScore] = useState<Record<string, string>>({ A: "", B: "", C: "" });
   const [docs, setDocs] = useState<string[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const sectors = useSectors();
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [pname, setPname] = useState("");
@@ -188,8 +190,28 @@ export default function OcopPage() {
       <div className="space-y-4">
         {showForm && (
           <Card title="Lập hồ sơ mới">
-            {!profile ? <p className="text-sm text-stone-500">Đang tải cấu hình…</p> : (
-              <form onSubmit={onCreate} className="space-y-3">
+            {!profile ? <SkeletonList rows={3} /> : (
+              <form onSubmit={onCreate} className="space-y-4">
+                <ol className="grid grid-cols-3 gap-2 text-xs font-medium">
+                  {[
+                    [1, "1. Sản phẩm"],
+                    [2, "2. Tự chấm điểm"],
+                    [3, "3. Giấy tờ"],
+                  ].map(([n, label]) => (
+                    <li key={n}>
+                      <button
+                        type="button"
+                        onClick={() => setStep(n as 1 | 2 | 3)}
+                        className={`w-full rounded-lg border px-2 py-2 text-center transition ${
+                          step === n ? "border-brand-600 bg-brand-50 font-semibold text-brand-800" : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                <div className={step === 1 ? "space-y-3" : "hidden"}>
                             <label className="block text-sm">
                               <span className="mb-1 block text-stone-600">Tên sản phẩm *</span>
                               <SuggestInput name="product_name" items={nameSug} value={pname} onChange={setPname} required maxLength={200} className={inputCls} placeholder="Bình gốm men rạn" />
@@ -226,7 +248,12 @@ export default function OcopPage() {
                                 </span>
                               )}
                             </label>
-                            <fieldset className="rounded-lg border border-stone-200 p-3">
+                            <button type="button" onClick={() => setStep(2)} disabled={!pname.trim()} className="w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                              Tiếp tục: Tự chấm điểm ›
+                            </button>
+                </div>
+                <div className={step === 2 ? "space-y-3" : "hidden"}>
+                            <fieldset className="border-t border-stone-200 pt-3">
                               <legend className="px-1 text-sm text-stone-600">Tự chấm điểm (dự kiến)<Tip text="Điểm dự kiến để ước hạng sao. Điểm chính thức do Hội đồng quyết định." /></legend>
                               <div className="grid grid-cols-3 gap-2">
                                 {parts.map((p) => (
@@ -250,7 +277,17 @@ export default function OcopPage() {
                                 </p>
                               )}
                             </fieldset>
-                            <fieldset className="rounded-lg border border-stone-200 p-3">
+                            <div className="flex gap-2">
+                              <button type="button" onClick={() => setStep(1)} className="w-1/3 rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
+                                ‹ Quay lại
+                              </button>
+                              <button type="button" onClick={() => setStep(3)} className="w-2/3 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+                                Tiếp tục: Giấy tờ ›
+                              </button>
+                            </div>
+                </div>
+                <div className={step === 3 ? "space-y-3" : "hidden"}>
+                            <fieldset className="border-t border-stone-200 pt-3">
                               <legend className="px-1 text-sm text-stone-600">Giấy tờ đã có</legend>
                               <p className="mb-2 text-xs text-stone-500">Tích những giấy tờ bạn đang có. Với giấy tờ đã tích, bấm «Chọn tệp» để đính kèm ngay (tệp được gắn vào mọi hồ sơ tạo trong lần này, tiện cho giấy phép dùng chung); hoặc tải sau ở trang hồ sơ.</p>
                               <div className="space-y-3">
@@ -298,20 +335,26 @@ export default function OcopPage() {
                               </div>
                             )}
                             {formError && <p className="text-sm text-red-600">{formError}</p>}
-                            <button type="submit" disabled={saving} className="w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-                              {saving ? "Đang lưu…" : "Tạo hồ sơ nháp"}
-                            </button>
-                            <button type="submit" disabled={saving} onClick={() => { again.current = true; }} className="w-full rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-50">
+                            <div className="flex gap-2">
+                              <button type="button" onClick={() => setStep(2)} className="w-1/3 rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
+                                ‹ Quay lại
+                              </button>
+                              <button type="submit" disabled={saving} className="w-2/3 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                                {saving ? "Đang lưu…" : "Tạo hồ sơ nháp"}
+                              </button>
+                            </div>
+                            <button type="submit" disabled={saving} onClick={() => { again.current = true; setStep(1); }} className="w-full rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-50">
                               Tạo và lập tiếp hồ sơ cho mẫu khác
                             </button>
+                </div>
                           </form>
             )}
           </Card>
         )}
 
         <Card>
-          {error && <p className="text-sm text-red-600">Không tải được dữ liệu: {error}</p>}
-          {!error && !apps && <p className="text-sm text-stone-500">Đang tải…</p>}
+          {error && <p className="text-sm text-red-600" role="alert">Không tải được dữ liệu: {error}</p>}
+          {!error && !apps && <SkeletonList rows={4} />}
           {apps && apps.length === 0 && (
             <EmptyState
               title="Chưa có hồ sơ nào"

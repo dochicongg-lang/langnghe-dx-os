@@ -9,6 +9,8 @@ import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import KilnCurve from "@/components/KilnCurve";
 import StageIcon from "@/components/StageIcon";
+import SupplyChainGraph from "@/components/SupplyChainGraph";
+import { SkeletonDetail, SkeletonLine } from "@/components/Skeleton";
 import { flagText, fmtDuration, fmtTime } from "@/components/KilnEvidence";
 import KilnInsightPanel, { VerdictBadge } from "@/components/KilnInsight";
 import { fmtDate, stageLabels, stageOrder, type ProductDetail, type TraceEvent } from "@/lib/trace";
@@ -209,7 +211,12 @@ function Verify() {
               <p className="mt-2 text-red-200">Kiểm tra lại mã in trên tem hoặc mã QR, hoặc liên hệ nơi bán hàng.</p>
             </div>
           )}
-          {!error && !product && <p className="mt-10 text-sm text-stone-300">Đang tải…</p>}
+          {!error && !product && (
+            <div className="mt-10 space-y-3" role="status" aria-label="Đang tải thông tin sản phẩm">
+              <SkeletonLine className="h-10 w-2/3 bg-white/20" />
+              <SkeletonLine className="h-4 w-40 bg-white/15" />
+            </div>
+          )}
           {product && (
             <>
               <h1 className="mt-8 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{product.name}</h1>
@@ -232,6 +239,21 @@ function Verify() {
 
       {product && (
         <main className="mx-auto max-w-5xl px-4 pb-16">
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "Product",
+                name: product.name,
+                sku: product.code,
+                gtin14: product.gs1?.gtin,
+                category: product.category,
+                manufacturer: { "@type": "Organization", name: product.artisan || product.village },
+                subjectOf: product.gs1?.epcis_url,
+              }),
+            }}
+          />
           {/* tấm biển bảo tàng: nhãn ngắn gọn cho hiện vật */}
           <dl className="relative -mt-8 grid gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 shadow-md sm:grid-cols-3">
             {[
@@ -269,6 +291,7 @@ function Verify() {
             </nav>
 
             <div className="space-y-14">
+              <SupplyChainGraph code={product.code} gtin={product.gs1?.gtin} events={product.events} labelOf={labelOf} />
               {byChapter.map((c) => (
                 <section key={c.id} id={c.id} aria-labelledby={`${c.id}-h`} className="scroll-mt-16">
                   <p className="font-mono text-sm text-brand-700">{c.no}</p>
@@ -386,7 +409,7 @@ function Verify() {
 
 export default function VerifyPage() {
   return (
-    <Suspense fallback={<p className="p-10 text-center text-sm text-stone-500">Đang tải…</p>}>
+    <Suspense fallback={<div className="mx-auto max-w-5xl p-8"><SkeletonDetail /></div>}>
       <Verify />
     </Suspense>
   );

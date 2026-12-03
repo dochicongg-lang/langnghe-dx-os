@@ -15,7 +15,7 @@ const REFRESH_MS = 10_000;
 const metricLabel: Record<string, string> = { temperature: "Nhiệt độ", humidity: "Độ ẩm" };
 
 function Sparkline({ points }: { points: { t: number; v: number }[] }) {
-  if (points.length < 2) return <div className="h-14 text-xs text-stone-400">Chưa đủ điểm để vẽ</div>;
+  if (points.length < 2) return <div className="h-14 text-xs text-stone-500">Chưa đủ điểm để vẽ</div>;
   const w = 240;
   const h = 56;
   const vs = points.map((p) => p.v);
@@ -59,7 +59,7 @@ function SeriesCard({ s }: { s: Series }) {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-xs text-stone-400">{s.points.length} điểm · cập nhật {new Date(last.t).toLocaleTimeString("vi-VN")}</p>
+      <p className="mt-3 text-xs text-stone-500">{s.points.length} điểm · cập nhật {new Date(last.t).toLocaleTimeString("vi-VN")}</p>
     </section>
   );
 }

@@ -26,9 +26,9 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void }
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
         <path d={iconPath(item.icon)} />
       </svg>
-      <span>
-        <span className="block font-medium">{item.title}</span>
-        {desc && <span className={`block text-xs ${active ? "text-brand-100" : "text-stone-400"}`}>{desc}</span>}
+      <span className="min-w-0">
+        <span className="block truncate font-medium">{item.title}</span>
+        {desc && <span className={`block truncate text-xs ${active ? "text-brand-100" : "text-stone-400"}`}>{desc}</span>}
       </span>
     </Link>
   );
@@ -61,7 +61,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           {business.map((i) => (
             <NavLink key={i.href} item={i} onNavigate={onClose} />
           ))}
-          {platform.length > 0 && <p className="px-3 pb-1 pt-5 text-xs font-medium uppercase tracking-wider text-stone-500">Quản lý</p>}
+          {platform.length > 0 && <p className="px-3 pb-1 pt-5 text-xs font-medium uppercase tracking-wider text-stone-400">Quản trị hệ thống</p>}
           {platform.map((i) => (
             <NavLink key={i.href} item={i} onNavigate={onClose} />
           ))}

@@ -283,7 +283,7 @@ const { handleAudit, runArchive } = createAuditRoutes({
 });
 
 const routers = [
-  createConfigRoutes({ access, ACCESS, SECTORS, sectors, assistant, ASSISTANT }),
+  createConfigRoutes({ access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, kiln, KILN }),
   createIotRoutes({ access, ACCESS, devices, devicesForUser, SECTORS, KILN, kiln, s3, readLatestReadings, iotDayCache }),
   createProductRoutes({ getPool, access, ACCESS, requirePermission, sectors, SECTORS, kiln, KILN, ocop, OCOP, overview, devices, s3, IotError, parseWindow, buildEvidence, gs1, getScanAlerts: () => scanAlerts }),
   createOcopRoutes({ getPool, access, ACCESS, requirePermission, ocop, OCOP, flowable, docsS3, attachments, scanner, scanRequired: SCAN_REQUIRED, pdf }),
@@ -291,7 +291,7 @@ const routers = [
   createLakeRoutes({ getPool, access, ACCESS, requirePermission, lake, getLakeS3: () => lakeS3, runLakeExport }),
   createMemberRoutes({
     getPool, access, ACCESS, needScope, members, kcAdmin, KeycloakAdminError,
-    inviteOrigin: (process.env.MEMBERS_INVITE_ORIGIN ?? "http://localhost:3000").replace(/\/$/, ""),
+    inviteOrigin: (process.env.MEMBERS_INVITE_ORIGIN ?? process.env.FRONTEND_ORIGIN ?? "http://localhost:3000").replace(/\/$/, ""),
     inviteDays: Math.max(1, Number(process.env.MEMBERS_INVITE_DAYS ?? 7)),
   }),
   handleAudit,

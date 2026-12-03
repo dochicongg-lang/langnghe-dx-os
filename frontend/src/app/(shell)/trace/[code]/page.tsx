@@ -13,6 +13,7 @@ import SuggestInput, { uniqueSuggestions } from "@/components/SuggestInput";
 import QrCode from "@/components/QrCode";
 import ProductImage from "@/components/ProductImage";
 import StageIcon from "@/components/StageIcon";
+import { SkeletonDetail } from "@/components/Skeleton";
 import { config } from "@/lib/config";
 import { useSectors } from "@/lib/sectors";
 import { fmtDate, stageLabels, stageOrder, type ProductDetail } from "@/lib/trace";
@@ -102,7 +103,7 @@ function Product() {
       </>
     );
   }
-  if (!product) return <p className="text-sm text-stone-500">Đang tải…</p>;
+  if (!product) return <SkeletonDetail />;
 
   const canWrite = product.can_update === true; // máy chủ tính theo vai trò, sở hữu và HTX
   // chuỗi công đoạn của NGÀNH sản phẩm này (gốm, lụa...), do máy chủ trả về
@@ -265,7 +266,7 @@ function Product() {
 
 export default function ProductPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-stone-500">Đang tải…</p>}>
+    <Suspense fallback={<SkeletonDetail />}>
       <Product />
     </Suspense>
   );

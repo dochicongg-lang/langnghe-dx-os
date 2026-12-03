@@ -100,3 +100,40 @@ test("loadFaq từ chối tệp thiếu trường hoặc trùng id", () => {
   assert.throws(() => assistant.loadFaq(f), /trùng/);
   fs.rmSync(f, { force: true });
 });
+
+test("askWithLlm: dùng BM25 khi không cấu hình OLLAMA_URL, gọi Ollama RAG khi có URL và fallback khi lỗi", async () => {
+  const bm = await assistant.askWithLlm(index, "Hồ sơ OCOP gồm những giấy tờ nào");
+  assert.equal(bm.matched, true);
+  assert.equal(bm.mode, "bm25");
+
+  let called = false;
+  const oos = await assistant.askWithLlm(index, "giá vàng hôm nay", {
+    ollamaUrl: "http://ollama:11434",
+    fetchImpl: async () => {
+      called = true;
+      return { ok: true, json: async () => ({ response: "ảo giác" }) };
+    },
+  });
+  assert.equal(oos.matched, false);
+  assert.equal(called, false);
+
+  const rag = await assistant.askWithLlm(index, "Hồ sơ OCOP gồm những giấy tờ nào", {
+    ollamaUrl: "http://ollama:11434",
+    ollamaModel: "qwen2.5:3b",
+    fetchImpl: async () => ({ ok: true, json: async () => ({ response: "Hồ sơ cần đơn đăng ký và phiếu tự chấm điểm." }) }),
+  });
+  assert.equal(rag.matched, true);
+  assert.equal(rag.mode, "llm-rag");
+  assert.equal(rag.model, "qwen2.5:3b");
+  assert.match(rag.answer, /đơn đăng ký/);
+  assert.ok(rag.sources.length >= 1);
+
+  const fb = await assistant.askWithLlm(index, "Hồ sơ OCOP gồm những giấy tờ nào", {
+    ollamaUrl: "http://ollama:11434",
+    fetchImpl: async () => {
+      throw new Error("ECONNREFUSED");
+    },
+  });
+  assert.equal(fb.matched, true);
+  assert.equal(fb.mode, "bm25-fallback");
+});

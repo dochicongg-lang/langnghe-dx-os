@@ -11,7 +11,7 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
   const { user, logout } = useAuth();
   const roles = visibleRoles(user.roles);
   return (
-    <header className="flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3 md:px-6">
+    <header className="flex items-center justify-between gap-3 border-b border-stone-200 bg-surface px-4 py-3 md:px-6">
       <div className="flex items-center gap-3">
         <button
           onClick={onMenu}
@@ -23,18 +23,18 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
           </svg>
         </button>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <NotificationBell />
-        <Link href="/human" title="Tài khoản của tôi" className="flex items-center gap-3 rounded-lg px-1 py-0.5 hover:bg-stone-100">
+        <Link href="/human" title="Tài khoản của tôi" className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-0.5 hover:bg-stone-100">
           <span
             aria-hidden="true"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800"
           >
             {initials(user.name)}
           </span>
-          <div className="hidden text-right leading-tight sm:block">
-            <p className="text-sm font-medium text-stone-800">{user.name}</p>
-            <p className="text-xs text-stone-500">{roles.join(" · ") || user.email || user.username}</p>
+          <div className="hidden min-w-0 text-right leading-tight sm:block">
+            <p className="max-w-[12rem] truncate text-sm font-medium text-stone-800">{user.name}</p>
+            <p className="max-w-[12rem] truncate text-xs text-stone-500">{roles.join(" · ") || user.email || user.username}</p>
           </div>
         </Link>
         <button onClick={logout} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-100">

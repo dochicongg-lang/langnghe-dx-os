@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Logo from "@/components/Logo";
 import ProductImage from "@/components/ProductImage";
+import { SkeletonGrid } from "@/components/Skeleton";
 
 interface DirectoryItem {
   code: string;
@@ -152,7 +153,7 @@ export default function PublicDirectoryPage() {
 
         {error && <p className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
 
-        {!data && !error && <p className="text-sm text-stone-500">Đang tải danh bạ sản phẩm…</p>}
+        {!data && !error && <SkeletonGrid cards={6} />}
 
         {data && (
           <>
@@ -166,7 +167,7 @@ export default function PublicDirectoryPage() {
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {data.items.map((item) => (
-                  <article key={item.code} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition hover:shadow-md">
+                  <article key={item.code} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-surface transition hover:border-brand-400">
                     <ProductImage category={item.category} seed={item.code} className="h-40 w-full" />
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -189,7 +190,7 @@ export default function PublicDirectoryPage() {
                       </h2>
                       <p className="mt-1 text-xs text-stone-600">{item.village || "Chưa ghi địa phương"}</p>
                       {item.artisan && <p className="text-xs text-stone-500">Chủ thể: {item.artisan}</p>}
-                      <p className="mt-2 font-mono text-[11px] text-stone-400">
+                      <p className="mt-2 font-mono text-[11px] text-stone-500">
                         Mã: {item.code} · GTIN: {item.gtin}
                       </p>
                       <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-3 text-xs font-medium">

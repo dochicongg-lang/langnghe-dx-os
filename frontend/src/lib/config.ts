@@ -3,10 +3,10 @@
 // Cấu hình dùng chung cho Tầng 2. Mọi lời gọi API đều đi qua API Gateway (APISIX) kèm JWT Keycloak.
 export const config = {
   // Mặc định cùng gốc với giao diện (Next chuyển tiếp /realms/* và /resources/* sang Keycloak); đặt NEXT_PUBLIC_KEYCLOAK_URL nếu Keycloak ở địa chỉ khác.
-  keycloakUrl: process.env.NEXT_PUBLIC_KEYCLOAK_URL || (typeof window !== "undefined" ? window.location.origin : ""),
-  realm: process.env.NEXT_PUBLIC_KEYCLOAK_REALM || "dxos",
-  clientId: process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || "dxos-web",
-  apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL || (typeof window !== "undefined" ? "" : (process.env.PUBLIC_API_PROXY_TARGET || "http://localhost:9080")),
+  keycloakUrl: process.env.NEXT_PUBLIC_KEYCLOAK_URL ?? (typeof window !== "undefined" ? window.location.origin : ""),
+  realm: process.env.NEXT_PUBLIC_KEYCLOAK_REALM ?? "dxos",
+  clientId: process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID ?? "dxos-web",
+  apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? (typeof window !== "undefined" ? "" : "http://localhost:9080"),
   // S3 API của MinIO, truy cập qua APISIX theo host s3.localhost (trình duyệt tự phân giải *.localhost về máy bạn)
   s3Endpoint: process.env.NEXT_PUBLIC_S3_ENDPOINT ?? "http://s3.localhost:9080",
   iotBucket: process.env.NEXT_PUBLIC_IOT_BUCKET ?? "dxos-iot",

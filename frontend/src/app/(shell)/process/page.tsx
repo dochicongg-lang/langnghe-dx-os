@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Card, { PageTitle } from "@/components/Card";
 import Pager, { usePaged } from "@/components/Pager";
+import { SkeletonList } from "@/components/Skeleton";
 import { useAuth } from "@/components/AuthProvider";
 import { stateLabels, stateTone, type OcopSummary } from "@/lib/ocop";
 
@@ -63,7 +64,7 @@ export default function ProcessPage() {
 
       <div className="mt-6">
         <Card title="Hồ sơ cần chú ý">
-          {!apps && !error && <p className="text-sm text-stone-500">Đang tải…</p>}
+          {!apps && !error && <SkeletonList rows={3} />}
           {apps && attention.length === 0 && (
             <p className="text-sm text-stone-600">Không có hồ sơ nào đang chờ xử lý. Mọi hồ sơ đều đã được giải quyết hoặc còn ở dạng nháp.</p>
           )}

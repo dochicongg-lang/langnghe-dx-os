@@ -111,22 +111,65 @@ function score(index, d, qt) {
 function ask(index, question) {
   const q = String(question ?? "").slice(0, 300);
   const qt = [...new Set(tokens(q))];
-  if (qt.length === 0) return { matched: false, answer: "Bạn hãy nêu rõ hơn câu hỏi (ví dụ: \"hồ sơ OCOP nhóm thủ công cần giấy tờ gì\").", sources: [] };
+  if (qt.length === 0) return { matched: false, mode: "bm25", answer: "Bạn hãy nêu rõ hơn câu hỏi (ví dụ: \"hồ sơ OCOP nhóm thủ công cần giấy tờ gì\").", sources: [] };
   const ranked = index.docs
     .map((d) => ({ d, ...score(index, d, qt) }))
     .filter((x) => x.coverage >= 0.5)
     .sort((a, b) => b.s - a.s);
   if (ranked.length === 0) {
-    return { matched: false, referral: true, answer: "Tôi chưa tìm thấy thông tin phù hợp trong quy định và hướng dẫn của hệ thống nên không trả lời để tránh đoán sai. Bạn thử hỏi cách khác, hoặc hỏi trực tiếp người có thẩm quyền như gợi ý bên dưới.", sources: [] };
+    return { matched: false, mode: "bm25", referral: true, answer: "Tôi chưa tìm thấy thông tin phù hợp trong quy định và hướng dẫn của hệ thống nên không trả lời để tránh đoán sai. Bạn thử hỏi cách khác, hoặc hỏi trực tiếp người có thẩm quyền như gợi ý bên dưới.", sources: [] };
   }
   const top = ranked[0];
   const picks = [top, ...ranked.slice(1, 3).filter((x) => x.s >= top.s * 0.6)];
   return {
     matched: true,
+    mode: "bm25",
     answer: top.d.chunk.text,
     related: picks.slice(1).map((x) => ({ title: x.d.chunk.title, text: x.d.chunk.text })),
     sources: picks.map((x) => ({ title: x.d.chunk.title, ref: x.d.chunk.ref })),
   };
+}
+
+/**
+ * Trả lời theo kiến trúc RAG (Retrieval-Augmented Generation):
+ * 1. Luôn truy xuất ngữ cảnh từ kho tri thức cấu hình bằng BM25 trước (tránh ảo giác).
+ * 2. Nếu có OLLAMA_URL, gọi LLM cục bộ để tổng hợp câu trả lời tự nhiên chỉ dựa trên ngữ cảnh đã truy xuất.
+ * 3. Nếu không có OLLAMA_URL hoặc Ollama lỗi/quá hạn, tự động fallback về kết quả BM25 thuần.
+ */
+async function askWithLlm(index, question, { ollamaUrl, ollamaModel = "qwen2.5:3b", timeoutMs = 8000, fetchImpl = globalThis.fetch } = {}) {
+  const base = ask(index, question);
+  const url = String(ollamaUrl ?? "").trim().replace(/\/+$/, "");
+  if (!base.matched || !url || typeof fetchImpl !== "function") return base;
+
+  const contextLines = [
+    `- [${base.sources[0]?.title ?? "Thông tin"}]: ${base.answer}`,
+    ...(base.related ?? []).map((r) => `- [${r.title}]: ${r.text}`),
+  ].join("\n");
+
+  const prompt = [
+    "Bạn là trợ lý nghiệp vụ của hệ thống Làng Nghề Số (DX-OS). Chỉ trả lời bằng tiếng Việt ngắn gọn, chính xác, CHỈ dựa trên các đoạn tài liệu dưới đây. Không tự suy diễn thêm số liệu ngoài tài liệu.",
+    "",
+    "Tài liệu tham khảo:",
+    contextLines,
+    "",
+    `Câu hỏi: ${String(question ?? "").slice(0, 300)}`,
+  ].join("\n");
+
+  try {
+    const res = await fetchImpl(`${url}/api/generate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: ollamaModel, prompt, stream: false }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return { ...base, mode: "bm25-fallback" };
+    const data = await res.json();
+    const reply = String(data?.response ?? "").trim();
+    if (!reply) return { ...base, mode: "bm25-fallback" };
+    return { ...base, mode: "llm-rag", model: ollamaModel, answer: reply };
+  } catch {
+    return { ...base, mode: "bm25-fallback" };
+  }
 }
 
 function loadFaq(file) {
@@ -136,4 +179,4 @@ function loadFaq(file) {
   return faq;
 }
 
-module.exports = { fold, tokens, buildKnowledge, buildIndex, ask, loadFaq };
+module.exports = { fold, tokens, buildKnowledge, buildIndex, ask, askWithLlm, loadFaq };

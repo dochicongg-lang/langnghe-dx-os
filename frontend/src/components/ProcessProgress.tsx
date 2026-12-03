@@ -71,7 +71,7 @@ export default function ProcessProgress({ stages, events, onRecord, skip = [] }:
                 </span>
                 <div className="min-w-0">
                   <p className={`text-sm font-semibold ${done ? "text-stone-900" : "text-stone-500"}`}>{s.label}</p>
-                  <p className={`text-[11px] font-medium ${isLatest ? "text-brand-700" : done ? "text-emerald-700" : "text-stone-400"}`}>{isLatest ? "Mới nhất" : done ? "Hoàn tất" : "Chưa thực hiện"}</p>
+                  <p className={`text-[11px] font-medium ${isLatest ? "text-brand-700" : done ? "text-emerald-700" : "text-stone-500"}`}>{isLatest ? "Mới nhất" : done ? "Hoàn tất" : "Chưa thực hiện"}</p>
                 </div>
               </div>
               {!done && onRecord && !skip.includes(s.key) && (

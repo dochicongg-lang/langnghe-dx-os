@@ -2,7 +2,7 @@
 // Copyright 2026 The Làng Nghề Số contributors
 export default function Card({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+    <section className="rounded-xl border border-stone-200 bg-surface p-6">
       {title && <h2 className="mb-4 text-base font-semibold text-stone-800">{title}</h2>}
       {children}
     </section>

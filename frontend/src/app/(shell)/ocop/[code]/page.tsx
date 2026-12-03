@@ -8,6 +8,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Card, { PageTitle } from "@/components/Card";
 import { useAuth } from "@/components/AuthProvider";
 import AttachmentList from "@/components/AttachmentList";
+import { SkeletonDetail } from "@/components/Skeleton";
 import { fmtDate } from "@/lib/trace";
 import { actionLabels, stateLabels, stateTone, type OcopDetail } from "@/lib/ocop";
 
@@ -86,7 +87,7 @@ function Application() {
         <p className="mt-4 text-sm text-red-600">Không tải được hồ sơ: {error}</p>
       </>
     );
-  if (!app) return <p className="text-sm text-stone-500">Đang tải…</p>;
+  if (!app) return <SkeletonDetail />;
 
   const currentStep = steps.findIndex((s) => s.states.includes(app.state));
   const reviewActions = app.actions.filter((a) => ["approve", "revise", "reject"].includes(a));
@@ -244,7 +245,7 @@ function Application() {
 
 export default function ApplicationPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-stone-500">Đang tải…</p>}>
+    <Suspense fallback={<SkeletonDetail />}>
       <Application />
     </Suspense>
   );

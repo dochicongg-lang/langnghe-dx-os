@@ -176,7 +176,7 @@ export default function KilnStatusBoard({ series, board }: { series: Series[]; b
   ];
   const id = `board-${board.id}`;
   return (
-    <section aria-labelledby={id} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+    <section aria-labelledby={id} className="rounded-2xl border border-stone-200 bg-surface p-5 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id={id} className="text-lg font-semibold text-stone-900">

@@ -22,6 +22,7 @@
   --color-brand-800: #823219;
   --color-brand-900: #6b2c18;
   --color-canvas: #faf8f5;
+  --color-surface: #fdfcfb;
   --font-sans: var(--font-source-sans), "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
 }
@@ -34,6 +35,15 @@ body {
   background: var(--color-canvas);
   color: var(--color-stone-800);
   font-family: var(--font-sans);
+}
+
+/* Số liệu, bảng biểu, mốc thời gian và mã định danh luôn dùng tabular-nums để thẳng cột */
+table,
+th,
+td,
+time,
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Tiêu đề (h1-h3): phông Playfair Display, viết hoa toàn bộ. Nút, nhãn ô nhập, chú thích menu và đoạn văn giữ phông thường để dễ đọc. */
@@ -52,7 +62,7 @@ h3 {
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 /* Đường cong nung tự vẽ khi hiện ra; người chọn giảm chuyển động thì hiện sẵn */
@@ -163,14 +173,39 @@ html {
   mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2732%27%2F%3E%3Ccircle%20cx%3D%2778%27%20cy%3D%2750%27%20r%3D%2719%27%2F%3E%3Ccircle%20cx%3D%2769.8%27%20cy%3D%2769.8%27%20r%3D%2719%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2778%27%20r%3D%2719%27%2F%3E%3Ccircle%20cx%3D%2730.2%27%20cy%3D%2769.8%27%20r%3D%2719%27%2F%3E%3Ccircle%20cx%3D%2722%27%20cy%3D%2750%27%20r%3D%2719%27%2F%3E%3Ccircle%20cx%3D%2730.2%27%20cy%3D%2730.2%27%20r%3D%2719%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2722%27%20r%3D%2719%27%2F%3E%3Ccircle%20cx%3D%2769.8%27%20cy%3D%2730.2%27%20r%3D%2719%27%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;
 }
 
-/* Quy tắc ngắt dòng cho cả giao diện: đoạn văn tránh để một hai chữ lẻ ở dòng cuối (pretty); tiêu đề và câu ngắn chia đều các dòng (balance) */
+/* Hiệu ứng ánh sáng lướt (shimmer) cho Skeleton Loading */
+@keyframes skeleton-wave {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(214, 211, 209, 0.55) 25%, rgba(245, 245, 244, 0.95) 50%, rgba(214, 211, 209, 0.55) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-wave 1.4s ease-in-out infinite;
+}
+
+/* Quy tắc ngắt dòng cho cả giao diện: đoạn văn tránh để một hai chữ lẻ ở dòng cuối (pretty); tiêu đề, thông báo lỗi/thành công và câu ngắn chia đều các dòng (balance) */
+html,
 body {
   text-wrap: pretty;
+  scrollbar-width: thin;
 }
 h1,
 h2,
 h3,
+.text-center,
 [role="alert"],
-[role="status"] {
+[role="status"],
+.text-red-600,
+.text-red-700,
+.text-red-800,
+.text-emerald-700,
+.text-emerald-800,
+.text-amber-700,
+.text-amber-800 {
   text-wrap: balance;
 }

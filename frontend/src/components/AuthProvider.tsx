@@ -3,7 +3,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import LoadingPlate from "./LoadingPlate";
+import { SkeletonShell } from "./Skeleton";
 import {
   createContext,
   useCallback,
@@ -40,6 +40,7 @@ async function fetchMe(
   try {
     const res = await fetch(`${config.apiBaseUrl}/api/trace/me`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
     });
     return res.ok ? await res.json() : null;
   } catch {
@@ -104,15 +105,40 @@ export default function AuthProvider({
           permissions: {},
           pages: [],
         };
-        // Chờ quyền hiệu lực từ máy chủ rồi mới hiển thị, để biểu mẫu không nhấp nháy ẩn/hiện
-        return fetchMe(kc.token).then((me) =>
-          setUser({
-            ...base,
-            coop: me?.coop ?? base.coop,
-            permissions: me?.permissions ?? {},
-            pages: me?.pages ?? [],
-          }),
-        );
+        const cacheKey = `dxos.me.${base.username}.${base.roles.join(",")}`;
+        let hydrated = false;
+        try {
+          const cached = sessionStorage.getItem(cacheKey);
+          if (cached) {
+            const me = JSON.parse(cached) as { coop?: string; permissions?: Record<string, string>; pages?: string[] };
+            setUser({
+              ...base,
+              coop: me.coop ?? base.coop,
+              permissions: me.permissions ?? {},
+              pages: me.pages ?? [],
+            });
+            hydrated = true;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return fetchMe(kc.token).then((me) => {
+          if (me) {
+            try {
+              sessionStorage.setItem(cacheKey, JSON.stringify(me));
+            } catch {
+              // ignore storage errors
+            }
+          }
+          if (!hydrated || me) {
+            setUser({
+              ...base,
+              coop: me?.coop ?? base.coop,
+              permissions: me?.permissions ?? {},
+              pages: me?.pages ?? [],
+            });
+          }
+        });
       })
       .catch((e) =>
         setError(
@@ -180,8 +206,7 @@ export default function AuthProvider({
           Không thể kết nối hệ thống đăng nhập
         </p>
         <p className="mt-2 text-sm text-stone-600">
-          Hãy thử lại sau ít phút. Nếu vẫn không được, báo người quản trị hệ
-          thống.
+          Vui lòng thử lại sau ít phút hoặc liên hệ quản trị viên.
         </p>
         <details className="mt-3 text-left text-xs text-stone-500">
           <summary className="cursor-pointer text-center">
@@ -206,8 +231,7 @@ export default function AuthProvider({
           Phiên đăng nhập đã hết hạn
         </p>
         <p className="mt-2 text-sm text-stone-600">
-          Vì lý do an toàn, bạn cần đăng nhập lại. Nội dung chưa lưu trên màn
-          hình này có thể mất.
+          Vui lòng đăng nhập lại để tiếp tục. Dữ liệu chưa lưu có thể bị mất.
         </p>
         <button
           onClick={() => void getKeycloak().login()}
@@ -219,7 +243,7 @@ export default function AuthProvider({
     );
   }
   if (!value) {
-    return <LoadingPlate />;
+    return <SkeletonShell />;
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

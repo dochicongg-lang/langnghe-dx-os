@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Logo from "@/components/Logo";
+import { SkeletonList } from "@/components/Skeleton";
 import { fmtDate } from "@/lib/trace";
 
 interface PublicLookupResult {
@@ -208,7 +209,7 @@ export default function ReceiptLookupPage() {
           </nav>
         </div>
       </header>
-      <Suspense fallback={<p className="p-10 text-center text-sm text-stone-500">Đang tải…</p>}>
+      <Suspense fallback={<div className="mx-auto max-w-4xl p-8"><SkeletonList rows={4} /></div>}>
         <ReceiptLookupInner />
       </Suspense>
     </div>

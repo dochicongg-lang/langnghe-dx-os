@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import Logo from "@/components/Logo";
+import { SkeletonList } from "@/components/Skeleton";
 import { roleLabels } from "@/lib/roles";
 import type { InviteInfo } from "@/lib/members";
 
@@ -126,7 +127,7 @@ function Accept() {
 
 export default function InvitePage() {
   return (
-    <Suspense fallback={<p className="p-10 text-center text-sm text-stone-500">Đang tải…</p>}>
+    <Suspense fallback={<div className="mx-auto max-w-md p-8"><SkeletonList rows={3} /></div>}>
       <Accept />
     </Suspense>
   );

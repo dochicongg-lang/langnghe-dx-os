@@ -568,3 +568,73 @@ h3,
 .pf-v5-c-form__group > .pf-v5-c-form-control input {
   border-radius: 999px;
 }
+
+/* ===== Tối ưu màn hình cài đặt ứng dụng xác thực (OTP) vừa gọn 1 màn hình, hạn chế cuộn ===== */
+.pf-v5-c-login__main:has(#kc-totp-settings) {
+  max-width: 480px !important;
+  width: 100%;
+}
+.pf-v5-c-login__main:has(#kc-totp-settings) .pf-v5-c-login__main-header {
+  padding-top: 2.25rem !important;
+  padding-bottom: 0.5rem !important;
+}
+.pf-v5-c-login__main:has(#kc-totp-settings) #kc-page-title {
+  font-size: 1.3rem !important;
+  line-height: 1.25 !important;
+}
+.pf-v5-c-login__main:has(#kc-totp-settings) .pf-v5-c-login__main-body {
+  padding-top: 0.25rem !important;
+  padding-bottom: 1.25rem !important;
+}
+.pf-v5-c-login__main:has(#kc-totp-settings) .pf-v5-c-alert {
+  padding: 0.45rem 0.75rem !important;
+  margin-bottom: 0.6rem !important;
+  font-size: 0.82rem !important;
+}
+#kc-totp-settings {
+  margin-bottom: 0.5rem !important;
+  font-size: 0.85rem !important;
+  line-height: 1.35 !important;
+}
+#kc-totp-settings > li {
+  margin-bottom: 0.35rem !important;
+}
+#kc-totp-supported-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0.25rem 0 0.35rem !important;
+  padding-left: 0 !important;
+  list-style: none !important;
+  font-weight: 600;
+  color: var(--dx-brand-700);
+}
+#kc-totp-secret-qr-code {
+  width: 132px !important;
+  height: 132px !important;
+  display: block;
+  margin: 0.25rem auto !important;
+}
+.pf-v5-c-login__main:has(#kc-totp-settings) .pf-v5-c-form {
+  gap: 0.55rem !important;
+}
+.pf-v5-c-login__main:has(#kc-totp-settings) .pf-v5-c-form__group-label {
+  padding-bottom: 0.15rem !important;
+  font-size: 0.85rem !important;
+}
+/* Ẩn thanh cuộn thừa ở khung đăng nhập/OTP nếu vừa màn hình */
+html,
+body,
+.pf-v5-c-login {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.pf-v5-c-login::-webkit-scrollbar {
+  display: none;
+}
+.pf-v5-c-login__container {
+  padding-top: 1rem !important;
+  padding-bottom: 1rem !important;
+}

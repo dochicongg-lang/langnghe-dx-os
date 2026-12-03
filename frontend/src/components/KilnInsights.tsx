@@ -8,6 +8,7 @@ import Card from "./Card";
 import { useAuth } from "./AuthProvider";
 import Pager, { usePaged } from "./Pager";
 import { VerdictBadge } from "./KilnInsight";
+import { SkeletonList } from "./Skeleton";
 import type { KilnInsight, KilnVerdict } from "@/lib/trace";
 
 interface Run {
@@ -79,7 +80,7 @@ export default function KilnInsights() {
           Không tải được: {error}
         </p>
       )}
-      {!error && !data && <p className="text-sm text-stone-500">Đang tải…</p>}
+      {!error && !data && <SkeletonList rows={3} />}
       {data && (
         <>
           <div role="group" aria-label="Lọc theo kết luận" className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
@@ -94,7 +95,7 @@ export default function KilnInsights() {
                   className={`rounded-lg border py-2 transition-colors ${on ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500" : "border-transparent bg-stone-50 hover:border-stone-300 hover:bg-white"}`}
                 >
                   <span className={`block text-xs ${on ? "font-semibold text-brand-700" : "text-stone-500"}`}>{label}</span>
-                  <span className="block text-2xl font-bold text-stone-900">{count(k)}</span>
+                  <span className="block text-2xl font-bold tabular-nums text-stone-900">{count(k)}</span>
                 </button>
               );
             })}
