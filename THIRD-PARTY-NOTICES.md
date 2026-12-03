@@ -68,8 +68,8 @@ Tất cả đều là giấy phép tự do, tương thích với việc phát h�
 
 | Tài nguyên | Giấy phép | Cách dùng |
 |---|---|---|
-| Playfair Display | SIL Open Font License 1.1 | Phông tiêu đề (`h1`–`h3`), nạp lúc build qua `next/font/google` (không lưu trong kho mã) |
-| Source Sans 3 | SIL Open Font License 1.1 | Phông nội dung, menu, bảng, nạp lúc build qua `next/font/google` (không lưu trong kho mã) |
+| Cormorant Garamond | SIL Open Font License 1.1 | Phông tiêu đề (`h1`–`h2`) và menu, nạp lúc build qua `next/font/google` và lưu cục bộ trong theme đăng nhập Keycloak |
+| Be Vietnam Pro | SIL Open Font License 1.1 | Phông nội dung, nhãn, nút, bảng biểu, nạp lúc build qua `next/font/google` và lưu cục bộ trong theme đăng nhập Keycloak |
 | Geist Mono | SIL Open Font License 1.1 | Phông cho mã và khóa, nạp lúc build qua `next/font/google` (không lưu trong kho mã) |
 | PatternFly (trong theme đăng nhập Keycloak) | MIT | Theme đăng nhập `keycloak/themes/dxos` **kế thừa** theme `keycloak.v2` có sẵn của Keycloak; dự án chỉ thêm tệp CSS và bản dịch của riêng mình |
 
