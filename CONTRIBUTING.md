@@ -3,9 +3,9 @@
 Cảm ơn bạn quan tâm đến dự án. Dự án phát hành theo giấy phép [Apache-2.0](LICENSE); khi gửi đóng góp, bạn đồng ý đóng góp của mình được phát hành theo cùng giấy phép và tuân thủ [Quy tắc ứng xử cộng đồng](CODE_OF_CONDUCT.md).
 
 ## Báo lỗi, đề xuất & bảo mật
-- **Lỗi:** mở một [issue báo lỗi](../../issues/new?template=bug_report.md), mô tả cách tái hiện, kết quả mong đợi và thực tế, phiên bản (xem `CHANGELOG.md`).
-- **Đề xuất tính năng:** mở issue theo mẫu [Đề xuất tính năng](../../issues/new?template=feature_request.md).
-- **Mở rộng ngành nghề mới (Open-Core):** mở issue theo mẫu [Đề xuất mở rộng ngành nghề mới](../../issues/new?template=sector_proposal.md) và tham khảo bộ cấu hình mẫu [Ngành Chè Tân Cương – Thái Nguyên](docs/examples/sector-che-thai-nguyen/README.md).
+- **Lỗi:** mở một [issue báo lỗi](https://github.com/dochicongg-lang/langnghe-dx-os/issues/new?template=bug_report.md), mô tả cách tái hiện, kết quả mong đợi và thực tế, phiên bản (xem `CHANGELOG.md`).
+- **Đề xuất tính năng:** mở issue theo mẫu [Đề xuất tính năng](https://github.com/dochicongg-lang/langnghe-dx-os/issues/new?template=feature_request.md).
+- **Mở rộng ngành nghề mới (Open-Core):** mở issue theo mẫu [Đề xuất mở rộng ngành nghề mới](https://github.com/dochicongg-lang/langnghe-dx-os/issues/new?template=sector_proposal.md) và tham khảo bộ cấu hình mẫu [Ngành Chè Tân Cương – Thái Nguyên](docs/examples/sector-che-thai-nguyen/README.md).
 - **Lỗ hổng bảo mật:** **không** đăng công khai chi tiết khai thác lên issue; xem hướng dẫn báo cáo riêng tư tại [SECURITY.md](SECURITY.md).
 - Các giới hạn đã biết của dự án được theo dõi tại [SECURITY.md](SECURITY.md) và các issue gắn nhãn `known-limitation`.
 

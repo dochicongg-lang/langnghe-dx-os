@@ -72,6 +72,9 @@ jobs:
       - name: Kiểm tra JSON Schema cấu hình và OpenAPI 3.1
         run: node scripts/validate-schemas.js
 
+      - name: Kiểm tra liên kết nội bộ trong tài liệu Markdown
+        run: node scripts/check-docs-links.js
+
       - name: Script tạo .env
         run: bash scripts/tests/test-env-sync.sh
 
