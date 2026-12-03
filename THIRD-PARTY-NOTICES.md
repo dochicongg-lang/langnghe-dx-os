@@ -59,8 +59,7 @@ Kiểm tra bằng cách đọc trường `license` trong `package.json` của t�
 
 - **`frontend/`:** MIT (303), ISC (19), Apache-2.0 (20), BSD-2-Clause (7), BSD-3-Clause (2), MPL-2.0 (3), và một số gói đơn lẻ:
   CC-BY-4.0 (dữ liệu `caniuse-lite`), CC0-1.0, 0BSD, BlueOak-1.0.0, Python-2.0 (`argparse`, chỉ khi phát triển),
-  và **một gói `Apache-2.0 AND LGPL-3.0-or-later`** (thư viện nhị phân tùy chọn của bộ tối ưu ảnh Next.js; dự án không dùng tính năng tối ưu
-  ảnh, không sửa đổi và không phát hành kèm gói này).
+  và **các gói nhị phân tùy chọn `@img/sharp-*` (`LGPL-3.0-or-later`, `Apache-2.0 AND LGPL-3.0-or-later [AND MIT]`)** của bộ tối ưu ảnh Next.js trên Windows/Linux/WASM (dự án không dùng tính năng tối ưu ảnh, không sửa đổi và không phát hành kèm gói này).
 - **`services/trace-api/`:** MIT (22), ISC (2), Apache-2.0 (1: `detect-libc`) (đọc ngày 14/11/2026 sau khi thêm DuckDB).
 
 Tất cả đều là giấy phép tự do, tương thích với việc phát hành mã của dự án theo Apache-2.0. Dự án không sửa đổi mã của bất kỳ thư viện nào.
