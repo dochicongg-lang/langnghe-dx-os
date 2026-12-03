@@ -1,0 +1,35 @@
+{
+  "name": "Sao khô & lên hương chè Tân Cương (Minh họa)",
+  "verified": false,
+  "note": "Ngưỡng nhiệt MINH HỌA cho công đoạn sao khô và đánh hương chè xanh truyền thống, chưa xác nhận chính thức; cần nghệ nhân hoặc kỹ sư chế biến chè hiệu chỉnh theo loại tôn quay và ẩm độ búp chè thực tế.",
+  "minSamples": 15,
+  "peak": { "min": 105, "max": 135 },
+  "criticalMax": 155,
+  "hold": { "aboveC": 100, "minMinutes": 20 },
+  "ramp": { "fromC": 35, "maxPerHour": 180, "windowMin": 15 },
+  "cooling": { "fromC": 110, "toC": 45, "maxPerHour": 200, "windowMin": 15 },
+  "baseline": { "minRuns": 3, "maxDeviationPct": 6 },
+  "heatWork": { "minCh": 35, "maxCh": 95 },
+  "board": {
+    "scaleMax": 180,
+    "ticks": [0, 60, 120, 180],
+    "nearBand": 8,
+    "cold": { "last": 45, "peak": 55 },
+    "phases": ["Làm nóng tôn", "Gia nhiệt", "Giữ hương", "Làm nguội"],
+    "total": "Tổng thời gian sao",
+    "recent": "Mẻ sao gần nhất",
+    "aria": "Bảng giám sát tôn sao chè",
+    "peakNote": "Vùng nhiệt lên hương"
+  },
+  "terms": {
+    "profile": "hồ sơ sao chè",
+    "curve": "Đường cong sao",
+    "batch": "mẻ sao",
+    "batchCap": "Mẻ sao",
+    "equipment": "tôn sao",
+    "criticalNote": "nhiệt quá cao có thể làm cháy cánh chè, khét hương",
+    "peakLowNote": "chè có thể chưa đủ khô và chưa dậy hương cốm",
+    "rampNote": "nguy cơ sém lá ngoài khi lõi búp chưa thoát ẩm",
+    "coolNote": "hạ nhiệt không đều có thể làm mất hương tự nhiên"
+  }
+}
