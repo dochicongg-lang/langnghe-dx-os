@@ -169,7 +169,12 @@ function createConfigRoutes(ctx) {
       if (!access.canApi(ACCESS, user.roles)) throw new HttpError(403, "Vai trò của bạn không dùng được API này");
       const { persona, roleLabel } = assistant.resolvePersona(access, ACCESS, user);
       const canAudit = Boolean(access.scopeFor(ACCESS, user.roles, "audit.read"));
-      send(res, 200, assistant.personaMeta(persona, roleLabel, { llmEnabled: Boolean(process.env.OLLAMA_URL), canAudit }));
+      const llmEnabled = Boolean(String(process.env.OLLAMA_URL ?? "").trim() || String(process.env.LLM_API_URL ?? "").trim());
+      const privacyMode = assistant.resolvePrivacyMode({
+        ollamaUrl: process.env.OLLAMA_URL,
+        llmApiUrl: process.env.LLM_API_URL,
+      });
+      send(res, 200, assistant.personaMeta(persona, roleLabel, { llmEnabled, canAudit, privacyMode }));
       return true;
     }
 
@@ -193,9 +198,13 @@ function createConfigRoutes(ctx) {
         persona,
         roleLabel,
         question: body?.question,
+        history: body?.history,
         liveData,
         ollamaUrl: process.env.OLLAMA_URL,
         ollamaModel: process.env.OLLAMA_MODEL,
+        llmApiUrl: process.env.LLM_API_URL,
+        llmApiKey: process.env.LLM_API_KEY,
+        llmModel: process.env.LLM_MODEL,
       });
       send(res, 200, reply);
       return true;
@@ -216,9 +225,13 @@ function createConfigRoutes(ctx) {
         persona: "buyer",
         roleLabel: "Người mua",
         question: body?.question,
+        history: body?.history,
         liveData,
         ollamaUrl: process.env.OLLAMA_URL,
         ollamaModel: process.env.OLLAMA_MODEL,
+        llmApiUrl: process.env.LLM_API_URL,
+        llmApiKey: process.env.LLM_API_KEY,
+        llmModel: process.env.LLM_MODEL,
       });
       send(res, 200, reply);
       return true;

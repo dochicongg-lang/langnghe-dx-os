@@ -11,6 +11,8 @@ import { contactChannels } from "@/lib/contact";
 
 type PersonaKey = "buyer" | "producer" | "admin";
 
+type PrivacyMode = "local-only" | "local-llm" | "external-public-only";
+
 interface PersonaMeta {
   persona: PersonaKey;
   personaLabel: string;
@@ -19,12 +21,14 @@ interface PersonaMeta {
   capabilities: string[];
   suggestions: string[];
   llmEnabled: boolean;
+  privacyMode?: PrivacyMode;
 }
 
 interface Answer {
   persona?: PersonaKey;
   personaLabel?: string;
   roleLabel?: string;
+  privacyMode?: PrivacyMode;
   matched: boolean;
   mode?: "llm-rag" | "live-data" | "bm25" | "bm25-fallback";
   model?: string;
@@ -75,9 +79,15 @@ const DEFAULT_ADMIN: PersonaMeta = {
 
 const MODE_BADGE: Record<NonNullable<Answer["mode"]>, { text: string; cls: string }> = {
   "live-data": { text: "Dữ liệu thật theo quyền", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  "llm-rag": { text: "AI Ollama RAG", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  "llm-rag": { text: "AI LLM RAG", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
   bm25: { text: "Trích từ quy định", cls: "bg-brand-50 text-brand-700 border-brand-200" },
   "bm25-fallback": { text: "Trích từ quy định (dự phòng)", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+};
+
+const PRIVACY_BADGE: Record<PrivacyMode, string> = {
+  "local-only": "Xử lý nội bộ 100% (không gửi ra ngoài)",
+  "local-llm": "LLM cục bộ nội mạng (không rời máy chủ)",
+  "external-public-only": "Bảo vệ nội bộ: chỉ gửi dữ liệu công khai · Không lưu",
 };
 
 /** Chỉ đường khi trợ lý không biết: hỏi đúng người theo việc của họ. */
@@ -150,10 +160,14 @@ export default function AssistantPanel({ compact = false }: { compact?: boolean 
     setBusy(true);
     setError(null);
     try {
+      const history = [...turns]
+        .slice(0, 3)
+        .reverse()
+        .map((t) => ({ question: t.question, answer: t.reply.answer }));
       const r = await apiFetch("/api/trace/assistant/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text }),
+        body: JSON.stringify({ question: text, history }),
       });
       const body = await r.json();
       if (!r.ok) throw new Error(body.error ?? `Hệ thống báo lỗi (mã ${r.status})`);
@@ -188,7 +202,7 @@ export default function AssistantPanel({ compact = false }: { compact?: boolean 
             )}
           </div>
           <span className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-stone-600">
-            {meta.llmEnabled ? "Hybrid Zero-Trust RAG + Ollama" : "Hybrid Zero-Trust RAG (0 API key)"}
+            {PRIVACY_BADGE[meta.privacyMode ?? (meta.llmEnabled ? "local-llm" : "local-only")]}
           </span>
         </div>
         <p className="mt-2 text-sm text-stone-700">{meta.subtitle}</p>
@@ -308,6 +322,7 @@ export default function AssistantPanel({ compact = false }: { compact?: boolean 
                 {reply.sources.length > 0 && (
                   <p className="mt-3 text-xs text-stone-500">
                     Nguồn: {reply.sources.map((s) => `${s.title} (${s.ref})`).join("; ")}
+                    {reply.privacyMode ? ` · ${PRIVACY_BADGE[reply.privacyMode]}` : ""}
                   </p>
                 )}
 

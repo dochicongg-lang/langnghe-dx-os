@@ -7,6 +7,7 @@ import { useState } from "react";
 interface BuyerReply {
   matched: boolean;
   mode?: "llm-rag" | "live-data" | "bm25" | "bm25-fallback";
+  privacyMode?: "local-only" | "local-llm" | "external-public-only";
   model?: string;
   answer: string;
   highlights?: { label: string; value: string }[];
@@ -28,6 +29,7 @@ export default function BuyerAssistant({ productCode, productName }: { productCo
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState("");
   const [reply, setReply] = useState<BuyerReply | null>(null);
+  const [history, setHistory] = useState<{ question: string; answer: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   async function ask(question: string) {
@@ -40,12 +42,14 @@ export default function BuyerAssistant({ productCode, productName }: { productCo
       const r = await fetch("/api/public/trace/assistant/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, productCode }),
+        body: JSON.stringify({ question: text, productCode, history: history.slice(-3) }),
       });
       const body = await r.json().catch(() => ({}));
       if (r.status === 429) throw new Error("Bạn hỏi hơi nhanh, vui lòng đợi vài giây rồi thử lại.");
       if (!r.ok) throw new Error(body.error ?? `Không tra cứu được lúc này (mã ${r.status}).`);
-      setReply(body as BuyerReply);
+      const next = body as BuyerReply;
+      setReply(next);
+      setHistory((prev) => [...prev, { question: text, answer: next.answer }].slice(-3));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lỗi kết nối tới trợ lý công khai");
     } finally {
@@ -136,7 +140,7 @@ export default function BuyerAssistant({ productCode, productName }: { productCo
                 {reply.matched && (
                   <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-medium text-brand-700">
                     {reply.mode === "llm-rag"
-                      ? `AI Ollama (${reply.model ?? "RAG"})`
+                      ? `AI tổng hợp (${reply.model ?? "RAG"})`
                       : reply.mode === "live-data"
                         ? "Đối chiếu hồ sơ công khai"
                         : "Từ quy chuẩn hệ thống"}
@@ -159,6 +163,7 @@ export default function BuyerAssistant({ productCode, productName }: { productCo
               {reply.sources.length > 0 && (
                 <p className="mt-3 text-xs text-stone-500">
                   Nguồn: {reply.sources.map((s) => `${s.title} (${s.ref})`).join("; ")}
+                  {reply.privacyMode === "external-public-only" ? " · Chỉ dữ liệu công khai · Không lưu" : ""}
                 </p>
               )}
             </div>
