@@ -25,7 +25,7 @@ simulate-iot.js  ──ghi──▶   bucket dxos-iot    ◀─đọc──  Tra
 | Phần mềm | Kiểm tra bằng lệnh | Ghi chú |
 |---|---|---|
 | Docker Desktop | `docker --version` | Mở Docker Desktop và chờ nó báo "running" |
-| Node.js 18 trở lên | `node -v` | Dùng chạy frontend và simulator |
+| Node.js 20 trở lên (khuyên dùng 22 LTS) | `node -v` | Dùng chạy frontend và simulator |
 | Git (kèm Git Bash) | `git --version` | Script `.sh` chạy bằng Git Bash |
 
 ## 2. Chuẩn bị file cấu hình (chỉ làm lần đầu)
@@ -55,13 +55,15 @@ File `.env` chứa mật khẩu mẫu, đủ để chạy thử trên máy bạn
 docker compose up -d --build
 ```
 
+> **Hai chế độ triển khai:** mặc định chạy theo **chế độ Lite** (`~1,03 GiB` RAM, 8 container gồm cả `dxos-frontend`, hoặc 7 container lõi nếu chạy giao diện dev ngoài Docker bằng `npm run dev`). Nếu máy đủ RAM và cần thêm quét mã độc ClamAV cùng cầu nối MQTT/Ed25519, bật **chế độ Full**: `docker compose --profile full up -d --build`.
+
 Lần đầu Docker tải các image nên mất vài phút. Sau đó kiểm tra:
 
 ```bash
 docker compose ps
 ```
 
-**Kết quả đúng:** có 7 dòng (`dxos-postgres`, `dxos-minio`, `dxos-keycloak`, `dxos-flowable`, `dxos-etcd`, `dxos-apisix`, `dxos-trace-api`); các dòng postgres, minio, keycloak, etcd ghi `(healthy)`, còn lại ghi `Up`.
+**Kết quả đúng:** chế độ Lite có các dịch vụ lõi (`dxos-postgres`, `dxos-minio`, `dxos-keycloak`, `dxos-flowable`, `dxos-etcd`, `dxos-apisix`, `dxos-trace-api`, `dxos-frontend`); các dòng postgres, minio, keycloak, etcd ghi `(healthy)`, còn lại ghi `Up`.
 Keycloak cần khoảng 30–60 giây mới `healthy`. Nếu chưa, chờ rồi chạy lại `docker compose ps`.
 
 ## 4. Tạo các tuyến đường (route) trên cổng gác APISIX
@@ -76,6 +78,10 @@ bash scripts/setup-apisix-routes.sh
 `OK: route /api/workflow/* ...` và `OK: S3/STS qua http://s3.localhost:9080 ...`.
 
 Làm lại bước này mỗi khi bạn xóa dữ liệu Docker (`docker compose down -v`), vì route được lưu trong etcd.
+
+> **Mẹo kiểm chứng nhanh trên máy trắng (sau khi chạy xong bước 3 và 4):**
+> - Nạp dữ liệu sản phẩm & hồ sơ mẫu (`GOM-BT-0001..0003`): `node scripts/seed-demo.js`
+> - Tự kiểm chứng cách ly đa HTX (Zero-Trust): `node scripts/demo-zero-trust.js`
 
 ## 5. Chạy giả lập IoT
 
@@ -330,7 +336,7 @@ Nếu báo *"Chưa cấu hình tài khoản đọc MinIO"*: thêm hai dòng `TRA
 
 **Khuyến nghị cho triển khai thật: dùng COMPLIANCE.** Đã kiểm chứng (`node scripts/check-minio-lock-modes.js --yes`) cùng một yêu cầu khai thác, gửi thẳng vào MinIO bằng tài khoản chỉ-xem: với đối tượng **GOVERNANCE** hạn khóa bị gỡ (HTTP 200), với đối tượng **COMPLIANCE** yêu cầu bị từ chối (HTTP 400) và hạn khóa còn nguyên. Vì COMPLIANCE không hoàn tác được (kể cả root không xóa được trước khi hết hạn) nên môi trường phát triển giữ GOVERNANCE để dọn dữ liệu thử; khi triển khai thật hãy đặt `IOT_LOCK_MODE=COMPLIANCE` và `IOT_LOCK_CONFIRM_COMPLIANCE=yes` (script thiết lập không cho chạy COMPLIANCE nếu thiếu xác nhận). Chưa có bản MinIO nào mới hơn để nâng cấp (kiểm tra ngày 2026-11-14).
 
-**Lưu ý về độ tin cậy của chế độ Governance.** Qua kiểm thử, bản MinIO đang dùng cho phép **bất kỳ tài khoản đăng nhập nào** (kể cả chỉ-đọc) gỡ hạn khóa Governance nếu gửi yêu cầu `PutObjectRetention` rỗng kèm tiêu đề `x-amz-bypass-governance-retention: true`, bất chấp policy. Vì vậy cổng APISIX chặn mọi yêu cầu đổi khóa đi qua `s3.localhost` (`?retention`, `?legal-hold`, `?object-lock` và tiêu đề bypass); `scripts/check-iot-permissions.sh` kiểm tra điều này. Đường vào **không qua cổng gác** (console MinIO ở cổng 9001, hay truy cập trực tiếp trong mạng Docker) thì chưa được chặn: không mở các đường đó ra ngoài. Chế độ `COMPLIANCE` được thiết kế để chống việc gỡ khóa này ở tầng lưu trữ, nên là lựa chọn nên dùng khi triển khai thật (chưa được kiểm thử ở đây vì không hoàn tác được).
+**Lưu ý về độ tin cậy của chế độ Governance.** Qua kiểm thử, bản MinIO đang dùng cho phép **bất kỳ tài khoản đăng nhập nào** (kể cả chỉ-đọc) gỡ hạn khóa Governance nếu gửi yêu cầu `PutObjectRetention` rỗng kèm tiêu đề `x-amz-bypass-governance-retention: true`, bất chấp policy. Vì vậy cổng APISIX chặn mọi yêu cầu đổi khóa đi qua `s3.localhost` (`?retention`, `?legal-hold`, `?object-lock` và tiêu đề bypass); `scripts/check-iot-permissions.sh` kiểm tra điều này. Đường vào **không qua cổng gác** (console MinIO ở cổng 9001, hay truy cập trực tiếp trong mạng Docker) thì chưa được chặn: không mở các đường đó ra ngoài. Chế độ `COMPLIANCE` được thiết kế để chống việc gỡ khóa này ở tầng lưu trữ (đã kiểm chứng chặn HTTP 400 bằng `check-minio-lock-modes.js --yes`), nên là lựa chọn bắt buộc khi triển khai thật.
 
 **Giới hạn:** khóa chỉ bảo vệ khi truy cập qua MinIO. Nếu ai xóa cả ổ đĩa Docker (`docker compose down -v`) hoặc có quyền máy chủ thì dữ liệu vẫn mất, nên cần sao lưu riêng. Khóa cũng **không chứng minh số liệu là thật lúc ghi**: gateway bị lộ khóa vẫn ghi được số liệu mới trông hợp lý.
 
@@ -441,7 +447,7 @@ Tên và OID giúp nhận diện CSDL, còn nội dung cần được kiểm ch�
 
 ## 14. Quét mã độc tệp tải lên
 
-Tệp đính kèm hồ sơ OCOP được quét bằng ClamAV (dịch vụ `clamav` trong `docker-compose.yml`) **trước khi** ghi vào kho tệp. Tệp nhiễm bị từ chối (mã 422) và không được lưu. Mặc định "đóng khi lỗi": ClamAV chưa sẵn sàng thì tải lên bị từ chối (mã 503) với thông báo thử lại sau; đặt `CLAMAV_REQUIRED=false` trong `.env` chỉ khi thử nghiệm.
+Tệp đính kèm hồ sơ OCOP được quét bằng ClamAV (dịch vụ `clamav` ở chế độ **Full** `docker compose --profile full up -d`) **trước khi** ghi vào kho tệp. Tệp nhiễm bị từ chối (mã 422) và không được lưu. Mặc định "đóng khi lỗi" (`CLAMAV_REQUIRED=true`): ClamAV chưa sẵn sàng thì tải lên bị từ chối (mã 503) với thông báo thử lại sau; ở chế độ **Lite** mặc định đặt `CLAMAV_REQUIRED=false` để thử nghiệm gọn nhẹ (`avStatus: "skipped-lite-profile"`).
 
 Lưu ý: ClamAV cần khoảng 1–2 GB RAM và vài phút để nạp cơ sở dữ liệu virus ở lần khởi động đầu (cần Internet để cập nhật; kiểm tra bằng `docker compose ps`, cột health). Kiểm chứng thật: `node scripts/check-malware-scan.js` (gồm tệp thử EICAR, tệp mang chuỗi thử riêng của dự án `clamav/dxos-selftest.ndb`, và việc tải lên bị từ chối khi tắt ClamAV).
 

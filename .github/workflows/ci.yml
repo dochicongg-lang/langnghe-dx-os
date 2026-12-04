@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Làng Nghề Số contributors
-# Kiểm tra tự động trên mỗi push và pull request: giấy phép, cấu hình, test đơn vị, kiểu, lint, script.
-# Các bộ kiểm tra "chạy thật" (check-*.sh|js) cần hạ tầng Docker đầy đủ nên chạy tay, xem CONTRIBUTING.md.
+# Kiểm tra tự động trên mỗi push và pull request: giấy phép, cấu hình, test đơn vị, kiểu, lint, script, quét CVE và kiểm thử tích hợp Docker thật trên Ubuntu Linux.
+# Các kiểm thử nâng cao bổ sung (check-audit-anchor.js, check-malware-scan.js, check-backup-restore.js...) chạy theo hướng dẫn trong CONTRIBUTING.md.
 name: CI
 
 on:
@@ -64,8 +64,16 @@ jobs:
           path: sbom/*.cdx.json
           retention-days: 30
 
+      - name: Quét lỗ hổng CVE phụ thuộc (npm audit --omit=dev)
+        run: |
+          npm --prefix services/trace-api audit --omit=dev --audit-level=high
+          npm --prefix frontend audit --omit=dev --audit-level=high
+
       - name: Kiểm tra JSON Schema cấu hình và OpenAPI 3.1
         run: node scripts/validate-schemas.js
+
+      - name: Kiểm tra liên kết nội bộ trong tài liệu Markdown
+        run: node scripts/check-docs-links.js
 
       - name: Script tạo .env
         run: bash scripts/tests/test-env-sync.sh

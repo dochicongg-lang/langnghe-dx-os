@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Làng Nghề Số contributors
+cff-version: 1.2.0
+title: "Làng Nghề Số (DX-OS Open-Core)"
+message: "Nếu bạn sử dụng hoặc tham khảo nền tảng nguồn mở này cho nghiên cứu, đào tạo hoặc triển khai tại địa phương, vui lòng trích dẫn theo thông tin bên dưới."
+type: software
+authors:
+  - name: "The Làng Nghề Số contributors"
+repository-code: "https://github.com/dochicongg-lang/langnghe-dx-os"
+license: Apache-2.0
+keywords:
+  - open-source
+  - dx-os
+  - traceability
+  - ocop
+  - craft-village
+  - zero-trust
+  - gs1-digital-link
+  - epcis
+  - vietnam

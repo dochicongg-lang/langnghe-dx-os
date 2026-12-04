@@ -23,10 +23,10 @@ git -c core.autocrlf=false archive --format=tar.gz --prefix="$NAME/" -o "$FILE" 
 CHK="$(mktemp -d)"
 tar -xzf "$FILE" -C "$CHK"
 fail=0
-for must in LICENSE NOTICE CHANGELOG.md README.md docker-compose.yml scripts/upgrade.sh .env.example; do
+for must in LICENSE NOTICE SECURITY.md CODE_OF_CONDUCT.md CHANGELOG.md README.md docker-compose.yml scripts/upgrade.sh .env.example; do
   [ -f "$CHK/$NAME/$must" ] || { echo "THIẾU tệp bắt buộc trong gói: $must"; fail=1; }
 done
-for banned in .env node_modules backups handoff noi-dung-bao-cao .claude; do
+for banned in .env node_modules backups handoff noi-dung-bao-cao noi_dung_bao_cao .claude; do
   [ -e "$CHK/$NAME/$banned" ] && { echo "GÓI CHỨA mục không được phát hành: $banned"; fail=1; }
 done
 # Tìm CR trong tệp văn bản bằng Node (đọc từng byte, giống nhau trên mọi hệ điều hành; grep của MSYS trên Windows cho kết quả không đáng tin)

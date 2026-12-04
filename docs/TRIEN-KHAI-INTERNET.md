@@ -40,10 +40,10 @@ COMPLIANCE **không hoàn tác**: tệp đã ghi không ai xóa được trướ
 
 ## 4. HTTPS và địa chỉ công khai
 
-Hệ thống chưa kèm sẵn proxy HTTPS. Ví dụ dùng Caddy (cấp chứng chỉ Let's Encrypt tự động) đặt trước giao diện, Keycloak và cổng gác:
+Hệ thống đã kèm sẵn mẫu proxy HTTPS **Caddy** (tự cấp chứng chỉ Let's Encrypt) tại `caddy/Caddyfile` (bật qua `--profile prod` hoặc `--profile full`, đặt `CADDY_DOMAIN` trong `.env` trỏ tới `frontend:3000`; Next.js chuyển tiếp cùng gốc cho `/api/public/trace/*` và `/realms/<realm>/*`). Nếu cần tách tên miền riêng cho giao diện, Keycloak và APISIX, có thể cấu hình thêm Caddy theo mẫu:
 
 ```
-truyxuat.example.vn { reverse_proxy host.docker.internal:3000 }
+truyxuat.example.vn { reverse_proxy frontend:3000 }
 dangnhap.example.vn { reverse_proxy keycloak:8080 }
 api.example.vn      { reverse_proxy apisix:9080 }
 ```
@@ -55,15 +55,15 @@ Những thay đổi cấu hình phải làm cùng lúc:
 | Địa chỉ công khai của Keycloak | đặt `KC_HOSTNAME_URL=https://dangnhap.example.vn` trong `.env` (đã tham số hóa trong `docker-compose.yml`); cần thêm biến proxy của Keycloak (`KC_PROXY_HEADERS=xforwarded`) trong tệp ghi đè compose của bạn |
 | Client đăng nhập của giao diện | `bash scripts/set-public-urls.sh https://truyxuat.example.vn` (cập nhật đường dẫn quay lại, nguồn được phép gọi, đường dẫn sau đăng xuất; đã kiểm chứng chạy đúng và đảo ngược được) |
 | CORS của cổng gác | đặt `FRONTEND_ORIGIN=https://truyxuat.example.vn` trong `.env`, rồi `bash scripts/setup-apisix-routes.sh` |
-| Địa chỉ cho giao diện | đặt các biến `NEXT_PUBLIC_KEYCLOAK_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_PUBLIC_BASE_URL` (nội dung mã QR) **lúc build**: `cd frontend && npm ci && npm run build && npm run start` |
+| Địa chỉ cho giao diện (khi tách tên miền) | đặt các biến `NEXT_PUBLIC_KEYCLOAK_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_PUBLIC_BASE_URL` (nội dung mã QR) rồi dựng lại container `dxos-frontend` (`docker compose --profile prod up -d --build`) |
 | Chế độ chạy của Keycloak | thay `start-dev` bằng `start` kèm HTTPS và tên miền trong tệp ghi đè compose (xem tài liệu Keycloak "production configuration") |
 
-### Việc còn phải làm trước khi triển khai thật (chưa có trong mã)
+### Việc còn cần cấu hình trước khi lên Internet thật
 
-1. **Giao diện chưa được đóng gói thành container:** hiện chạy bằng `npm run start` trên máy chủ; cần Dockerfile cho `frontend/` nếu muốn quản lý bằng Compose.
-2. **Trang Intelligence đọc số liệu cảm biến trực tiếp từ MinIO** qua host `s3.localhost` của cổng gác (xem `NEXT_PUBLIC_S3_ENDPOINT` và route `s3` trong `scripts/setup-apisix-routes.sh`, nơi tên miền `s3.localhost` được ghi cứng). Ở tên miền thật cần một tên miền cho dịch vụ này, hoặc chuyển trang đó sang đọc qua `trace-api`.
-3. Trong realm Keycloak, địa chỉ `localhost` chỉ xuất hiện ở client `dxos-web` (đã có `set-public-urls.sh`). Các chỗ `localhost` còn lại trong cấu hình là nội bộ (lệnh chạy trong container, kiểm tra sức khỏe) hoặc chỉ dùng cho console MinIO vốn mặc định đã tắt (`MINIO_IDENTITY_OPENID_REDIRECT_URI`).
-4. **Chưa có proxy HTTPS kèm sẵn, chưa có giám sát bên ngoài, chưa có kiểm thử tải.**
+1. **Chế độ sản xuất của Keycloak & xoay vòng bí mật:** chuyển Keycloak từ `start-dev` sang `start`, đặt `IOT_LOCK_MODE=COMPLIANCE` (`IOT_LOCK_CONFIRM_COMPLIANCE=yes`), bật ClamAV (`--profile full`, `CLAMAV_REQUIRED=true`), thay toàn bộ mật khẩu mẫu và xóa tài khoản thử (`node scripts/prod-check.js --env .env` không còn mục KHÔNG ĐẠT).
+2. **Máy chủ thư (SMTP):** nếu cần tính năng quên mật khẩu hoặc gửi cảnh báo qua email cho nghệ nhân/cán bộ.
+3. **Quan sát & kiểm thử tải:** chưa gắn giám sát bên ngoài (metrics/alerting tập trung) và chưa chạy kiểm thử tải thực tế theo quy mô địa phương.
+4. Trong realm Keycloak, địa chỉ `localhost` còn lại chỉ dùng cho cài đặt phát triển hoặc console MinIO vốn mặc định đã tắt (`docker-compose.console.yml`).
 
 ## 5. Tài khoản
 
