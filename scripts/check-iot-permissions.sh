@@ -3,7 +3,7 @@
 # Copyright 2026 The Làng Nghề Số contributors
 # Kiểm tra thật việc tách quyền ghi dữ liệu IoT: thiết bị (iot-writer) chỉ ghi được vào iot/,
 # nhân viên (editor) đọc được nhưng KHÔNG ghi/xóa được trong iot/, thiết bị không gọi được API nghiệp vụ.
-# Dùng: bash scripts/check-iot-permissions.sh   (sau khi đã chạy setup-keycloak-roles.sh và setup-apisix-routes.sh)
+# Dùng sau khi chạy bash scripts/upgrade.sh --test-accounts hoặc setup-demo-users.sh --full trên bản đã cài.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
@@ -15,10 +15,17 @@ TS=$(date +%s)
 FAIL=0
 
 token() { sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'; }
-EDITOR_JWT=$(curl -s -X POST "$KC" -d grant_type=password -d client_id="$KEYCLOAK_CLIENT_ID" -d client_secret="$KEYCLOAK_CLIENT_SECRET" -d username=tester -d password=tester | token)
+pw_token() {
+  local password_name="${1//-/_}"
+  local password_key="DXOS_DEMO_${password_name^^}_PASSWORD"
+  curl -sS -X POST "$KC" -d grant_type=password --data-urlencode "client_id=$KEYCLOAK_CLIENT_ID" \
+    --data-urlencode "client_secret=$KEYCLOAK_CLIENT_SECRET" --data-urlencode "username=$1" \
+    --data-urlencode "password=${!password_key:?thiếu mật khẩu demo, chạy scripts/setup-demo-users.sh --full}" | token
+}
+EDITOR_JWT=$(pw_token admin) || exit 2
 DEVICE_JWT=$(curl -s -X POST "$KC" -d grant_type=client_credentials -d client_id="$KEYCLOAK_IOT_CLIENT_ID" -d client_secret="$KEYCLOAK_IOT_CLIENT_SECRET" | token)
-VIEWER_JWT=$(curl -s -X POST "$KC" -d grant_type=password -d client_id="$KEYCLOAK_CLIENT_ID" -d client_secret="$KEYCLOAK_CLIENT_SECRET" -d username=viewer -d password=viewer | token)
-[ -n "$EDITOR_JWT" ] && [ -n "$DEVICE_JWT" ] || { echo "Không lấy được token (kiểm tra .env và setup-keycloak-roles.sh)"; exit 2; }
+VIEWER_JWT=$(pw_token viewer) || exit 2
+[ -n "$EDITOR_JWT" ] && [ -n "$DEVICE_JWT" ] && [ -n "$VIEWER_JWT" ] || { echo "Không lấy được token (kiểm tra .env và setup-demo-users.sh --full)"; exit 2; }
 
 # Đổi JWT lấy thông tin tạm của MinIO qua cổng gác (đúng đường frontend/simulator dùng) -> AK:SK:SESSION
 sts() {
@@ -108,9 +115,8 @@ check "editor cũng không vào được tuyến quản trị Flowable" ok test 
 check "thiết bị gọi workflow bị chặn"    ok   test "$(code -H "Authorization: Bearer $DEVICE_JWT" "$GW/api/workflow/repository/process-definitions")" != 200
 
 echo "== Vai trò nghiệp vụ và sở hữu (persona hoa=producer, tuan=coop-officer, ocop=ocop-officer; cùng HTX htx-demo) =="
-pw_token() { curl -s -X POST "$KC" -d grant_type=password -d client_id="$KEYCLOAK_CLIENT_ID" -d client_secret="$KEYCLOAK_CLIENT_SECRET" -d username="$1" -d password="$1" | token; }
-HOA_JWT=$(pw_token hoa); TUAN_JWT=$(pw_token tuan); OCOP_JWT=$(pw_token ocop)
-[ -n "$HOA_JWT" ] && [ -n "$TUAN_JWT" ] && [ -n "$OCOP_JWT" ] || { echo "Không lấy được token persona (chạy bash scripts/setup-keycloak-roles.sh)"; exit 2; }
+HOA_JWT=$(pw_token gom); TUAN_JWT=$(pw_token htx); OCOP_JWT=$(pw_token ocop)
+[ -n "$HOA_JWT" ] && [ -n "$TUAN_JWT" ] && [ -n "$OCOP_JWT" ] || { echo "Không lấy được token persona. Kiểm tra mật khẩu demo và trạng thái OTP."; exit 2; }
 . scripts/lib-keycloak.sh; kc_login >/dev/null 2>&1
 check "đăng nhập bằng trình duyệt của coop-officer bắt buộc OTP (luồng browser-role-otp)" ok test "$(kc get realms/$KEYCLOAK_REALM --fields browserFlow --format csv --noquotes | tr -d '\r')" = browser-role-otp
 PCODE="G1TEST-$TS"

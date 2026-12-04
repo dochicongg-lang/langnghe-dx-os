@@ -3,26 +3,29 @@
 # Copyright 2026 The Làng Nghề Số contributors
 # Cài đặt hoặc nâng cấp hệ thống bằng MỘT lệnh. Chạy lặp lại an toàn (idempotent).
 #
-#   bash scripts/upgrade.sh              đầy đủ: .env -> docker -> Keycloak -> APISIX/MinIO -> kiểm tra quyền
+#   bash scripts/upgrade.sh              dựng hạ tầng và nạp quy trình OCOP
 #   bash scripts/upgrade.sh --no-build   không dựng lại image (nhanh hơn khi chỉ đổi cấu hình)
+#   bash scripts/upgrade.sh --demo       tạo thêm năm tài khoản trình diễn
+#   bash scripts/upgrade.sh --test-accounts  tạo cả hai tài khoản kiểm thử và chạy kiểm tra quyền
 #   bash scripts/upgrade.sh --skip-check bỏ bước kiểm tra quyền cuối cùng
 #
 # Việc script làm:
 #   1. Tạo .env từ .env.example nếu chưa có; nếu đã có thì CHỈ bổ sung khóa còn thiếu (khóa "change_me_*" được
 #      sinh ngẫu nhiên). Không bao giờ ghi đè giá trị đang dùng.
 #   2. docker compose up -d --build, chờ các dịch vụ sẵn sàng.
-#   3. scripts/setup-keycloak-roles.sh (vai trò, client thiết bị, user thử) và scripts/setup-apisix-routes.sh
+#   3. scripts/setup-keycloak-roles.sh (vai trò, client thiết bị) và scripts/setup-apisix-routes.sh
 #      (route, policy MinIO, tài khoản đọc cho trace-api, chuyển dữ liệu IoT cũ).
-#   4. scripts/check-iot-permissions.sh: kiểm tra thật việc phân quyền.
-# Frontend không do script này chạy: dùng `cd frontend && npm run dev`.
+#   4. Nạp quy trình OCOP và chạy kiểm tra quyền nếu chọn --test-accounts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/lib-env.sh
 
-BUILD=1; CHECK=1
+BUILD=1; CHECK=1; DEMO=none
 for a in "$@"; do
   case "$a" in
     --no-build) BUILD=0 ;;
+    --demo) DEMO=lite ;;
+    --test-accounts) DEMO=full ;;
     --skip-check) CHECK=0 ;;
     -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) echo "Tùy chọn không hợp lệ: $a (xem: bash scripts/upgrade.sh --help)"; exit 1 ;;
@@ -61,9 +64,13 @@ for i in $(seq 1 30); do
   [ "$i" = 30 ] && { echo "Admin API của APISIX không phản hồi"; exit 1; }; sleep 2
 done
 
-step 3 "Keycloak: vai trò, client thiết bị, người dùng thử"
+step 3 "Keycloak: vai trò, client thiết bị và đăng nhập"
 bash scripts/setup-keycloak-roles.sh | tail -1
 bash scripts/setup-keycloak-login.sh | tail -1
+case "$DEMO" in
+  lite) bash scripts/setup-demo-users.sh ;;
+  full) bash scripts/setup-demo-users.sh --full ;;
+esac
 
 step 4 "APISIX và MinIO: route, policy, tài khoản đọc, chuyển dữ liệu cũ"
 bash scripts/setup-apisix-routes.sh | grep -E '^OK' || true
@@ -72,15 +79,14 @@ step 4b "Flowable: nạp quy trình hỗ trợ hồ sơ OCOP"
 bash scripts/setup-ocop-workflow.sh | tail -1
 
 step 5 "Kiểm tra phân quyền thật"
-if [ "$CHECK" = 1 ]; then bash scripts/check-iot-permissions.sh | tail -3; else echo "Bỏ qua (--skip-check)."; fi
+if [ "$CHECK" = 1 ] && [ "$DEMO" = full ]; then bash scripts/check-iot-permissions.sh | tail -3; fi
 
 trap - EXIT
 echo
-echo "XONG. Chạy giao diện: cd frontend && npm run dev  ->  http://localhost:3000"
-echo "Tài khoản thử (mật khẩu = tên): hoa (producer, làng gốm), lua (producer, làng lụa), tuan (coop-officer, HTX gốm), htxlua (coop-officer, HTX lụa), ocop (ocop-officer), tester (editor = admin), viewer (readonly)."
+echo "XONG. Giao diện: ${FRONTEND_ORIGIN:-http://localhost:3000}"
 WEAK=""
 [ "${POSTGRES_PASSWORD:-}" = postgres ] && WEAK="$WEAK POSTGRES_PASSWORD"
 [ "${MINIO_ROOT_PASSWORD:-}" = minioadmin123 ] && WEAK="$WEAK MINIO_ROOT_PASSWORD"
 [ "${KEYCLOAK_ADMIN_PASSWORD:-}" = admin ] && WEAK="$WEAK KEYCLOAK_ADMIN_PASSWORD"
-[ -n "$WEAK" ] && echo "CẢNH BÁO: còn mật khẩu mặc định yếu trong .env:$WEAK (đổi trước khi triển khai thật), và đổi/xóa các user thử (hoa, tuan, ocop, tester, viewer)."
+[ -n "$WEAK" ] && echo "CẢNH BÁO: còn mật khẩu mặc định yếu trong .env:$WEAK (đổi trước khi triển khai thật)."
 exit 0

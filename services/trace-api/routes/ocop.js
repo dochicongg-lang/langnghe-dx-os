@@ -334,8 +334,8 @@ function createOcopRoutes(ctx) {
     return readBuffer(req, limit);
   }
 
-  async function loadWritableApplication(code, user) {
-    const a = await findApplicationRow(code);
+  async function loadWritableApplication(code, user, db, lock = false) {
+    const a = await findApplicationRow(code, db, lock);
     if (!a || !access.authorize(ACCESS, user, "application.read", appResource(a))) throw new HttpError(404, "Không tìm thấy hồ sơ");
     requirePermission(user, "application.update", appResource(a));
     if (!["draft", "needs_revision"].includes(a.state)) throw new HttpError(409, `Hồ sơ đang ở trạng thái "${a.state}", không đổi được tệp đính kèm`);
@@ -344,44 +344,44 @@ function createOcopRoutes(ctx) {
   }
 
   async function uploadAttachment(code, query, req, user) {
-    const a = await loadWritableApplication(code, user);
-    const pool = getPool();
-    const profile = ocop.getProfile(OCOP, a.profile);
-    const rules = profile.attachments;
+    const initial = await loadWritableApplication(code, user);
+    const profile = ocop.getProfile(OCOP, initial.profile);
     const docKey = str(query.get("doc"), 60, "doc", true);
-    if (!ocop.checklistFor(profile, a.product_group).some((c) => c.key === docKey)) throw new HttpError(400, "Giấy tờ không có trong danh mục của hồ sơ này");
-    const { rows: cnt } = await pool.query("SELECT count(*)::int AS n FROM application_attachments WHERE application_id = $1 AND removed_at IS NULL", [a.id]);
-    if (cnt[0].n >= rules.maxPerApplication) throw new HttpError(409, `Mỗi hồ sơ tối đa ${rules.maxPerApplication} tệp`);
-    const buf = await readBufferWrapped(req, rules.maxBytes);
+    if (!ocop.checklistFor(profile, initial.product_group).some((c) => c.key === docKey)) throw new HttpError(400, "Giấy tờ không có trong danh mục của hồ sơ này");
+    const buf = await readBufferWrapped(req, profile.attachments.maxBytes);
     let info;
     try {
-      info = attachments.inspect(buf, req.headers["content-type"], query.get("name") ?? "", rules);
+      info = attachments.inspect(buf, req.headers["content-type"], query.get("name") ?? "", profile.attachments);
     } catch (e) {
       if (e instanceof attachments.AttachmentError) throw new HttpError(e.status, e.message);
       throw e;
     }
-    const dup = await pool.query("SELECT 1 FROM application_attachments WHERE application_id = $1 AND doc_key = $2 AND sha256 = $3 AND removed_at IS NULL", [a.id, docKey, info.sha256]);
-    if (dup.rowCount) throw new HttpError(409, "Tệp này đã được đính kèm cho giấy tờ này");
-    const av = await scan.evaluateScan({ scanner, buf, required: scanRequired });
-    if (av.cause) console.error("[trace-api] không quét được tệp bằng ClamAV:", av.cause);
-    if (av.blocked) throw new HttpError(av.status, av.message);
-    const scanEngine = av.engine;
-    const avStatus = av.avStatus;
-    const key = attachments.objectKey(a.code, docKey, info.sha256, info.name);
+    const client = await getPool().connect();
+    let uploadedKey;
+    let versionId;
+    let attachmentId;
+    let commitStarted = false;
+    let discardClient = false;
     try {
-      await docsS3.putObject(key, buf, info.type);
-    } catch (e) {
-      console.error("[trace-api] lỗi ghi tệp lên MinIO:", e.message);
-      throw new HttpError(502, "Không lưu được tệp vào kho lưu trữ");
-    }
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
+      // Dùng khóa hàng hồ sơ để tuần tự hóa giới hạn, chống trùng và ghi tệp giữa các trace-api.
+      await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+      const a = await loadWritableApplication(code, user, client, true);
+      const lockedProfile = ocop.getProfile(OCOP, a.profile);
+      if (!ocop.checklistFor(lockedProfile, a.product_group).some((c) => c.key === docKey)) throw new HttpError(400, "Giấy tờ không có trong danh mục của hồ sơ này");
+      const { rows: cnt } = await client.query("SELECT count(*)::int AS n FROM application_attachments WHERE application_id = $1 AND removed_at IS NULL", [a.id]);
+      if (cnt[0].n >= lockedProfile.attachments.maxPerApplication) throw new HttpError(409, `Mỗi hồ sơ tối đa ${lockedProfile.attachments.maxPerApplication} tệp`);
+      const dup = await client.query("SELECT 1 FROM application_attachments WHERE application_id = $1 AND doc_key = $2 AND sha256 = $3 AND removed_at IS NULL", [a.id, docKey, info.sha256]);
+      if (dup.rowCount) throw new HttpError(409, "Tệp này đã được đính kèm cho giấy tờ này");
+      const av = await scan.evaluateScan({ scanner, buf, required: scanRequired });
+      if (av.cause) console.error("[trace-api] không quét được tệp bằng ClamAV:", av.cause);
+      if (av.blocked) throw new HttpError(av.status, av.message);
+      const key = attachments.objectKey(a.code, docKey, info.sha256, info.name);
       const { rows } = await client.query(
         `INSERT INTO application_attachments (application_id, doc_key, filename, content_type, size, sha256, object_key, uploaded_by, scan_engine, scanned_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $9::text = 'clamav' THEN now() ELSE NULL END) RETURNING id, doc_key, filename, content_type, size, sha256, uploaded_by, created_at, scan_engine`,
-        [a.id, docKey, info.name, info.type, info.size, info.sha256, key, user.name, scanEngine ?? avStatus],
+        [a.id, docKey, info.name, info.type, info.size, info.sha256, key, user.name, av.engine ?? av.avStatus],
       );
+      attachmentId = rows[0].id;
       await client.query(
         "UPDATE ocop_applications SET documents = CASE WHEN documents @> to_jsonb($1::text) THEN documents ELSE documents || to_jsonb($1::text) END, updated_at = now() WHERE id = $2",
         [docKey, a.id],
@@ -390,15 +390,36 @@ function createOcopRoutes(ctx) {
         a.id,
         a.state,
         user.name,
-        `${docKey}: ${info.name}${avStatus === "clean" ? "" : ` [avStatus: ${avStatus}]`}`,
+        `${docKey}: ${info.name}${av.avStatus === "clean" ? "" : ` [avStatus: ${av.avStatus}]`}`,
       ]);
+      try {
+        uploadedKey = key;
+        versionId = await docsS3.putObject(key, buf, info.type);
+      } catch (e) {
+        console.error("[trace-api] lỗi ghi tệp lên MinIO:", e.message);
+        throw new HttpError(502, "Không lưu được tệp vào kho lưu trữ");
+      }
+      commitStarted = true;
       await client.query("COMMIT");
       return attachmentView(rows[0]);
     } catch (e) {
-      await client.query("ROLLBACK").catch(() => {});
+      discardClient = !(await client.query("ROLLBACK").then(() => true, () => false));
+      if (uploadedKey) {
+        try {
+          // Mất phản hồi COMMIT không chứng minh giao dịch thất bại. Kiểm lại trên cùng phiên PostgreSQL.
+          if (commitStarted && discardClient) throw new Error("Không xác định được kết quả COMMIT");
+          const saved = commitStarted && (await client.query(
+            "SELECT 1 FROM application_attachments WHERE id = $1 AND object_key = $2",
+            [attachmentId, uploadedKey],
+          )).rowCount;
+          if (!saved) await docsS3.deleteObject(uploadedKey, versionId);
+        } catch (cleanupError) {
+          console.error("[trace-api] cần đối chiếu tệp tải chưa hoàn tất:", uploadedKey, cleanupError.message);
+        }
+      }
       throw e;
     } finally {
-      client.release();
+      client.release(discardClient);
     }
   }
 

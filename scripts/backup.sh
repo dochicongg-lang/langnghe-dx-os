@@ -104,4 +104,4 @@ fi
 echo
 echo "XONG. Bản sao lưu: $DEST"
 echo "CẢNH BÁO: thư mục này chứa .env (mật khẩu) và dữ liệu; cất ở nơi an toàn, KHÔNG đưa lên git."
-echo "Khôi phục: bash scripts/restore.sh $DEST --yes"
+echo "Khôi phục chỉ trên QA đã xác minh: bash scripts/restore.sh \"$DEST\" --context <context> --engine-id <ID> --project <project> --yes"

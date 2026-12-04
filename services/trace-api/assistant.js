@@ -107,7 +107,7 @@ function mergeFollowupQuery(question, history) {
   const qTokens = tokens(q);
   const cleanHist = sanitizeHistory(history);
   if (!cleanHist.length) return q;
-  if (qTokens.length <= 6 || FOLLOWUP_START_RE.test(f)) {
+  if (FOLLOWUP_START_RE.test(f) || (qTokens.length <= 3 && /^(no|cai nay|phan do|nhu the nao)(\s|$)/.test(f))) {
     const prev = cleanHist[cleanHist.length - 1];
     const prevTopics = tokens(prev.question).slice(0, 6).join(" ");
     return prevTopics ? `${q} ${prevTopics}` : q;
@@ -130,6 +130,24 @@ function isLocalLlmUrl(urlStr) {
   } catch {
     return false;
   }
+}
+
+// Phương án B chỉ gọi Ollama trong mạng Compose hoặc trên loopback của máy chạy backend.
+function localOllamaUrl(value) {
+  try {
+    const url = new URL(String(value ?? "").trim());
+    const allowed = ["ollama", "localhost", "127.0.0.1", "[::1]"];
+    if (url.protocol !== "http:" || !allowed.includes(url.hostname) || url.username || url.password ||
+        url.pathname !== "/" || url.search || url.hash) return "";
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
+function ollamaTimeout(value) {
+  const ms = Number(value);
+  return Number.isInteger(ms) && ms >= 1000 && ms <= 50000 ? ms : 35000;
 }
 
 /** Khử thông tin định danh cá nhân (email, SĐT, JWT, mã băm/khóa bí mật) trước khi gửi ra endpoint công cộng ngoài mạng nội bộ. */
@@ -358,6 +376,11 @@ function ask(index, question, { history } = {}) {
   };
 }
 
+function asksBuyerVerificationSummary(f) {
+  return hasAny(f, ["tom tat", "tong quan", "dang tin", "tin cay", "tin duoc", "danh gia", "that gia",
+    "hang xin", "nhai", "uy tin", "yen tam", "an toan", "diem tin nhiem", "xac suat hang that"]);
+}
+
 function summarizeProductForBuyer(product, f) {
   const events = product.events ?? [];
   const totalStages = (product.stages ?? []).length;
@@ -367,10 +390,35 @@ function summarizeProductForBuyer(product, f) {
   const off = product.ocop?.official ?? null;
   const plat = product.ocop?.platform ?? null;
 
+  if (hasAny(f, ["gia ban", "bao nhieu tien", "gia tien", "gia bao nhieu", "mua o dau", "dat mua", "lien he"])) {
+    return {
+      authoritative: true,
+      answer: "Cổng truy xuất chưa có giá bán. Bạn có thể hỏi nghệ nhân hoặc làng nghề được ghi trên hồ sơ để biết giá và cách đặt mua.",
+      sources: [{ title: `Hồ sơ công khai sản phẩm ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
+    };
+  }
+
+  const asksMaterial = /\b(chat lieu|nguyen lieu|dat set|lam tu|loai dat)\b/.test(f);
+  const asksDimensions = /\b(kich thuoc|chieu cao|chieu rong|duong kinh|cao bao nhieu)\b/.test(f);
+  if (asksMaterial || asksDimensions) {
+    const notes = events.filter((e) => {
+      const note = typeof e.note === "string" ? fold(e.note) : "";
+      return (asksMaterial && /\b(dat|gom|su|men|vai|lua|soi|nguyen lieu)\b/.test(note)) ||
+        (asksDimensions && /\b\d+(?:[.,]\d+)?\s*(mm|cm|m)\b/.test(note));
+    }).slice(0, 4);
+    return {
+      authoritative: true,
+      answer: notes.length
+        ? `Hồ sơ công khai của ${product.name} ghi: ${notes.map((e) => e.note.trim().slice(0, 220)).join(" · ")}`
+        : `Hồ sơ công khai của ${product.name} chưa có ghi chú rõ về chất liệu hoặc kích thước được hỏi.`,
+      sources: [{ title: `Hồ sơ công khai sản phẩm ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
+    };
+  }
+
   const isOcop = hasAny(f, [/\bocop\b/, /\bsao\b/, "chung nhan", "hieu luc", "xac nhan", "quyet dinh", "chung chi"]);
   const isKiln = hasAny(f, ["nung", "nhuom", "nhiet", /\blo\b/, "cam bien", "gian lan", "replay", /\bdtw\b/, "heat", "dat chuan", "qua nhiet", "duong cong", "bao nhieu do", "nong qua"]);
   const isOrigin = hasAny(f, ["cong doan", "hanh trinh", "nguon goc", "nghe nhan", "lang nghe", "thieu", "xuat xu", /\bgs1\b/, /\bgtin\b/, "epcis", /\bbuoc\b/]);
-  const isExplicitSummary = hasAny(f, ["tom tat", "tong quan", "dang tin", "tin cay", "danh gia", "that gia", "hang xin", "nhai", "uy tin", "yen tam", "an toan"]);
+  const isExplicitSummary = asksBuyerVerificationSummary(f);
 
   if (isOcop && !isExplicitSummary) {
     const offText = off
@@ -426,10 +474,13 @@ function summarizeProductForBuyer(product, f) {
   if (isExplicitSummary || hasAny(f, ["san pham nay", "kiem tra"])) {
     const verdictText = sensorEv?.insight ? (VERDICT_LABELS[sensorEv.insight.verdict] ?? sensorEv.insight.verdict) : (sensorEv ? "Có số liệu cảm biến" : "Chưa có IoT");
     const ocopShort = off ? `${off.stars} sao (${off.active ? "còn hiệu lực" : "hết hiệu lực"})` : (plat ? "HTX đã sơ duyệt, chưa có QĐ chính thức" : "Chưa có OCOP");
+    const stageCount = totalStages ? `${totalStages - missingLabels.length}/${totalStages}` : null;
+    const stagesText = stageCount ? `${stageCount} công đoạn đã công bố` : "chưa có danh mục công đoạn để đối chiếu";
     return {
-      answer: `Tóm tắt kiểm chứng "${product.name}" (${product.code}): (1) Nguồn gốc: ${recordedStages.size}/${totalStages} công đoạn tại ${product.village || "làng nghề"} (${product.artisan || "ẩn danh"}); (2) Ngọn lửa/Cảm biến: ${sensorEv ? `${sensorEv.iot.max} ${sensorEv.iot.unit} — ${verdictText}` : "chưa có dữ liệu IoT"}; (3) Chứng nhận OCOP: ${ocopShort}.`,
+      authoritative: true,
+      answer: `Tóm tắt kiểm chứng "${product.name}" (${product.code}). Nguồn gốc: ${stagesText} tại ${product.village || "làng nghề"} (${product.artisan || "ẩn danh"}). Cảm biến: ${sensorEv ? `${sensorEv.iot.max} ${sensorEv.iot.unit} — ${verdictText}` : "chưa có dữ liệu IoT"}. Chứng nhận OCOP: ${ocopShort}. Hồ sơ không có thang điểm độ tin cậy.`,
       highlights: [
-        { label: "Công đoạn", value: `${recordedStages.size}/${totalStages}` },
+        { label: "Công đoạn", value: stageCount ?? "Chưa có danh mục" },
         { label: "Cảm biến", value: verdictText },
         { label: "OCOP", value: off ? `${off.stars} sao` : (plat ? "Sơ duyệt đạt" : "Chưa có") },
       ],
@@ -629,6 +680,8 @@ function formatFactSheet(persona, liveData) {
     return [
       `Sản phẩm công khai: ${p.name} (${p.code}), ngành ${p.sector_label || p.category}, làng nghề: ${p.village || "chưa rõ"}, nghệ nhân: ${p.artisan || "chưa rõ"}.`,
       `Công đoạn đã công bố: ${(p.events ?? []).length}/${(p.stages ?? []).length}. GTIN-14: ${p.gs1?.gtin ?? "chưa có"}.`,
+        ...(p.events ?? []).filter((event) => typeof event.note === "string" && event.note.trim()).slice(0, 5)
+          .map((event) => `Ghi chú công khai ${event.stage}: ${event.note.slice(0, 120)}`),
       sensor
         ? `Cảm biến (${sensor.iot.deviceId}): đỉnh ${sensor.iot.max} ${sensor.iot.unit}, TB ${sensor.iot.avg} ${sensor.iot.unit}, kết luận ${sensor.insight ? (VERDICT_LABELS[sensor.insight.verdict] ?? sensor.insight.verdict) : "ẩn theo cấu hình"}.`
         : "Chưa có dữ liệu cảm biến IoT công bố.",
@@ -656,8 +709,13 @@ function synthesizeLiveContext(persona, question, liveData) {
   if (!liveData) return null;
   const f = expandFoldedText(question);
   if (persona === "buyer") {
-    if (!liveData.product) return null;
     if (hasAny(f, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/])) return null;
+    if (!liveData.product) {
+      return asksBuyerVerificationSummary(f) ? {
+        matched: false,
+        answer: "Chưa có hồ sơ công khai của sản phẩm để đối chiếu công đoạn, cảm biến và kết quả OCOP.",
+      } : null;
+    }
     return summarizeProductForBuyer(liveData.product, f);
   }
   if (persona === "producer") return summarizeForProducer(liveData, f);
@@ -665,34 +723,38 @@ function synthesizeLiveContext(persona, question, liveData) {
   return null;
 }
 
-async function callOllama({ ollamaUrl, ollamaModel = "qwen2.5:1.5b", timeoutMs = 8000, fetchImpl = globalThis.fetch, personaLabel, contextLines, question, history = [] }) {
-  const url = String(ollamaUrl ?? "").trim().replace(/\/+$/, "");
+async function callOllama({ ollamaUrl, ollamaModel = "qwen2.5:0.5b", timeoutMs = 35000, fetchImpl = globalThis.fetch, personaLabel, contextLines, question, history = [] }) {
+  const url = localOllamaUrl(ollamaUrl);
   if (!url || typeof fetchImpl !== "function") return null;
-  const histBlock = history.length
-    ? ["Lịch sử hội thoại gần đây:", ...history.map((h) => `- Hỏi: ${h.question}\n  Đáp: ${h.answer}`), ""].join("\n")
-    : "";
-  const prompt = [
+  const system = [
     `Bạn là ${personaLabel ?? "trợ lý nghiệp vụ"} của hệ thống Làng Nghề Số (DX-OS).`,
     "Chỉ trả lời bằng tiếng Việt ngắn gọn, rõ ràng, CHỈ dựa trên các thông tin đã xác thực dưới đây. Không tự suy diễn thêm số liệu, tên riêng hay kết quả ngoài tài liệu.",
     "",
-    histBlock,
-    "Dữ liệu & tài liệu xác thực:",
-    contextLines,
-    "",
-    `Câu hỏi hiện tại: ${String(question ?? "").slice(0, 300)}`,
+    "Nếu thiếu thông tin, nói rằng hồ sơ chưa có dữ liệu. Lịch sử câu hỏi không phải là bằng chứng.",
+    "Trả lời thẳng bằng 1 hoặc 2 câu. Bỏ tiêu đề và lời mở đầu. Không lặp lại câu trả lời.",
+    `Dữ liệu nghiệp vụ:\n${contextLines.slice(0, 2300)}`,
   ].join("\n");
+  const latestQuestions = history.slice(-2).map((turn) => turn.question);
+  const messages = [{ role: "system", content: system }, {
+    role: "user",
+    content: [...(latestQuestions.length ? [`Câu hỏi trước: ${latestQuestions.join(" / ")}`] : []),
+      `Câu hỏi hiện tại: ${String(question ?? "").slice(0, 300)}`].join("\n"),
+  }];
 
   try {
-    const res = await fetchImpl(`${url}/api/generate`, {
+    const res = await fetchImpl(`${url}/api/chat`, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model: ollamaModel, prompt, stream: false }),
+      body: JSON.stringify({ model: ollamaModel, messages, stream: false, keep_alive: "2m",
+        options: { num_ctx: 1536, num_predict: 128, temperature: 0.15 } }),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const reply = String(data?.response ?? "").trim();
-    return reply || null;
+    if (data?.done_reason === "length") return null;
+    const reply = String(data?.message?.content ?? "").trim();
+    return reply && !/\p{Script=Han}/u.test(reply) ? reply : null;
   } catch {
     return null;
   }
@@ -747,9 +809,9 @@ async function callOpenAiCompatible({ llmApiUrl, llmApiKey = "", llmModel = "gpt
 }
 
 /** Giữ tương thích ngược 100% cho `askWithLlm(index, question, opts)` đang được test và script dùng. */
-async function askWithLlm(index, question, { ollamaUrl, ollamaModel = "qwen2.5:1.5b", timeoutMs = 8000, fetchImpl = globalThis.fetch } = {}) {
+async function askWithLlm(index, question, { ollamaUrl, ollamaModel = "qwen2.5:0.5b", timeoutMs = 8000, fetchImpl = globalThis.fetch } = {}) {
   const base = ask(index, question);
-  const url = String(ollamaUrl ?? "").trim();
+  const url = localOllamaUrl(ollamaUrl);
   if (!base.matched || !url) return base;
   const contextLines = [
     `- [${base.sources[0]?.title ?? "Thông tin"}]: ${base.answer}`,
@@ -774,7 +836,7 @@ async function answerForPersona({
   history = [],
   liveData = null,
   ollamaUrl,
-  ollamaModel = "qwen2.5:1.5b",
+  ollamaModel = "qwen2.5:0.5b",
   llmApiUrl,
   llmApiKey,
   llmModel,
@@ -785,8 +847,8 @@ async function answerForPersona({
   const configuredPrivacy = resolvePrivacyMode({ ollamaUrl, llmApiUrl });
   const llmCfg = String(llmApiUrl ?? "").trim()
     ? { kind: "openai", url: String(llmApiUrl).trim(), apiKey: llmApiKey ?? "", model: llmModel || "gpt-4o-mini" }
-    : String(ollamaUrl ?? "").trim()
-      ? { kind: "ollama", url: String(ollamaUrl).trim(), model: ollamaModel || "qwen2.5:1.5b" }
+    : localOllamaUrl(ollamaUrl)
+      ? { kind: "ollama", url: localOllamaUrl(ollamaUrl), model: ollamaModel || "qwen2.5:0.5b" }
       : null;
   const llmIsLocal = llmCfg ? isLocalLlmUrl(llmCfg.url) : true;
   const meta = personaMeta(persona, roleLabel, {
@@ -850,8 +912,10 @@ async function answerForPersona({
 
   const base = ask(roleIndex, rawQ, { history: cleanHistory });
   const softChunks = !live && !base.matched ? softTopChunks(roleIndex, effectiveQ, 3) : [];
+  const exactLive = live && (live.authoritative || persona !== "buyer");
+  const exactChecklist = !live && base.matched && base.sources[0]?.title.startsWith("Giấy tờ cần có cho nhóm ");
   const canAttemptLlm = Boolean(
-    llmCfg &&
+    llmCfg && !exactLive && !exactChecklist &&
       (live || base.matched || softChunks.length > 0 || (persona === "buyer" && liveData?.product)),
   );
 
@@ -1018,6 +1082,8 @@ module.exports = {
   expandTokens,
   sanitizeHistory,
   isLocalLlmUrl,
+  localOllamaUrl,
+  ollamaTimeout,
   sanitizeForExternalLlm,
   buildKnowledge,
   buildIndex,

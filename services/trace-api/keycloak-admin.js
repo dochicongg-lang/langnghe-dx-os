@@ -66,7 +66,7 @@ function createKeycloakAdmin({ baseUrl, realm, clientId, clientSecret, fetchImpl
         firstName,
         lastName,
         enabled: true,
-        emailVerified: true,
+        emailVerified: false,
         attributes: coop ? { coop: [coop] } : {},
         credentials: [{ type: "password", value: password, temporary: false }],
         requiredActions,

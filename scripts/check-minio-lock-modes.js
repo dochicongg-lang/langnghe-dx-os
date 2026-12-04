@@ -7,6 +7,7 @@
 // Dùng bucket thử riêng 'lock-probe-<mã>'. Đối tượng COMPLIANCE KHÔNG hoàn tác được (giữ 1 ngày, không ai xóa được, kể cả root);
 // bucket thử và đối tượng đó còn lại trong kho tới khi hết hạn: nhỏ và vô hại. Đối tượng GOVERNANCE được dọn bằng đặc quyền bypass.
 // Chạy: node scripts/check-minio-lock-modes.js [--yes]   (cần --yes vì tạo một đối tượng không hoàn tác trong 1 ngày)
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const http = require("http");
 const crypto = require("crypto");
@@ -30,7 +31,7 @@ const dk = (...a) => execFileSync("docker", a, { encoding: "utf8", stdio: ["igno
 const root = (script) => dk("exec", "-e", `MC_HOST_x=http://${env.MINIO_ROOT_USER}:${env.MINIO_ROOT_PASSWORD}@localhost:9000`, "dxos-minio", "sh", "-c", script);
 
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   return (await r.json()).access_token;
 };
 const sts = (jwt) =>

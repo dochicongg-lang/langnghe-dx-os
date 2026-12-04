@@ -87,9 +87,9 @@ function checkAccept(b) {
   if (password.toLowerCase().includes(username)) throw new MemberError(400, "Mật khẩu không được chứa tên đăng nhập");
   const full = typeof b?.full_name === "string" ? b.full_name.trim().replace(/\s+/g, " ") : "";
   if (full.length < 2 || full.length > 80) throw new MemberError(400, "Họ và tên dài 2 đến 80 ký tự");
-  let email = typeof b?.email === "string" ? b.email.trim() : "";
-  if (email && (!EMAIL_RE.test(email) || email.length > 120)) throw new MemberError(400, "Email không hợp lệ");
-  if (!email) email = `${username}@dxos.local`; // Keycloak yêu cầu có email mới cấp được token; chưa dùng để gửi thư
+  const email = typeof b?.email === "string" ? b.email.trim() : "";
+  if (!email) throw new MemberError(400, "Cần nhập email để có thể khôi phục tài khoản");
+  if (!EMAIL_RE.test(email) || email.length > 120) throw new MemberError(400, "Email không hợp lệ");
   const words = full.split(" ");
   const firstName = words[words.length - 1]; // tên (từ cuối)
   const lastName = words.length > 1 ? words.slice(0, -1).join(" ") : "-"; // họ và tên đệm

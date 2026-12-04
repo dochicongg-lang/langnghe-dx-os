@@ -3,6 +3,7 @@
 // Minh họa Zero-Trust CHẠY TRỰC TIẾP cho buổi trình diễn: từng yêu cầu thật gửi qua cổng gác, in kết quả kèm giải thích ngắn,
 // cuối cùng cho thấy chính các lần thử đó đã được ghi vào nhật ký kiểm toán. Không thay đổi dữ liệu nào (chỉ đọc hoặc bị từ chối).
 // Chạy: node scripts/demo-zero-trust.js
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const http = require("http");
 const env = Object.fromEntries(fs.readFileSync(".env", "utf8").split(/\r?\n/).map((l) => l.match(/^([A-Za-z_]\w*)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -13,7 +14,7 @@ const MARK = `zt${Date.now()}`;
 let fail = 0;
 
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   return (await r.json()).access_token;
 };
 const call = async (tok, method, path, body) => {
@@ -39,13 +40,13 @@ const show = (title, expectStatus, got, why) => {
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
 (async () => {
-  const [hoa, viewer, tester] = await Promise.all(["hoa", "viewer", "tester"].map(token));
+  const [hoa, viewer, tester] = await Promise.all(["gom", "viewer", "admin"].map(token));
   console.log("== ZERO-TRUST: không tin ai theo mặc định, mọi yêu cầu đều bị kiểm tra ==\n");
 
   show("1. Gọi API khi KHÔNG có token", 401, (await call(null, "GET", "/api/trace/products")).status, "cổng gác chặn ngay, dịch vụ phía sau không nhận được yêu cầu");
   show("2. Có token hợp lệ của chị Hoa (nghệ nhân)", 200, (await call(hoa, "GET", "/api/trace/products")).status, "cùng đường gọi, có danh tính thì vào được");
-  const forged = `${b64({ alg: "none" })}.${b64({ preferred_username: "tester", policy: ["editor"], exp: Math.floor(Date.now() / 1000) + 3600 })}.chu-ky-gia`;
-  show("3. Token GIẢ MẠO (tự khai là quản trị 'tester', chữ ký sai)", 401, (await call(forged, "GET", "/api/trace/products")).status, "chữ ký được kiểm với khóa công khai của Keycloak nên không giả được");
+  const forged = `${b64({ alg: "none" })}.${b64({ preferred_username: "admin", policy: ["editor"], exp: Math.floor(Date.now() / 1000) + 3600 })}.chu-ky-gia`;
+  show("3. Token GIẢ MẠO (tự khai là quản trị 'admin', chữ ký sai)", 401, (await call(forged, "GET", "/api/trace/products")).status, "chữ ký được kiểm với khóa công khai của Keycloak nên không giả được");
   show("4. Tài khoản chỉ-xem (viewer) cố TẠO sản phẩm", 403, (await call(viewer, "POST", "/api/trace/products", { name: "x" })).status, "có đăng nhập nhưng không đủ quyền: phân quyền theo vai trò từ config/access.json");
   show("5. viewer cố XÓA một quy trình trong Flowable", 403, (await call(viewer, "DELETE", "/api/workflow/repository/deployments/khong-co")).status, "cổng gác gắn quyền admin cho Flowable, nên đã chặn mọi thao tác ghi của người không phải quản trị (lỗ hổng đã kiểm chứng và vá)");
   show("6. viewer đọc danh sách người dùng quản trị của Flowable", 403, (await call(viewer, "GET", "/api/workflow/identity/users")).status, "tuyến quản trị của Flowable bị chặn với mọi người");
