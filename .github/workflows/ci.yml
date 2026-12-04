@@ -58,7 +58,7 @@ jobs:
           npm --prefix frontend sbom --sbom-format=cyclonedx --omit=dev > sbom/frontend.cdx.json
 
       - name: Lưu tệp SBOM làm artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-cyclonedx
           path: sbom/*.cdx.json
