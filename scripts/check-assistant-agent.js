@@ -6,6 +6,7 @@
 //          chỉ người có quyền duyệt (đúng HTX) thấy và quyết định; duyệt mới gửi thông báo, từ chối thì không; không duyệt hai lần.
 // Đề xuất thật của các mẻ mẫu GOM-BT-0002 và GOM-BT-0003 được GIỮ (đang chờ duyệt); dữ liệu thử của bài này được dọn.
 // Chạy: node scripts/check-assistant-agent.js   (sau bash scripts/upgrade.sh và node scripts/seed-demo.js; tuan không được còn OTP: bash scripts/reset-otp.sh)
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
 const env = Object.fromEntries(fs.readFileSync(".env", "utf8").split(/\r?\n/).map((l) => l.match(/^([A-Za-z_]\w*)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -20,7 +21,7 @@ const ok = (cond, msg) => {
 };
 const psql = (sql) => execFileSync("docker", ["exec", "dxos-postgres", "psql", "-U", env.POSTGRES_USER ?? "postgres", "-d", env.TRACE_DB ?? "traceability", "-tAc", sql], { encoding: "utf8" }).trim();
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user} (nếu là tuan: bash scripts/reset-otp.sh)`);
   return j.access_token;
@@ -31,7 +32,7 @@ const api = async (tok, method, path, body) => {
 };
 
 (async () => {
-  const [hoa, tuan, tester, viewer] = await Promise.all(["hoa", "tuan", "tester", "viewer"].map(token));
+  const [hoa, tuan, tester, viewer] = await Promise.all(["gom", "htx", "admin", "viewer"].map(token));
   const ask = async (tok, q) => (await api(tok, "POST", "/assistant/ask", { question: q })).json;
 
   // ================= Trợ lý =================

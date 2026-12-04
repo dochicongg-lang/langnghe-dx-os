@@ -110,7 +110,7 @@ services:
     command: start-dev --import-realm
     mem_limit: 512m
     environment:
-      JAVA_OPTS_APPEND: "-Xms128m -Xmx384m"
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx384m"
       # Issuer của token luôn là KC_HOSTNAME dù APISIX gọi qua http://keycloak:8080 (backchannel động)
       # Mặc định trang đăng nhập nằm CÙNG gốc với giao diện (cổng 3000): Next chuyển tiếp /realms/<realm>/* và /resources/* sang Keycloak (xem frontend/next.config.ts),
       # nên người dùng không thấy địa chỉ đổi sang cổng 8080. Muốn như cũ (Keycloak ở cổng riêng): đặt KC_HOSTNAME_URL=http://localhost:8080 trong .env.
@@ -374,6 +374,15 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    networks:
+      - dxos-net
+
+  # ---- Hộp thư SMTP cục bộ cho kiểm thử tài khoản ----
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    profiles: ["account-test"]
+    ports:
+      - "127.0.0.1:8025:8025"
     networks:
       - dxos-net
 

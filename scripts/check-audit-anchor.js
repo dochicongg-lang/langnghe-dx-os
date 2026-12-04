@@ -8,6 +8,7 @@
 // Hai phép thử phá nhật ký chạy trong một cửa sổ có giữ khóa tư vấn của trace-api (727002) nên không dòng mới nào chen vào giữa lúc
 // nhật ký đang bị sửa (nếu chen vào sẽ làm đứt chuỗi vĩnh viễn). Mất khoảng nửa phút.
 // Chạy: node scripts/check-audit-anchor.js   (sau bash scripts/upgrade.sh)
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const http = require("http");
 const { execFileSync, spawn } = require("child_process");
@@ -25,7 +26,7 @@ const ok = (cond, msg) => {
   if (!cond) fail++;
 };
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user}`);
   return j.access_token;
@@ -59,7 +60,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readAll = () => JSON.parse(psql(`SELECT coalesce(json_agg(t ORDER BY id), '[]'::json) FROM audit_log t`)).map((r) => ({ ...r, ts: new Date(r.ts) }));
 
 (async () => {
-  const [tester, hoa, viewer] = await Promise.all(["tester", "hoa", "viewer"].map(token));
+  const [tester, hoa, viewer] = await Promise.all(["admin", "gom", "viewer"].map(token));
 
   // ---- Phân quyền ----
   ok((await call(viewer, "POST", "/api/trace/audit/anchor")).status === 403, "viewer không neo được (403)");

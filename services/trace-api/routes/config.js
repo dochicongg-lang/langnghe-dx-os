@@ -108,7 +108,7 @@ function sandboxScenario(scenario) {
 
 /** Tuyến hệ thống, cấu hình ngành, OpenAPI/Scalar docs, hồ sơ bản thân và hỏi đáp trợ lý. */
 function createConfigRoutes(ctx) {
-  const { access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, kiln, KILN } = ctx;
+  const { getPool, access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, kiln, KILN } = ctx;
 
   return async function handleConfig(req, res, parts, _url, m) {
     if (m === "GET" && parts[0] === "healthz") {
@@ -147,10 +147,14 @@ function createConfigRoutes(ctx) {
     if (parts[0] === "me" && parts.length === 1 && m === "GET") {
       const user = getUser(req);
       if (!access.canApi(ACCESS, user.roles)) throw new HttpError(403, "Vai trò của bạn không dùng được API này");
+      const coopName = user.coop
+        ? (await getPool().query("SELECT name FROM cooperatives WHERE code = $1", [user.coop])).rows[0]?.name ?? null
+        : null;
       send(res, 200, {
         username: user.name,
         roles: user.roles,
         coop: user.coop,
+        coopName,
         permissions: access.permissionsOf(ACCESS, user.roles),
         pages: access.pagesOf(ACCESS, user.roles),
       });

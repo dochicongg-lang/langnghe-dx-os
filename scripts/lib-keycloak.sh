@@ -21,26 +21,9 @@ ensure_role() { # tên, mô tả
   fi
 }
 
-ensure_user() { # tên, mật khẩu, vai trò (user thử cho môi trường phát triển)
-  local u="$1" pw="$2" role="$3"
-  if [ -z "$(kc get users -r "$R" -q "username=$u" -q exact=true --fields id --format csv --noquotes | tr -d '\r')" ]; then
-    kc create users -r "$R" -s "username=$u" -s enabled=true -s emailVerified=true -s "email=$u@dxos.local" \
-      -s "firstName=$u" -s "lastName=User" >/dev/null
-    kc set-password -r "$R" --username "$u" --new-password "$pw"
-  fi
-  kc add-roles -r "$R" --uusername "$u" --rolename "$role"
-}
-
 # Cho phép thuộc tính người dùng tùy chỉnh (Keycloak 26 mặc định bỏ thuộc tính không khai báo trong user profile)
 enable_unmanaged_attributes() {
   kc update users/profile -r "$R" -s unmanagedAttributePolicy=ENABLED >/dev/null
-}
-
-set_user_attr() { # tên-người-dùng, tên-thuộc-tính, giá-trị
-  local id
-  id=$(kc get users -r "$R" -q "username=$1" -q exact=true --fields id --format csv --noquotes | tr -d '\r')
-  [ -n "$id" ] || { echo "Không có người dùng $1"; return 1; }
-  kc update "users/$id" -r "$R" -s "attributes.$2=[\"$3\"]" >/dev/null
 }
 
 # Đưa thuộc tính người dùng "coop" (mã HTX) vào JWT cho client web và client API (claim "coop")

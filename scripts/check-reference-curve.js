@@ -8,18 +8,19 @@
 //  - mẻ không phải là một trong các mẻ dùng để dựng đường chuẩn của chính nó.
 // Cần dữ liệu mẫu: node scripts/seed-demo.js
 "use strict";
+const { demoPassword } = require("./lib-demo");
 const fs = require("node:fs");
 const env = Object.fromEntries(fs.readFileSync(".env", "utf8").split(/\r?\n/).map((l) => l.match(/^([A-Za-z_]\w*)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
 const GW = `http://localhost:${env.APISIX_GATEWAY_PORT ?? 9080}`;
 const KC = `http://localhost:8080/realms/${env.KEYCLOAK_REALM ?? "dxos"}/protocol/openid-connect/token`;
 let fails = 0;
 const ok = (c, m) => { console.log(`${c ? "✓" : "✗"} ${m}`); if (!c) fails++; };
-const token = async (u) => (await (await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: u, password: u }) })).json()).access_token;
+const token = async (u) => (await (await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: u, password: demoPassword(u, env) }) })).json()).access_token;
 const get = async (path, tok) => { const r = await fetch(`${GW}${path}`, { headers: tok ? { authorization: `Bearer ${tok}` } : {} }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
 const iotEvent = (d) => (d.events ?? []).find((e) => e.iot);
 
 (async () => {
-  const tester = await token("tester");
+  const tester = await token("admin");
   const cases = [
     ["GOM-BT-0001", "mẻ nung đạt", "ok"],
     ["GOM-BT-0002", "mẻ nung quá nhiệt", "warn"],

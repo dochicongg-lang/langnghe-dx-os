@@ -5,6 +5,7 @@
 // Cũng kiểm tra restore.sh từ chối chạy khi thiếu --yes hoặc khi bản sao lưu bị sửa (không đụng tới dữ liệu hiện tại), và heal.sh.
 // Chỉ chạy trên QA riêng. Cần DXOS_RESTORE_CONTEXT, DXOS_RESTORE_ENGINE_ID và DXOS_RESTORE_PROJECT.
 // LƯU Ý: khôi phục GHI ĐÈ dữ liệu hiện tại bằng bản vừa sao lưu (cùng nội dung, trừ dữ liệu phát sinh trong vài phút chạy bài kiểm tra này).
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
@@ -40,7 +41,7 @@ const kc = (snippet) => {
 const token = async (user) => {
   for (let i = 0; i < 40; i++) {
     try {
-      const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+      const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
       const j = await r.json();
       if (j.access_token) return j.access_token;
     } catch {
@@ -76,7 +77,7 @@ const waitGateway = async () => {
   if (docker("info", "--format", "{{.ID}}") !== process.env.DXOS_RESTORE_ENGINE_ID) {
     throw new Error("Docker Engine hiện tại không khớp đích restore QA.");
   }
-  const tester = await token("tester");
+  const tester = await token("admin");
 
   // ---- Tạo dấu thử ở cả ba kho ----
   ok((await api(tester, "POST", "/products", { name: "Dấu thử sao lưu (thử)", code: CODE, category: "Gốm sứ" })).status === 201, `PostgreSQL: tạo sản phẩm thử ${CODE} qua API`);
@@ -124,7 +125,7 @@ const waitGateway = async () => {
   await waitGateway();
 
   // ---- Kiểm tra sau khôi phục ----
-  const tester2 = await token("tester");
+  const tester2 = await token("admin");
   ok((await api(tester2, "GET", `/products/${CODE}`)).status === 200, "PostgreSQL: sản phẩm thử đã trở lại (đọc qua API)");
   let back = false;
   try {
@@ -134,7 +135,7 @@ const waitGateway = async () => {
   }
   ok(back, "MinIO: đối tượng thử đã trở lại");
   ok(kc(`kc get users -r "$R" -q username=${USER} --fields id --format csv --noquotes | tr -d '\\r'`).out.length > 0, "Keycloak: người dùng thử đã trở lại");
-  ok((await token("hoa")).length > 0, "đăng nhập (hoa) vẫn hoạt động sau khôi phục");
+  ok((await token("gom")).length > 0, "đăng nhập (hoa) vẫn hoạt động sau khôi phục");
   const pub = await fetch(`${GW}/api/public/trace/GOM-BT-0001`);
   ok(pub.status === 200, "trang công khai của GOM-BT-0001 vẫn tra cứu được");
   ok(Number(psql(`SELECT count(*) FROM audit_log`)) > 0 && (await api(tester2, "GET", "/audit/verify")).json?.ok === true, "nhật ký kiểm toán và bản neo vẫn nguyên vẹn sau khôi phục");

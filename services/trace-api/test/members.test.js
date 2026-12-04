@@ -80,10 +80,10 @@ test("mã mời: ngẫu nhiên, đúng khuôn, chỉ lưu băm; trạng thái th
   assert.equal(members.inviteStatus(row("revoked", "2026-11-20T00:00:00Z"), now), "revoked");
 });
 
-test("nhận lời mời: kiểm tra tên đăng nhập, mật khẩu, họ tên; tự điền email và tách họ tên", () => {
-  const ok = members.checkAccept({ username: "  Nguyen.An ", password: "matkhau-dai-123", full_name: "Nguyễn  Văn  An" });
+test("nhận lời mời: yêu cầu email, kiểm tra thông tin và tách họ tên", () => {
+  const ok = members.checkAccept({ username: "  Nguyen.An ", password: "matkhau-dai-123", full_name: "Nguyễn  Văn  An", email: " an@example.test " });
   assert.equal(ok.username, "nguyen.an");
-  assert.equal(ok.email, "nguyen.an@dxos.local");
+  assert.equal(ok.email, "an@example.test");
   assert.equal(ok.firstName, "An");
   assert.equal(ok.lastName, "Nguyễn Văn");
   assert.equal(members.checkAccept({ username: "abc", password: "matkhau-dai-123", full_name: "An", email: "an@x.vn" }).lastName, "-");
@@ -94,6 +94,7 @@ test("nhận lời mời: kiểm tra tên đăng nhập, mật khẩu, họ tên
   bad({ username: "abc", password: "ngắn", full_name: "An An" });
   bad({ username: "abc", password: "abc-abc-abc-abc", full_name: "An An" }); // chứa tên đăng nhập
   bad({ username: "abcd", password: "matkhau-dai-123", full_name: "A" });
+  bad({ username: "abcd", password: "matkhau-dai-123", full_name: "An An" });
   bad({ username: "abcd", password: "matkhau-dai-123", full_name: "An An", email: "khong-hop-le" });
 });
 
@@ -111,7 +112,10 @@ test("keycloak-admin: tạo người dùng gán đúng một vai trò và HTX; l
         const res = (status, body, headers = {}) => ({ ok: status < 300, status, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => body, text: async () => (body === undefined ? "" : JSON.stringify(body)) });
         if (u.endsWith("/token")) return res(200, { access_token: "t", expires_in: 300 });
         if (u.includes("/roles/")) return res(200, { id: "r1", name: "producer" });
-        if (u.endsWith("/users") && init.method === "POST") return res(201, undefined, { location: "http://kc/admin/realms/dxos/users/uid-1" });
+        if (u.endsWith("/users") && init.method === "POST") {
+          assert.equal(JSON.parse(init.body).emailVerified, false);
+          return res(201, undefined, { location: "http://kc/admin/realms/dxos/users/uid-1" });
+        }
         if (u.includes("/role-mappings/realm") && init.method === "POST") return failMap?.mapping ? res(500, {}) : res(204);
         return res(204);
       },
