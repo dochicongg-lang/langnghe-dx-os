@@ -245,6 +245,11 @@ test("answerForPersona: Chủ thể sản xuất kiểm tra hồ sơ thiếu gi�
   assert.equal(rRule.mode, "bm25");
   assert.match(rRule.answer, /Phiếu đăng ký tham gia/);
 
+  const rDeadlineRule = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Hạn sơ duyệt hồ sơ của hợp tác xã là bao nhiêu ngày làm việc?", liveData: prodData });
+  assert.equal(rDeadlineRule.matched, true);
+  assert.equal(rDeadlineRule.mode, "bm25");
+  assert.match(rDeadlineRule.answer, /15 ngày làm việc/);
+
   // Từ chối Zero-Trust khi producer hỏi audit/kho lạnh
   const rAudit = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Tình trạng nhật ký kiểm toán hiện tại", liveData: prodData });
   assert.equal(rAudit.matched, false);

@@ -451,7 +451,10 @@ function summarizeForProducer(liveData, f) {
   const apps = liveData.applications ?? [];
   const products = liveData.products ?? [];
   const runs = liveData.kilnRuns ?? [];
-  const personalCue = hasAny(f, ["cua toi", "toi dang", /\bminh\b/, "trang thai", "tien do", "bo sung", "tra ve", "hien tai", "can lam gi", "hom nay", "bao nhieu", "chua gan", "danh sach", "tom tat", "viec cua", "ho so nao", "san pham nao", /\bocop-[a-z0-9-]+\b/, /\b(gom|lua)-[a-z0-9-]+\b/]);
+  const hasMine = hasAny(f, ["cua toi", "toi dang", "toi co", "toi can", /\bminh\b/, "viec cua", /\bocop-[a-z0-9-]+\b/, /\b(gom|lua)-[a-z0-9-]+\b/]);
+  const looksLikeRule = !hasMine && hasAny(f, ["ngay lam viec", "hieu luc bao lau", "la bao nhieu", "bao nhieu ngay", "toi da", "dinh dang", "quy dinh"]);
+  if (looksLikeRule) return null;
+  const personalCue = hasMine || hasAny(f, ["trang thai", "tien do", "bo sung", "tra ve", "can lam gi", "hom nay", "chua gan", "danh sach", "tom tat", "ho so nao", "san pham nao", "co bao nhieu ho so", "co bao nhieu san pham"]);
   if (!personalCue) return null;
 
   const isTodo = hasAny(f, ["can lam gi", "hom nay", "viec cua", "tom tat", "tong quan"]);

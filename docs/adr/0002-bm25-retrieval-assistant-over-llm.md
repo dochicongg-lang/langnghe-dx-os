@@ -1,7 +1,7 @@
 # ADR-0002: Trợ lý tra cứu BM25 trích dẫn nguyên văn cấu hình thay cho LLM tự do
 
 - **Trạng thái:** Đã áp dụng
-- **Ngày:** 2026-11-15 (cập nhật 2026-12-03)
+- **Ngày:** 2026-11-15 (cập nhật 2026-12-04)
 
 ## Bối cảnh
 
@@ -29,3 +29,16 @@ Nghệ nhân và cán bộ hợp tác xã thường cần hỏi nhanh quy địn
 
 - Thuật toán BM25 & trích nguồn: [`services/trace-api/assistant.js`](../../services/trace-api/assistant.js)
 - Kiểm thử đơn vị & đối chứng thật: [`services/trace-api/test/assistant.test.js`](../../services/trace-api/test/assistant.test.js), [`scripts/check-assistant-agent.js`](../../scripts/check-assistant-agent.js)
+
+## Cập nhật Giai đoạn 2 (2026-12-04): Hybrid Zero-Trust RAG 3 nhân vật & Zero-Leakage Privacy Guard
+
+Để nâng tầm mảng **Intelligence** mà vẫn giữ 100% cam kết **0% ảo giác** và **bảo mật tuyệt đối dữ liệu nghiệp vụ**, hệ thống trợ lý đã được mở rộng thành kiến trúc 3 nhân vật với phân quyền hoàn toàn ở phía máy chủ:
+
+1. **Cô lập 3 nhân vật (`buildRoleIndexes` + `resolvePersona` + `assistant-context.js`):**
+   - **Người mua công khai (`/verify/[code]`):** qua tuyến riêng `assistant-public` trên APISIX (`POST /api/public/trace/assistant/ask`, không cần JWT, giới hạn tần suất `rate: 2, burst: 5`), chỉ đọc dữ liệu công khai của đúng mã sản phẩm đang quét (ẩn `owner`, `coop`, `created_by`, `actor`) và chỉ dùng tập FAQ `buyer`.
+   - **Chủ thể sản xuất (`/tro-ly`):** chỉ nạp hồ sơ OCOP thuộc `owner_username`, chỉ ra giấy tờ bắt buộc còn thiếu, lý do `needs_revision` và sản phẩm thiếu IoT; bị chặn mọi truy vấn `audit_log` / `archive` / `lake`.
+   - **Quản trị & Cán bộ điều hành (`/tro-ly` & nhúng trực tiếp trong `/intelligence`):** tổng hợp phễu OCOP, hồ sơ sắp/quá hạn 15 ngày, đề xuất `agent_proposals` chờ duyệt và chất lượng mẻ nung 90 ngày; riêng số liệu kiểm toán & kho lưu trữ chỉ nạp khi JWT có quyền `audit.read` / `archive.manage`.
+2. **Hiểu câu hỏi tự soạn tiếng Việt & hội thoại nhiều lượt:** bổ sung mở rộng từ đồng nghĩa/viết tắt (`expandTokens`) và gộp ngữ cảnh tối đa 3 lượt hội thoại gần nhất (`sanitizeHistory` / `mergeFollowupQuery`).
+3. **Cửa chặn 3 lớp chống lộ lọt dữ liệu nghiệp vụ (`Zero-Leakage Privacy Guard`):**
+   - Hỗ trợ cả **Ollama cục bộ siêu nhẹ** (`--profile ai`, mặc định `qwen2.5:1.5b` phù hợp máy 8 GB RAM) lẫn cổng **OpenAI-compatible** tùy chọn (`LLM_API_URL` / `LLM_API_KEY` / `LLM_MODEL`).
+   - `isLocalLlmUrl` phân biệt URL nội bộ/LAN riêng tư với API công cộng bên ngoài: khi trỏ ra endpoint bên ngoài mạng nội bộ, máy chủ **cấm tuyệt đối** gửi dữ liệu/câu hỏi nội bộ của Chủ thể sản xuất và Quản trị ra ngoài (`privacyMode: "local-only"`), và chỉ cho phép gọi với dữ liệu công khai (Người mua) sau khi khử PII (`sanitizeForExternalLlm`) + gắn `store: false` + header `X-No-Store: true`.
