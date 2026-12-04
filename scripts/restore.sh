@@ -207,14 +207,21 @@ verify_engine
 [[ "$(verify_storage postgres /var/lib/postgresql/data postgres-data)" == "$postgres_target" &&
    "$(verify_storage minio /data minio-data)" == "$minio_target" ]] || fail "Đích lưu trữ thay đổi trước khi chuyển đổi."
 running=$(target_compose ps --status running --services) || fail "Không xác định được dịch vụ đang chạy."
+all_services=$(target_compose ps --all --services) || fail "Không xác định được các dịch vụ cần dừng."
+writers=()
 while IFS= read -r service; do
   case "$service" in
-    trace-api|apisix|keycloak|flowable|minio|iot-mqtt-bridge) stopped_services+=("$service") ;;
+    trace-api|apisix|keycloak|flowable|minio|iot-mqtt-bridge)
+      writers+=("$service")
+      if grep -Fxq "$service" <<< "$running"; then stopped_services+=("$service"); fi
+      ;;
   esac
-done <<< "$running"
-if (( ${#stopped_services[@]} )); then
-  target_compose stop "${stopped_services[@]}"
+done <<< "$all_services"
+if (( ${#writers[@]} )); then
+  target_compose stop "${writers[@]}"
 fi
+mounted_by=$(target_docker ps --quiet --filter "volume=$minio_volume") || fail "Không xác minh được volume MinIO đã ngừng sử dụng."
+[[ -z "$mounted_by" ]] || fail "Volume MinIO vẫn có container đang dùng, chưa chuyển đổi dữ liệu."
 target_docker volume create --label "org.dxos.restore.project=$project" "$previous_volume" >/dev/null
 target_docker run --rm -v "$minio_volume":/live:ro -v "$previous_volume":/previous alpine sh -ec 'cp -a /live/. /previous/' ||
   fail "Không sao lưu được volume MinIO hiện tại, chưa ghi đè dữ liệu đang dùng."
@@ -236,17 +243,24 @@ case "$copy_result" in
   *) fail "Không xác nhận được việc thay hoặc khôi phục MinIO. Bản cũ nằm ở $previous_volume." ;;
 esac
 
-# Đổi tên cả ba cặp trong một giao dịch. Giá trị tên CSDL đã được kiểm tra trước khi nội suy.
-if ! {
+# Khóa giao dịch cũng được dùng khi đọc lại catalog, tránh đọc trạng thái giữa hai lượt commit.
+cutover_lock="SELECT pg_advisory_xact_lock(hashtextextended('org.dxos.restore.cutover', 0))"
+swap_status=0
+{
   printf "SET LOCAL lock_timeout = '5s';\n"
+  printf '%s;\n' "$cutover_lock"
   for i in "${!databases[@]}"; do
     printf 'ALTER DATABASE "%s" RENAME TO "%s";\n' "${databases[$i]}" "${previous[$i]}"
     printf 'ALTER DATABASE "%s" RENAME TO "%s";\n' "${staged[$i]}" "${databases[$i]}"
   done
-} | admin_psql --single-transaction -f -; then
-  # Exit lỗi không đủ để kết luận COMMIT chưa xảy ra. Đối chiếu tên trước khi trả lại MinIO cũ.
+} | admin_psql --single-transaction -f - || swap_status=$?
+if (( swap_status )); then
+  # psql trả 3 cho lỗi SQL khi bật ON_ERROR_STOP. Lỗi kết nối hoặc mất phản hồi phải giữ nguyên hiện trạng.
+  (( swap_status == 3 )) || fail "Không xác định được kết quả giao dịch chuyển đổi PostgreSQL."
   catalog_sql="SELECT count(*) FILTER (WHERE datname IN ('${previous[0]}','${previous[1]}','${previous[2]}')), count(*) FILTER (WHERE datname IN ('${staged[0]}','${staged[1]}','${staged[2]}')), count(*) FILTER (WHERE datname IN ('${databases[0]}','${databases[1]}','${databases[2]}')) FROM pg_database"
-  catalog=$(admin_psql -Atqc "$catalog_sql") || fail "Không xác định được kết quả giao dịch chuyển đổi PostgreSQL."
+  catalog=$(admin_psql -Atq -c 'BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY' -c "SET LOCAL lock_timeout = '5s'" \
+    -c "$cutover_lock" -c "$catalog_sql" -c 'ROLLBACK' | sed '/^$/d') ||
+    fail "Không xác định được kết quả giao dịch chuyển đổi PostgreSQL."
   [[ "$catalog" == '0|3|3' ]] || fail "Không xác nhận được PostgreSQL giữ tên cũ. Giữ bản sao và dịch vụ đã dừng."
   target_docker run --rm -v "$minio_volume":/data -v "$previous_volume":/previous:ro alpine sh -ec 'find /data -mindepth 1 -delete && cp -a /previous/. /data/' ||
     fail "PostgreSQL đã giữ dữ liệu cũ, chưa trả lại được MinIO từ $previous_volume."

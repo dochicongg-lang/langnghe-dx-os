@@ -9,6 +9,7 @@ work=$(mktemp -d "$temp_parent/dxos-restore-mock.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/scripts" "$work/bin" "$work/fixture"
 cp "$root/scripts/restore.sh" "$root/scripts/lib-restore-recovery.sh" "$work/scripts/"
+cp "$root/scripts/heal.sh" "$work/scripts/"
 cd "$work"
 
 cat >.env <<'EOF'
@@ -34,11 +35,40 @@ cat >bin/docker <<'EOF'
 # Never delegates to a real daemon, including for an unexpected command.
 set -euo pipefail
 printf '%s\n' "$*" >>"$MOCK_CALLS"
+printf -v lock '%064x' 3
+if [[ "$1" != --context ]]; then
+  case "$1" in
+    inspect)
+      [[ "${@: -1}" == dxos-minio ]] || exit 1
+      printf 'id-minio|dxos-full-qa|exited||sha256:fixture\n' ;;
+    ps)
+      [[ "$*" == 'ps --all --quiet --filter label=org.dxos.restore.project=dxos-full-qa' ]] || exit 95
+      if [[ -f "$MOCK_STATE/mutex/restore" ]]; then printf '%s\n' "$lock"; fi ;;
+    info) echo 'org.dxos.environment=qa' ;;
+    create)
+      [[ "$*" == *'--name dxos-full-qa-restore-lock --label org.dxos.heal.project=dxos-full-qa'* ]] || exit 95
+      mkdir "$MOCK_STATE/mutex" || exit 1
+      touch "$MOCK_STATE/mutex/heal"
+      printf '%s\n' "$lock" ;;
+    start)
+      [[ "$2" == id-minio && -f "$MOCK_STATE/mutex/heal" ]] || exit 95
+      if [[ "$MOCK_CASE" == integration-restore-during-heal ]]; then
+        if bash scripts/restore.sh --context qa-context --engine-id engine-qa --project dxos-full-qa fixture --yes >"$MOCK_STATE/blocked-restore" 2>&1; then exit 95; fi
+        grep -Fq 'Không lấy được khóa restore QA' "$MOCK_STATE/blocked-restore" || exit 95
+      fi
+      echo 'heal-start' >>"$MOCK_WRITES" ;;
+    rm)
+      [[ "$*" == "rm --volumes $lock" && -f "$MOCK_STATE/mutex/heal" ]] || exit 95
+      rm -f "$MOCK_STATE/mutex/heal"
+      rmdir "$MOCK_STATE/mutex" ;;
+    *) exit 95 ;;
+  esac
+  exit 0
+fi
 [[ "$1" == --context && "$2" == qa-context ]] || exit 91
 shift 2
 printf -v pg '%064d' 1
 printf -v minio '%064d' 2
-printf -v lock '%064x' 3
 case "$1" in
   info)
     case "$3" in
@@ -64,7 +94,7 @@ case "$1" in
       exit 0
     fi
     if [[ "$*" == *'volume='* ]]; then
-      if [[ "$MOCK_CASE" == recovery-volume-busy ]]; then echo "$minio"; fi
+      if [[ "$MOCK_CASE" == recovery-volume-busy || "$MOCK_CASE" == live-volume-still-used ]]; then echo "$minio"; fi
       exit 0
     fi
     echo dxos-full-qa
@@ -111,15 +141,25 @@ case "$1" in
           if [[ "$MOCK_CASE" != recovery-* || "$MOCK_CASE" == recovery-service-running ]]; then
             printf '%s\n' trace-api apisix keycloak flowable minio iot-mqtt-bridge
           fi
+        elif [[ "$5" == --all && "$6" == --services ]]; then
+          printf '%s\n' trace-api apisix keycloak flowable minio iot-mqtt-bridge
         elif [[ "${@: -1}" == postgres && "$MOCK_CASE" != different-compose-id ]]; then echo "$pg"
         else echo "$minio"; fi ;;
       stop|start) echo "$*" >>"$MOCK_WRITES" ;;
       *) exit 92 ;;
     esac ;;
   create)
+    [[ "$*" == *'--name dxos-full-qa-restore-lock'* ]] || exit 95
+    mkdir "$MOCK_STATE/mutex" || exit 1
+    touch "$MOCK_STATE/mutex/restore"
     echo "$*" >>"$MOCK_WRITES"
     echo "$lock" ;;
-  start|rm) echo "$*" >>"$MOCK_WRITES" ;;
+  rm)
+    [[ "$2" == "$lock" && -f "$MOCK_STATE/mutex/restore" ]] || exit 95
+    rm -f "$MOCK_STATE/mutex/restore"
+    rmdir "$MOCK_STATE/mutex"
+    echo "$*" >>"$MOCK_WRITES" ;;
+  start) echo "$*" >>"$MOCK_WRITES" ;;
   exec)
     if [[ "$*" == *'psql -X -Atq '* ]]; then
       sql=$(cat)
@@ -144,14 +184,16 @@ case "$1" in
     elif [[ "$*" == *'--single-transaction'* ]]; then
       cat > "$MOCK_STATE/swap.sql"
       [[ "$(grep -c '^ALTER DATABASE ' "$MOCK_STATE/swap.sql")" == 6 ]] || exit 94
+      grep -Fq 'pg_advisory_xact_lock' "$MOCK_STATE/swap.sql" || exit 94
       case "$MOCK_CASE" in
-        pg-swap-error|pg-minio-rollback-error) exit 2 ;;
+        pg-swap-error|pg-minio-rollback-error|pg-catalog-busy) exit 3 ;;
         pg-commit-unknown) echo new >"$MOCK_STATE/postgres"; exit 2 ;;
       esac
       echo new >"$MOCK_STATE/postgres"
     elif [[ "$*" == *'FROM pg_database'* ]]; then
-      if [[ "$MOCK_CASE" == pg-commit-unknown ]]; then exit 2; fi
-      printf '0|3|3\n'
+      [[ "$*" == *'READ COMMITTED READ ONLY'*'pg_advisory_xact_lock'*'FROM pg_database'* ]] || exit 94
+      if [[ "$MOCK_CASE" == pg-catalog-busy ]]; then exit 3; fi
+      printf '\n0|3|3\n'
     else
       [[ "$*" == *'CREATE DATABASE "dxos_restore_new_'* ]] || exit 94
     fi ;;
@@ -190,6 +232,10 @@ case "$1" in
       *'replace /incoming'*)
         echo partial >"$MOCK_STATE/minio"
         case "$MOCK_CASE" in
+          integration-heal-during-copy)
+            bash scripts/heal.sh >"$MOCK_STATE/heal-output"
+            grep -Fq 'còn khóa restore' "$MOCK_STATE/heal-output" || exit 95
+            exit 11 ;;
           minio-copy-error) cp "$MOCK_STATE/minio-snapshot" "$MOCK_STATE/minio"; exit 10 ;;
           minio-rollback-error) exit 11 ;;
         esac
@@ -203,9 +249,11 @@ case "$1" in
 esac
 EOF
 chmod +x bin/docker
+printf '#!/usr/bin/env bash\nexit 95\n' > bin/curl
+chmod +x bin/curl
 export PATH="$work/bin:$PATH" MOCK_CALLS="$work/calls" MOCK_WRITES="$work/writes" MOCK_STATE="$work/state"
 mkdir "$MOCK_STATE"
-[[ "$(command -v docker)" == "$work/bin/docker" ]]
+[[ "$(command -v docker)" == "$work/bin/docker" && "$(command -v curl)" == "$work/bin/curl" ]]
 
 opts=(--context qa-context --engine-id engine-qa --project dxos-full-qa)
 reject() {
@@ -256,6 +304,10 @@ reset_data() {
   echo old >"$MOCK_STATE/postgres"
   echo old >"$MOCK_STATE/minio"
   rm -f -- "$MOCK_STATE/minio-snapshot" "$MOCK_STATE/swap.sql"
+  if [[ -d "$MOCK_STATE/mutex" ]]; then
+    rm -f -- "$MOCK_STATE/mutex/restore" "$MOCK_STATE/mutex/heal"
+    rmdir "$MOCK_STATE/mutex"
+  fi
 }
 
 assert_absent() {
@@ -340,9 +392,27 @@ for scenario in minio-copy-error pg-swap-error; do
   echo "PASS: $scenario trả lại dữ liệu cũ của cả hai kho và khởi động lại dịch vụ"
 done
 
-for scenario in minio-rollback-error pg-minio-rollback-error pg-commit-unknown; do
+for scenario in minio-rollback-error pg-minio-rollback-error pg-commit-unknown pg-catalog-busy; do
   fail_restore "$scenario" 'Chưa thể xác nhận dữ liệu nhất quán'
   [[ "$(cat "$MOCK_STATE/minio-snapshot")" == old ]]
   assert_absent -Eq '^compose --project-name dxos-full-qa start |^rm ' "$MOCK_WRITES"
   echo "PASS: $scenario giữ bản cũ, giữ khóa và để dịch vụ dừng"
 done
+
+fail_restore integration-heal-during-copy 'Chưa thể xác nhận dữ liệu nhất quán'
+MOCK_CASE=integration-heal-during-copy bash scripts/heal.sh >result
+grep -Fq 'còn khóa restore' result
+assert_absent -Eq '^heal-start|^compose .* start |^rm ' "$MOCK_WRITES"
+[[ "$(cat "$MOCK_STATE/minio")" == partial && -f "$MOCK_STATE/mutex/restore" ]]
+echo 'PASS: heal bị chặn cả lúc MinIO đang chuyển và sau khi restore giữ khóa'
+
+fail_restore live-volume-still-used 'Volume MinIO vẫn có container đang dùng'
+[[ "$(cat "$MOCK_STATE/postgres")" == old && "$(cat "$MOCK_STATE/minio")" == old ]]
+assert_absent -Eq 'minio-qa-volume:/data|--single-transaction' "$MOCK_WRITES"
+echo 'PASS: restore không đổi dữ liệu nếu MinIO vẫn có tiến trình dùng volume'
+
+reset_data
+MOCK_CASE=integration-restore-during-heal bash scripts/heal.sh >result
+grep -Fxq 'heal-start' "$MOCK_WRITES"
+[[ "$(wc -l <"$MOCK_WRITES")" -eq 1 && ! -d "$MOCK_STATE/mutex" ]]
+echo 'PASS: restore dừng trước khi ghi nếu heal đã giữ cùng khóa'
