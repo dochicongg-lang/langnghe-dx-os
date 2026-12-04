@@ -208,13 +208,6 @@ export default function AuthProvider({
         <p className="mt-2 text-sm text-stone-600">
           Vui lòng thử lại sau ít phút hoặc liên hệ quản trị viên.
         </p>
-        <details className="mt-3 text-left text-xs text-stone-500">
-          <summary className="cursor-pointer text-center">
-            Thông tin cho kỹ thuật viên
-          </summary>
-          <p className="mt-2 break-words">{error}</p>
-          <p className="break-words">Dịch vụ đăng nhập: {config.keycloakUrl}</p>
-        </details>
         <button
           onClick={() => window.location.reload()}
           className="mt-5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
