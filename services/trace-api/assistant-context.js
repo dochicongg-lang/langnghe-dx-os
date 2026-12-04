@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Làng Nghề Số contributors
 "use strict";
+const { productGtin } = require("./gs1");
 /**
  * Nạp ngữ cảnh dữ liệu THẬT từ PostgreSQL đúng phạm vi quyền (Zero-Trust) cho từng nhân vật trợ lý:
  *   - Người mua (public): chỉ đọc thông tin công khai của 1 mã sản phẩm, ẩn hoàn toàn chủ sở hữu / HTX / tác nhân.
@@ -83,10 +84,12 @@ function createAssistantContext(deps) {
         };
 
     const sec = sectors.sectorOf(SECTORS, p.category);
+    const gtin = productGtin(p.code, p.gtin);
     return {
       product: {
         code: p.code,
-        gtin: p.gtin,
+        gtin,
+        gs1: { gtin },
         name: p.name,
         category: p.category,
         sector: sec.key,

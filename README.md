@@ -39,20 +39,22 @@ bash scripts/upgrade.sh       # Dựng hạ tầng Lite mặc định, cấu hì
 node scripts/seed-demo.js     # Nạp dữ liệu mẫu gốm & lụa (an toàn khi chạy lặp lại)
 ```
 
-- **Tài khoản thử** *(chỉ dùng cho môi trường dev/demo; mật khẩu trùng tên đăng nhập; đổi hoặc xóa trước khi vận hành thật)*:
+- **Tài khoản thử** *(chỉ dùng cho môi trường dev/demo; mật khẩu ngẫu nhiên được tạo trong `.env` qua `bash scripts/setup-demo-users.sh`; đổi hoặc xóa trước khi vận hành thật)*:
 
 | Tài khoản | Vai trò | HTX (`coop`) | Ghi chú |
 |---|---|---|---|
-| `hoa` | Nghệ nhân (`producer`) | `htx-demo` (Gốm) | Lập sản phẩm & hồ sơ OCOP |
-| `tuan` | Cán bộ HTX (`coop-officer`) | `htx-demo` (Gốm) | Sơ duyệt hồ sơ HTX Gốm *(bắt buộc OTP khi đăng nhập trình duyệt; chạy `bash scripts/reset-otp.sh` khi cần test CLI)* |
+| `gom` | Nghệ nhân (`producer`) | `htx-demo` (Gốm) | Lập sản phẩm, sổ thu chi xưởng & hồ sơ OCOP |
+| `htx` | Cán bộ HTX (`coop-officer`) | `htx-demo` (Gốm) | Sơ duyệt hồ sơ HTX Gốm *(bắt buộc OTP khi đăng nhập trình duyệt; chạy `bash scripts/reset-otp.sh` khi cần test CLI)* |
 | `lua` | Nghệ nhân (`producer`) | `htx-lua` (Lụa) | Cách ly hoàn toàn khỏi `htx-demo` |
-| `htxlua` | Cán bộ HTX (`coop-officer`) | `htx-lua` (Lụa) | Sơ duyệt hồ sơ HTX Lụa *(bắt buộc OTP trên trình duyệt)* |
+| `htxlua` | Cán bộ HTX (`coop-officer`) | `htx-lua` (Lụa) | Sơ duyệt hồ sơ HTX Lụa *(bắt buộc OTP trên trình duyệt; tạo khi chạy `--full`)* |
 | `ocop` | Cán bộ đầu mối OCOP (`ocop-officer`) | Toàn tỉnh (`all`) | Theo dõi liên HTX, ghi kết quả Hội đồng OCOP |
-| `tester` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo |
-| `viewer` | Chỉ xem (`readonly`) | Toàn hệ thống | Giám sát chỉ đọc |
+| `admin` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo |
+| `viewer` | Chỉ xem (`readonly`) | Toàn hệ thống | Giám sát chỉ đọc *(tạo khi chạy `--full`)* |
 
 - **Các địa chỉ chính**:
   - Giao diện quản trị & vận hành: `http://localhost:3000`
+  - Sổ thu chi xưởng (nghệ nhân/quản trị): `http://localhost:3000/thu-nhap`
+  - Xu hướng thị trường & giám sát cảm biến: `http://localhost:3000/intelligence`
   - Giới thiệu công khai: `http://localhost:3000/gioi-thieu`
   - Danh bạ sản phẩm OCOP công khai: `http://localhost:3000/danh-ba`
   - Tra cứu trạng thái hồ sơ OCOP công khai: `http://localhost:3000/tra-cuu-ho-so`
@@ -116,6 +118,7 @@ flowchart LR
 | **Adversarial Zero-Trust** | Proxy `/api/trace/v1/iot/readings` xác thực JWT + lọc `coop`; nhật ký kiểm toán nối chuỗi băm + neo định kỳ vào bucket WORM `dxos-audit`; kiểm thử chứng minh chặn đọc chéo HTX, chặn bypass Object Lock, chặn gọi lậu Flowable. | [`services/trace-api/routes/iot.js`](services/trace-api/routes/iot.js), [`services/trace-api/audit.js`](services/trace-api/audit.js), [`scripts/demo-zero-trust.js`](scripts/demo-zero-trust.js), [`scripts/check-audit-anchor.js`](scripts/check-audit-anchor.js), [`scripts/check-flowable-internal.js`](scripts/check-flowable-internal.js), [`scripts/check-minio-lock-modes.js`](scripts/check-minio-lock-modes.js) |
 | **Chuẩn mở & Liên thông Quốc gia** | Đặc tả OpenAPI 3.1 (`/v1/` + Scalar UI), JSON Schema cho toàn bộ cấu hình ngành nghề/OCOP; phân giải **TCVN 13274 / GS1 Digital Link** (`/01/{gtin}/10/{lot}`) và xuất sự kiện **EPCIS 2.0 JSON-LD**; danh bạ & tra cứu hồ sơ công khai. | [`openapi.yaml`](openapi.yaml), [`schemas/`](schemas/), [`services/trace-api/gs1.js`](services/trace-api/gs1.js), [`frontend/src/app/(public)/danh-ba/page.tsx`](frontend/src/app/(public)/danh-ba/page.tsx), [`frontend/src/app/(public)/tra-cuu-ho-so/page.tsx`](frontend/src/app/(public)/tra-cuu-ho-so/page.tsx) |
 | **Chống gian lận IoT & Quy trình OCOP thật** | Chữ ký số **Ed25519** từ tầng biên MQTT; thuật toán **Heat Work (°C·giờ)**, **Sakoe-Chiba DTW**, phát hiện **`curve-replay`** (tịnh tiến đường cong cũ) & **`synthetic-smooth`** (dữ liệu tổng hợp bất thường). Quy trình Flowable BPMN 2.0 có **Timer Boundary Events (P12D/P15D)**, **Parallel Multi-Instance Hội đồng OCOP**, xuất **biên bản PDF có băm SHA-256**, và **DuckDB Lakehouse** Hive Parquet trên `dxos-lake`. | [`services/trace-api/kiln.js`](services/trace-api/kiln.js), [`services/trace-api/iot-signing.js`](services/trace-api/iot-signing.js), [`services/iot-mqtt-bridge/bridge.js`](services/iot-mqtt-bridge/bridge.js), [`workflows/dxos-ocop-support.bpmn20.xml`](workflows/dxos-ocop-support.bpmn20.xml), [`services/trace-api/pdf.js`](services/trace-api/pdf.js), [`services/trace-api/lake.js`](services/trace-api/lake.js) |
+| **Sổ thu chi xưởng & Xu hướng thị trường** | Ghi sổ không nhập tay (XML hóa đơn QĐ 1450, QR hóa đơn, sao kê ngân hàng/sàn, VietQR NAPAS, QR xuất hàng), công nợ, xuất sổ S1a/S3 kèm SHA-256 và đính kèm vào hồ sơ OCOP; phân quyền `ledger.*` chỉ chủ xưởng và quản trị. Xu hướng thị trường ẩn danh (k ≥ 3) qua Lakehouse. Hệ thống chỉ ghi dòng tiền thực, không định giá tác phẩm. | [`services/trace-api/routes/ledger.js`](services/trace-api/routes/ledger.js), [`services/trace-api/ledger-import.js`](services/trace-api/ledger-import.js), [`services/trace-api/vietqr.js`](services/trace-api/vietqr.js), [`services/trace-api/trends.js`](services/trace-api/trends.js), [`config/ledger-profiles.json`](config/ledger-profiles.json), [`scripts/check-ledger-trends.js`](scripts/check-ledger-trends.js) |
 | **Proof of Freedom (PoF)** | Toàn bộ mã nguồn gắn `SPDX-License-Identifier: Apache-2.0`; tự động kiểm tra tương thích giấy phép mọi phụ thuộc Node.js (`services/trace-api` + `frontend`) và mọi Docker image / phông chữ ngay trong GitHub Actions CI. | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md), [`scripts/check-licenses.js`](scripts/check-licenses.js), [`scripts/add-license-headers.js`](scripts/add-license-headers.js), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 
 ---
@@ -142,7 +145,7 @@ flowchart LR
 
 ```bash
 # Kiểm tra tĩnh, chuẩn mở & Proof of Freedom (không cần Docker)
-cd services/trace-api && npm test                 # 226 unit test
+cd services/trace-api && npm test                 # 248+ unit test
 cd frontend && npx tsc --noEmit && npx eslint src # Kiểu TypeScript & ESLint
 node scripts/add-license-headers.js --check       # 100% tệp mã có SPDX Apache-2.0
 node scripts/check-licenses.js                    # Kiểm tra giấy phép Docker, font & NPM
@@ -155,6 +158,7 @@ node scripts/check-ocop-flow.js                   # Quy trình OCOP, đính kèm
 node scripts/check-audit-log.js                   # Chuỗi băm nhật ký kiểm toán
 node scripts/check-kiln-insight.js                # Phân tích mẻ nung & đường cong chuẩn
 node scripts/check-lakehouse.js                   # DuckDB Lakehouse Hive Parquet trên dxos-lake
+node scripts/check-ledger-trends.js               # Sổ thu chi xưởng, Zero-Trust & Xu hướng thị trường
 ```
 
 ### Lưu ý quan trọng cho đơn vị triển khai & ban giám khảo

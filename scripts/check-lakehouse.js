@@ -6,6 +6,7 @@
 //  - băm SHA-256 ghi trong sổ truy vết KHỚP băm của tệp thật lấy từ MinIO; nguồn đầu vào (bảng, tệp lưu trữ lạnh kèm băm) được ghi lại;
 //  - mỗi lần xuất tạo tệp MỚI (tệp cũ còn nguyên); ĐỐI CHỨNG: sổ truy vết bị sửa thì truy vấn từ chối (không dùng dữ liệu không toàn vẹn).
 // Chạy: node scripts/check-lakehouse.js   (sau bash scripts/upgrade.sh; nên có dữ liệu mẫu: node scripts/seed-demo.js)
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
@@ -22,7 +23,7 @@ const psql = (sql) => execFileSync("docker", ["exec", "dxos-postgres", "psql", "
 const rootCat = (key) =>
   execFileSync("docker", ["exec", "-e", `MC_HOST_x=http://${env.MINIO_ROOT_USER}:${env.MINIO_ROOT_PASSWORD}@localhost:9000`, "dxos-minio", "mc", "cat", `x/${DOCS}/${key}`], { maxBuffer: 64 * 1024 * 1024, env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user}`);
   return j.access_token;
@@ -34,7 +35,7 @@ const api = async (tok, method, path, body) => {
 const sum = (rows, k) => rows.reduce((s, r) => s + Number(r[k]), 0);
 
 (async () => {
-  const [tester, hoa, viewer] = await Promise.all(["tester", "hoa", "viewer"].map(token));
+  const [tester, hoa, viewer] = await Promise.all(["admin", "gom", "viewer"].map(token));
 
   // ---- phân quyền ----
   ok((await api(hoa, "GET", "/lake")).status === 403, "producer không xem được hồ dữ liệu (403)");

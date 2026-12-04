@@ -72,9 +72,12 @@ test("safeName: bỏ đường dẫn, ký tự lạ; đuôi theo loại thật",
   assert.equal(att.safeName("a;b|c<d>.png", "image/png"), "a-b-c-d.png");
 });
 
-test("objectKey: nằm dưới applications/<mã>/<giấy tờ>/, cùng nội dung thì cùng khóa", () => {
+test("objectKey: mỗi lượt tải có khóa riêng, giữ mã hồ sơ, loại giấy tờ và băm", () => {
   const h = "ab".repeat(32);
-  assert.equal(att.objectKey("OCOP-1", "anh-san-pham", h, "a.jpg"), `applications/OCOP-1/anh-san-pham/${h.slice(0, 12)}-a.jpg`);
+  const first = att.objectKey("OCOP-1", "anh-san-pham", h, "a.jpg");
+  const second = att.objectKey("OCOP-1", "anh-san-pham", h, "a.jpg");
+  assert.match(first, /^applications\/OCOP-1\/anh-san-pham\/upload-[0-9a-f-]{36}-abababababab-a\.jpg$/);
+  assert.notEqual(first, second);
 });
 
 test("cấu hình profile: attachments hợp lệ và sai thì bị từ chối", () => {
@@ -106,7 +109,7 @@ test("S3 client: PUT ký SigV4 với băm nội dung, gửi content-type; GET nh
   const calls = [];
   const fakeFetch = async (url, init) => {
     calls.push({ url, ...init });
-    if (init.method === "PUT") return { ok: true, status: 200 };
+    if (init.method === "PUT") return { ok: true, status: 200, headers: new Headers() };
     return { ok: true, status: 200, arrayBuffer: async () => PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.length) };
   };
   const s3 = createS3Client({ endpoint: "http://minio:9000", accessKey: "k", secretKey: "s", bucket: "dxos-docs", fetchImpl: fakeFetch });
@@ -123,4 +126,27 @@ test("S3 client: PUT ký SigV4 với băm nội dung, gửi content-type; GET nh
   const failing = createS3Client({ endpoint: "http://minio:9000", accessKey: "k", secretKey: "s", bucket: "b", fetchImpl: async () => ({ ok: false, status: 403 }) });
   await assert.rejects(failing.putObject("k", PNG), /403/);
   await assert.rejects(failing.getObjectBuffer("k"), /403/);
+});
+
+test("S3 client: hoàn tác bản PUT xóa đúng version và giải quyết khóa không version", async () => {
+  const requests = [];
+  const s3 = createS3Client({
+    endpoint: "http://minio:9000", accessKey: "k", secretKey: "s", bucket: "b",
+    fetchImpl: async (url, init) => {
+      requests.push({ url, ...init });
+      if (init.method === "PUT") return new Response(null, { headers: { "x-amz-version-id": "ver+1" } });
+      return new Response(null, { status: 204 });
+    },
+  });
+  const key = "applications/OCOP-1/anh/upload-QA-ảnh.png";
+  const version = await s3.putObject(key, PNG, "image/png");
+  assert.equal(version, "ver+1");
+  await s3.deleteObject(key, version);
+  await s3.deleteObject(key);
+  assert.equal(requests[1].method, "DELETE");
+  assert.equal(requests[1].url, "http://minio:9000/b/applications/OCOP-1/anh/upload-QA-%E1%BA%A3nh.png?versionId=ver%2B1");
+  assert.match(requests[1].headers.authorization, /^AWS4-HMAC-SHA256 Credential=k\//);
+  assert.equal(requests[2].url, requests[1].url.split("?")[0]);
+  const failing = createS3Client({ endpoint: "http://minio:9000", accessKey: "k", secretKey: "s", bucket: "b", fetchImpl: async () => ({ ok: false, status: 403 }) });
+  await assert.rejects(failing.deleteObject(key, version), /403/);
 });

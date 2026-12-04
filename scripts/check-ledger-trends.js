@@ -11,6 +11,7 @@
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
+const { demoPassword } = require("./lib-demo");
 
 const env = Object.fromEntries(
   fs
@@ -31,7 +32,7 @@ async function token(user) {
       client_id: env.KEYCLOAK_CLIENT_ID,
       client_secret: env.KEYCLOAK_CLIENT_SECRET,
       username: user,
-      password: user,
+      password: demoPassword(user, env),
     }),
   });
   const j = await r.json();
@@ -61,12 +62,12 @@ async function req(tok, method, path, body) {
 (async () => {
   console.log("=== Kiểm chứng Zero-Trust: Sổ thu chi xưởng & Thuật toán xu hướng ===");
   const [hoa, lua, tuan, ocop, viewer, tester] = await Promise.all([
-    token("hoa"),
+    token("gom"),
     token("lua"),
-    token("tuan"),
+    token("htx"),
     token("ocop"),
     token("viewer"),
-    token("tester"),
+    token("admin"),
   ]);
 
   // 1. Dương: hoa tạo bút toán chi tiền mặt >= 5tr (nhận cảnh báo) và thu bán chịu rồi cập nhật thu đủ
@@ -100,7 +101,7 @@ async function req(tok, method, path, body) {
   const paid = await req(hoa, "PATCH", `/api/trace/v1/ledger/entries/${inc.json.entry.id}`, { paid_amount_vnd: 2_000_000 });
   assert.equal(paid.status, 200);
   assert.equal(paid.json.entry.paid_amount_vnd, 2_000_000);
-  console.log("✔ 1. Chủ thể hoa tạo thu/chi, nhận cảnh báo >=5tr tiền mặt và thu đủ công nợ");
+  console.log("✔ 1. Chủ thể gom tạo thu/chi, nhận cảnh báo >=5tr tiền mặt và thu đủ công nợ");
 
   // 2. Xuất sổ S1a-HKD PDF và kiểm tra SHA-256
   const pdfRes = await req(hoa, "GET", "/api/trace/v1/ledger/export?book=S1a-HKD&format=pdf");
@@ -110,8 +111,8 @@ async function req(tok, method, path, body) {
   assert.equal(pdfRes.headers.get("x-sha256"), expectedSha);
   console.log(`✔ 2. Xuất sổ S1a-HKD PDF hợp lệ, khớp SHA-256 (${expectedSha.slice(0, 12)}…)`);
 
-  // 3. Âm (Zero-Trust): cán bộ HTX (tuan), OCOP (ocop), chỉ xem (viewer) BỊ CHẶN xem sổ chi tiết
-  for (const [label, tok] of [["tuan (coop-officer)", tuan], ["ocop (ocop-officer)", ocop], ["viewer (readonly)", viewer]]) {
+  // 3. Âm (Zero-Trust): cán bộ HTX (htx), OCOP (ocop), chỉ xem (viewer) BỊ CHẶN xem sổ chi tiết
+  for (const [label, tok] of [["htx (coop-officer)", tuan], ["ocop (ocop-officer)", ocop], ["viewer (readonly)", viewer]]) {
     const r = await req(tok, "GET", "/api/trace/v1/ledger/entries");
     assert.equal(r.status, 403, `${label} phải bị từ chối 403 khi đọc sổ chi tiết`);
   }
@@ -176,7 +177,7 @@ async function req(tok, method, path, body) {
   assert.equal(csvCom.json.settled, 1);
 
   // Kiểm chứng âm Zero-Trust cho Cách 2/4/5
-  for (const [label, tok] of [["tuan", tuan], ["ocop", ocop], ["viewer", viewer]]) {
+  for (const [label, tok] of [["htx", tuan], ["ocop", ocop], ["viewer", viewer]]) {
     assert.equal((await req(tok, "POST", "/api/trace/v1/ledger/vietqr", { bank_bin: "970436", account_no: "1012345678", amount_vnd: 100000 })).status, 403, `${label} bị chặn VietQR`);
     assert.equal((await req(tok, "POST", "/api/trace/v1/ledger/import/preview", { mode: "einvoice_xml", sample: true })).status, 403, `${label} bị chặn import`);
   }

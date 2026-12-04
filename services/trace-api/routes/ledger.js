@@ -448,7 +448,7 @@ function createLedgerRoutes(ctx) {
         return true;
       }
 
-      await docsS3.putObject(key, buffer, "application/pdf");
+      const versionId = await docsS3.putObject(key, buffer, "application/pdf");
       const client = await pool.connect();
       let inserted;
       try {
@@ -471,6 +471,7 @@ function createLedgerRoutes(ctx) {
         inserted = rows[0];
       } catch (e) {
         await client.query("ROLLBACK").catch(() => {});
+        if (docsS3.deleteObject) await docsS3.deleteObject(key, versionId).catch(() => {});
         throw e;
       } finally {
         client.release();

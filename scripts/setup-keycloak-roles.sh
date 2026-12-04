@@ -30,27 +30,10 @@ ensure_coop_mapper
 ensure_iot_client "$KEYCLOAK_IOT_CLIENT_ID" "$KEYCLOAK_IOT_CLIENT_SECRET"
 ensure_members_client "${KC_MEMBERS_CLIENT:-dxos-members}" "${KC_MEMBERS_SECRET:?thiếu KC_MEMBERS_SECRET trong .env (chạy bash scripts/upgrade.sh để tự bổ sung)}" # tính năng mời thành viên
 
-kc add-roles -r "$R" --uusername tester --rolename editor
-ensure_user viewer viewer readonly # user thử chỉ xem (đổi/xóa trước khi triển khai thật)
-
-# Persona demo (một HTX mẫu `htx-demo`, khớp dữ liệu mẫu của trace-api). Mật khẩu = tên đăng nhập: CHỈ cho môi trường phát triển.
-ensure_user hoa hoa producer              # chị Hoa, nghệ nhân (chủ thể sản xuất)
-ensure_user tuan tuan coop-officer        # anh Tuấn, cán bộ HTX
-ensure_user ocop ocop ocop-officer        # cán bộ đơn vị đầu mối OCOP
-for u in hoa tuan; do set_user_attr "$u" coop htx-demo; done
-
-# Làng lụa Vạn Phúc: hợp tác xã riêng `htx-lua` (tách khỏi HTX gốm) và một tài khoản chủ thể sản xuất của làng lụa.
-ensure_user lua lua producer              # nghệ nhân dệt lụa Vạn Phúc (chỉ thấy sản phẩm của HTX lụa)
-ensure_user htxlua htxlua coop-officer     # cán bộ HTX lụa Vạn Phúc (sơ duyệt hồ sơ của HTX lụa; bắt buộc OTP như tuan)
-for u in lua htxlua; do set_user_attr "$u" coop htx-lua; done
-
 # OTP (xác thực hai yếu tố) cho các vai trò có "mfa": true trong config/access.json (hiện: coop-officer), khi đăng nhập bằng trình duyệt
 node scripts/setup-keycloak-mfa.js
 
-# Gỡ quyền cũ: `readwrite` (MinIO đọc/ghi mọi thứ, gồm cả iot/) không còn dùng
-for u in tester "service-account-$KEYCLOAK_CLIENT_ID"; do
-  kc remove-roles -r "$R" --uusername "$u" --rolename readwrite >/dev/null 2>&1 || true
-done
+# Xóa vai trò cũ cũng loại bỏ các ánh xạ còn lại của vai trò đó.
 kc delete roles/readwrite -r "$R" >/dev/null 2>&1 || true
 
-echo "OK: realm $R có các role từ config/access.json (admin, editor tạm, producer, coop-officer, ocop-officer, readonly, iot-writer), claim coop và persona hoa/tuan/ocop/lua/htxlua; gateway '$KEYCLOAK_IOT_CLIENT_ID' chỉ có iot-writer; role readwrite đã gỡ."
+echo "OK: realm $R có vai trò từ config/access.json, claim coop, MFA và các client dịch vụ."

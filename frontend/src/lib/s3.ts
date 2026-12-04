@@ -36,7 +36,7 @@ async function getCredentials(): Promise<Credentials> {
     }),
   });
   const doc = new DOMParser().parseFromString(await res.text(), "application/xml");
-  if (!res.ok) throw new Error(`STS ${res.status}: ${xmlTag(doc, "Message") || "lỗi không rõ"}`);
+  if (!res.ok) throw new Error("Không thể xác thực quyền lưu trữ tệp, vui lòng thử lại.");
   cached = {
     accessKey: xmlTag(doc, "AccessKeyId"),
     secretKey: xmlTag(doc, "SecretAccessKey"),
@@ -97,8 +97,7 @@ export async function s3Get(path: string, query: Record<string, string> = {}): P
   });
   const text = await res.text();
   if (!res.ok) {
-    const doc = new DOMParser().parseFromString(text, "application/xml");
-    throw new Error(`S3 ${res.status}: ${xmlTag(doc, "Message") || "lỗi không rõ"}`);
+    throw new Error("Không thể truy cập kho lưu trữ tệp, vui lòng thử lại.");
   }
   return text;
 }

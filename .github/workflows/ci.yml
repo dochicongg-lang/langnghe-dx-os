@@ -121,6 +121,7 @@ jobs:
           done
           bash scripts/setup-keycloak-roles.sh
           bash scripts/setup-keycloak-login.sh
+          bash scripts/setup-demo-users.sh --full
           bash scripts/setup-apisix-routes.sh
           bash scripts/setup-ocop-workflow.sh
 

@@ -111,7 +111,7 @@ services:
     command: start-dev --import-realm
     mem_limit: 512m
     environment:
-      JAVA_OPTS_APPEND: "-Xms128m -Xmx384m"
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx384m"
       # Issuer của token luôn là KC_HOSTNAME dù APISIX gọi qua http://keycloak:8080 (backchannel động)
       # Mặc định trang đăng nhập nằm CÙNG gốc với giao diện (cổng 3000): Next chuyển tiếp /realms/<realm>/* và /resources/* sang Keycloak (xem frontend/next.config.ts),
       # nên người dùng không thấy địa chỉ đổi sang cổng 8080. Muốn như cũ (Keycloak ở cổng riêng): đặt KC_HOSTNAME_URL=http://localhost:8080 trong .env.
@@ -278,10 +278,8 @@ services:
       FLOWABLE_URL: http://apisix:9081/flowable-internal
       FLOWABLE_PROXY_KEY: ${FLOWABLE_PROXY_KEY}
       OLLAMA_URL: ${OLLAMA_URL:-}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
-      LLM_API_URL: ${LLM_API_URL:-}
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:0.5b}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-35000}
     volumes:
       - ./config/iot-devices.json:/app/config/iot-devices.json:ro
       - ./config/access.json:/app/config/access.json:ro
@@ -385,6 +383,15 @@ services:
     networks:
       - dxos-net
 
+  # ---- Hộp thư SMTP cục bộ cho kiểm thử tài khoản ----
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    profiles: ["account-test"]
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - dxos-net
+
   # ---- Reverse Proxy HTTPS tự động (chỉ bật khi chạy profile prod hoặc full) ----
   caddy:
     image: caddy:2-alpine
@@ -407,13 +414,16 @@ services:
     networks:
       - dxos-net
 
-  # ---- Trợ lý AI cục bộ (tùy chọn, bật bằng: docker compose --profile ai up -d) ----
+  # ---- LLM cục bộ tùy chọn, không publish cổng ra host ----
   ollama:
     image: ollama/ollama:0.5.7
-    container_name: dxos-ollama
-    restart: unless-stopped
     profiles: ["ai"]
-    mem_limit: 4g
+    mem_limit: 1200m
+    cpus: 2.0
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "2m"
     volumes:
       - ollama-data:/root/.ollama
     networks:

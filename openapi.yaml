@@ -69,7 +69,7 @@ paths:
       summary: Thông tin người dùng, vai trò và quyền hiệu lực từ Keycloak + access.json
       responses:
         "200":
-          description: Thông tin phiên hiện tại
+          description: Thông tin phiên hiện tại, gồm mã `coop` và tên hiển thị `coopName` (có thể là null).
   /sectors:
     get:
       tags: [System]

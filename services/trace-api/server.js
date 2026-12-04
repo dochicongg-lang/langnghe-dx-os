@@ -133,7 +133,6 @@ const ASSISTANT_CHUNKS = assistant.buildKnowledge({
   accessCfg: ACCESS,
   faq: assistant.loadFaq(process.env.ASSISTANT_FAQ_FILE ?? "/app/config/assistant-faq.json"),
 });
-const ASSISTANT = assistant.buildIndex(ASSISTANT_CHUNKS);
 const ASSISTANT_INDEXES = assistant.buildRoleIndexes(ASSISTANT_CHUNKS);
 
 let pool;
@@ -206,25 +205,27 @@ async function seed() {
   console.log("[trace-api] đã nạp dữ liệu mẫu (2 sản phẩm)");
 }
 
+async function ensureDemoCoop(code, name, previousName) {
+  const { rows } = await pool.query(
+    `INSERT INTO cooperatives (code, name) VALUES ($1, $2)
+     ON CONFLICT (code) DO UPDATE SET name = CASE WHEN cooperatives.name = $3 THEN EXCLUDED.name ELSE cooperatives.name END
+     RETURNING id`,
+    [code, name, previousName],
+  );
+  return rows[0].id;
+}
+
 async function seedDomain() {
-  const { rows } = await pool.query("INSERT INTO cooperatives (code, name) VALUES ('htx-demo', $1) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name RETURNING id", [
-    "Hợp tác xã làng nghề mẫu (demo)",
-  ]);
-  const coopId = rows[0].id;
+  const coopId = await ensureDemoCoop("htx-demo", "HTX Gốm Bát Tràng", "Hợp tác xã làng nghề mẫu (demo)");
   for (const v of ["Làng gốm Bát Tràng, Hà Nội", "Làng lụa Vạn Phúc, Hà Đông"]) {
     await pool.query("INSERT INTO villages (name) VALUES ($1) ON CONFLICT (name) DO NOTHING", [v]);
   }
   await pool.query(
-    "INSERT INTO producers (username, display_name, type, coop_id, village_id) VALUES ('hoa', $1, 'nghe-nhan', $2, (SELECT id FROM villages WHERE name = $3)) ON CONFLICT (username) DO NOTHING",
+    "INSERT INTO producers (username, display_name, type, coop_id, village_id) VALUES ('gom', $1, 'nghe-nhan', $2, (SELECT id FROM villages WHERE name = $3)) ON CONFLICT (username) DO NOTHING",
     ["Chị Hoa (nghệ nhân gốm Bát Tràng)", coopId, "Làng gốm Bát Tràng, Hà Nội"],
   );
   await pool.query("UPDATE products SET coop_id = $1 WHERE coop_id IS NULL AND created_by = 'seed'", [coopId]);
-  await pool.query("UPDATE products SET owner_username = 'hoa' WHERE owner_username IS NULL AND created_by = 'seed' AND code LIKE 'GOM-BT-%'");
-  await pool.query("UPDATE products SET owner_username = 'lua' WHERE owner_username IS NULL AND created_by = 'seed' AND code LIKE 'LUA-VP-%'");
-  const lua = await pool.query("INSERT INTO cooperatives (code, name) VALUES ('htx-lua', $1) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name RETURNING id", [
-    "Hợp tác xã lụa Vạn Phúc (demo)",
-  ]);
-  const luaId = lua.rows[0].id;
+  const luaId = await ensureDemoCoop("htx-lua", "HTX Lụa Vạn Phúc", "Hợp tác xã lụa Vạn Phúc (demo)");
   await pool.query(
     "INSERT INTO producers (username, display_name, type, coop_id, village_id) VALUES ('lua', $1, 'nghe-nhan', $2, (SELECT id FROM villages WHERE name = $3)) ON CONFLICT (username) DO NOTHING",
     ["Chị Lụa (nghệ nhân dệt lụa Vạn Phúc)", luaId, "Làng lụa Vạn Phúc, Hà Đông"],
@@ -239,7 +240,7 @@ async function seedDomain() {
 
 /**
  * Nạp dữ liệu mẫu Sổ thu chi & Lượt quét QR cho 12 tuần gần nhất (idempotent qua `seed_ref`),
- * phục vụ cả demo quản lý thu nhập của `hoa`/`lua` lẫn thuật toán phân tích xu hướng đa ngành & k-anonymity.
+ * phục vụ cả demo quản lý thu nhập của `gom`/`lua` lẫn thuật toán phân tích xu hướng đa ngành & k-anonymity.
  */
 async function seedLedgerDemo(gomCoopId, luaCoopId) {
   const { rows: existing } = await pool.query("SELECT 1 FROM ledger_entries WHERE seed_ref IS NOT NULL LIMIT 1");
@@ -277,34 +278,34 @@ async function seedLedgerDemo(gomCoopId, luaCoopId) {
   for (let w = 11; w >= 0; w--) {
     const d = w * 7 + 2;
     const hotQty = 18 + (11 - w) * 2;
-    pushInc(`seed-gom-binh-hoa-w${w}`, "hoa", gomCoopId, "gom", "GOM-BT-0001", "Bình gốm men rạn", "tai-xuong", "Khách đoàn du lịch", hotQty, 650000, 1, d, null);
+    pushInc(`seed-gom-binh-hoa-w${w}`, "gom", gomCoopId, "gom", "GOM-BT-0001", "Bình gốm men rạn", "tai-xuong", "Khách đoàn du lịch", hotQty, 650000, 1, d, null);
     pushInc(`seed-gom-binh-x2-w${w}`, "hoa-xuong-2", gomCoopId, "gom", null, "Bình gốm men rạn", "ban-si", "Đại lý Hà Nội", hotQty - 4, 580000, 1, d + 1, null);
     pushInc(`seed-gom-binh-x3-w${w}`, "hoa-xuong-3", gomCoopId, "gom", null, "Bình gốm men rạn", "san-tmdt", "Gian hàng TMĐT", 12 + (11 - w), 680000, 1, d, null);
 
     // Nhóm chủ lực ổn định: Ấm chén gốm
-    pushInc(`seed-gom-am-hoa-w${w}`, "hoa", gomCoopId, "gom", null, "Ấm chén gốm", "ban-si", "Cửa hàng Trà Việt", 14, 420000, 1, d + 2, null);
+    pushInc(`seed-gom-am-hoa-w${w}`, "gom", gomCoopId, "gom", null, "Ấm chén gốm", "ban-si", "Cửa hàng Trà Việt", 14, 420000, 1, d + 2, null);
     pushInc(`seed-gom-am-x2-w${w}`, "hoa-xuong-2", gomCoopId, "gom", null, "Ấm chén gốm", "tai-xuong", "Khách lẻ", 12, 450000, 1, d + 1, null);
     pushInc(`seed-gom-am-x3-w${w}`, "hoa-xuong-3", gomCoopId, "gom", null, "Ấm chén gốm", "ban-si", "Đại lý Hải Phòng", 15, 410000, 1, d, null);
 
     // Nhóm hạ nhiệt: Đèn gốm cổ điển
     const coolQty = Math.max(2, 16 - (11 - w));
-    pushInc(`seed-gom-den-hoa-w${w}`, "hoa", gomCoopId, "gom", null, "Đèn gốm cổ điển", "tai-xuong", "Khách tham quan", coolQty, 520000, 1, d + 1, null);
+    pushInc(`seed-gom-den-hoa-w${w}`, "gom", gomCoopId, "gom", null, "Đèn gốm cổ điển", "tai-xuong", "Khách tham quan", coolQty, 520000, 1, d + 1, null);
     pushInc(`seed-gom-den-x2-w${w}`, "hoa-xuong-2", gomCoopId, "gom", null, "Đèn gốm cổ điển", "ban-si", "Nhà hàng phố cổ", coolQty, 490000, 1, d + 2, null);
     pushInc(`seed-gom-den-x3-w${w}`, "hoa-xuong-3", gomCoopId, "gom", null, "Đèn gốm cổ điển", "san-tmdt", "Sàn TMĐT", Math.max(1, coolQty - 2), 510000, 1, d, null);
 
     // Nhóm mới nổi (Emerging): Gốm trang trí mới nổi tăng đột biến 2 tuần gần đây qua livestream
     const emQty = w <= 1 ? 26 : 3;
-    pushInc(`seed-gom-moi-hoa-w${w}`, "hoa", gomCoopId, "gom", null, "Gốm trang trí mới nổi", "livestream", "Khách livestream", emQty, 360000, 1, d, null);
+    pushInc(`seed-gom-moi-hoa-w${w}`, "gom", gomCoopId, "gom", null, "Gốm trang trí mới nổi", "livestream", "Khách livestream", emQty, 360000, 1, d, null);
     pushInc(`seed-gom-moi-x2-w${w}`, "hoa-xuong-2", gomCoopId, "gom", null, "Gốm trang trí mới nổi", "livestream", "Khách TikTok", emQty - 1, 350000, 1, d, null);
     pushInc(`seed-gom-moi-x3-w${w}`, "hoa-xuong-3", gomCoopId, "gom", null, "Gốm trang trí mới nổi", "san-tmdt", "Đơn online", Math.max(2, emQty - 4), 370000, 1, d, null);
   }
 
   // Chi phí + công nợ quá hạn + cảnh báo chi tiền mặt >= 5tr + mẻ vỡ nhiều (GOM-BT-0002) cho hoa
-  pushExp("seed-gom-exp-binh-1", "hoa", gomCoopId, "gom", "GOM-BT-0001", "Bình gốm men rạn", "nhien-lieu-nung", "Trạm gas Bát Tràng", 120, 4, 6200000, "cash", 10, "Tiền gas nung mẻ GOM-BT-0001 (trên 5tr trả tiền mặt - nhắc chứng từ)");
-  pushExp("seed-gom-exp-binh-2", "hoa", gomCoopId, "gom", "GOM-BT-0001", "Bình gốm men rạn", "dat-set", "Hộ cung cấp đất Yên Bái", 120, 0, 4800000, "bank_transfer", 18, "Đất sét & men rạn");
-  pushExp("seed-gom-exp-l02", "hoa", gomCoopId, "gom", "GOM-BT-0002", "Bình gốm men rạn", "nhien-lieu-nung", "Trạm gas Bát Tràng", 60, 18, 8400000, "bank_transfer", 15, "Mẻ nung quá nhiệt GOM-BT-0002 làm nứt vỡ 18/60 sản phẩm");
-  pushInc("seed-gom-inc-l02", "hoa", gomCoopId, "gom", "GOM-BT-0002", "Bình gốm men rạn", "ban-si", "Đại lý Gia Lâm", 20, 620000, 0.4, 12, 4);
-  pushInc("seed-gom-k1-only", "hoa", gomCoopId, "gom", null, "Tượng gốm đặt riêng", "dat-hang-rieng", "Khách doanh nghiệp", 8, 2500000, 0.5, 5, -5);
+  pushExp("seed-gom-exp-binh-1", "gom", gomCoopId, "gom", "GOM-BT-0001", "Bình gốm men rạn", "nhien-lieu-nung", "Trạm gas Bát Tràng", 120, 4, 6200000, "cash", 10, "Tiền gas nung mẻ GOM-BT-0001 (trên 5tr trả tiền mặt - nhắc chứng từ)");
+  pushExp("seed-gom-exp-binh-2", "gom", gomCoopId, "gom", "GOM-BT-0001", "Bình gốm men rạn", "dat-set", "Hộ cung cấp đất Yên Bái", 120, 0, 4800000, "bank_transfer", 18, "Đất sét & men rạn");
+  pushExp("seed-gom-exp-l02", "gom", gomCoopId, "gom", "GOM-BT-0002", "Bình gốm men rạn", "nhien-lieu-nung", "Trạm gas Bát Tràng", 60, 18, 8400000, "bank_transfer", 15, "Mẻ nung quá nhiệt GOM-BT-0002 làm nứt vỡ 18/60 sản phẩm");
+  pushInc("seed-gom-inc-l02", "gom", gomCoopId, "gom", "GOM-BT-0002", "Bình gốm men rạn", "ban-si", "Đại lý Gia Lâm", 20, 620000, 0.4, 12, 4);
+  pushInc("seed-gom-k1-only", "gom", gomCoopId, "gom", null, "Tượng gốm đặt riêng", "dat-hang-rieng", "Khách doanh nghiệp", 8, 2500000, 0.5, 5, -5);
 
   // HTX Lụa (cách ly theo htx-lua)
   for (let w = 11; w >= 0; w--) {
@@ -437,7 +438,7 @@ const { handleAudit, runArchive } = createAuditRoutes({
 });
 
 const routers = [
-  createConfigRoutes({ access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, ASSISTANT_INDEXES, assistantContext, kiln, KILN }),
+  createConfigRoutes({ getPool, access, ACCESS, SECTORS, sectors, assistant, ASSISTANT_INDEXES, assistantContext, kiln, KILN }),
   createIotRoutes({ access, ACCESS, devices, devicesForUser, SECTORS, KILN, kiln, s3, readLatestReadings, iotDayCache }),
   createProductRoutes({ getPool, access, ACCESS, requirePermission, sectors, SECTORS, kiln, KILN, ocop, OCOP, overview, devices, s3, IotError, parseWindow, buildEvidence, gs1, getScanAlerts: () => scanAlerts }),
   createOcopRoutes({ getPool, access, ACCESS, requirePermission, ocop, OCOP, flowable, docsS3, attachments, scanner, scanRequired: SCAN_REQUIRED, pdf }),

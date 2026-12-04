@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import CodeLookup from "@/components/CodeLookup";
+import LoginButton from "@/components/LoginButton";
 import Photo from "@/components/Photo";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
@@ -77,9 +78,9 @@ export default function IntroPage() {
               Mỗi món đồ thủ công là kết tinh của đất trời, bàn tay người thợ và ngọn lửa giữ nghề. Làng Nghề Số giúp nghệ nhân lưu lại từng công đoạn chế tác, hoàn thiện hồ sơ OCOP gọn nhẹ và để người mua yên tâm kiểm chứng nguồn gốc chỉ qua một lần quét mã.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/vao" className="inline-flex h-11 items-center justify-center rounded-lg bg-white px-6 text-sm font-semibold text-brand-800 shadow transition-colors hover:bg-brand-50">
+              <LoginButton className="inline-flex h-11 cursor-pointer items-center justify-center rounded-lg bg-white px-6 text-sm font-semibold text-brand-800 shadow transition-colors hover:bg-brand-50 disabled:opacity-70">
                 Đăng nhập hệ thống
-              </Link>
+              </LoginButton>
               <Link href="/danh-ba" className="inline-flex h-11 items-center justify-center rounded-lg border border-white/50 px-6 text-sm font-semibold text-white transition-colors hover:bg-white/10">
                 Xem danh bạ sản phẩm
               </Link>
@@ -202,9 +203,9 @@ export default function IntroPage() {
               <h2 id="cta-h" className="text-2xl font-semibold tracking-tight">Sẵn sàng đồng hành cùng làng nghề?</h2>
               <p className="mt-1.5 text-sm text-stone-300">Đăng nhập bằng tài khoản của bạn, hoặc liên hệ cán bộ Hợp tác xã để được cấp tài khoản.</p>
             </div>
-            <Link href="/vao" className="inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-brand-500 px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-600">
+            <LoginButton className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-brand-500 px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-600 disabled:opacity-70">
               Đăng nhập
-            </Link>
+            </LoginButton>
           </div>
         </section>
       </main>

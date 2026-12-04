@@ -9,6 +9,7 @@
 //  - nhật ký kiểm toán không chứa mã trong liên kết mời.
 // Tự dọn các tài khoản và lời mời thử. Cần dữ liệu mẫu và trạng thái chưa cài OTP cho htxlua (bash scripts/reset-otp.sh nếu bị từ chối).
 "use strict";
+const { demoPassword } = require("./lib-demo");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
@@ -28,7 +29,7 @@ const ok = (c, m) => {
 const sql = (q) => execFileSync("docker", ["exec", "dxos-postgres", "psql", "-U", env.POSTGRES_USER ?? "postgres", "-d", env.TRACE_DB ?? "traceability", "-tAc", q], { stdio: "pipe", env: { ...process.env, MSYS_NO_PATHCONV: "1" } }).toString().trim();
 const kc = (...a) => execFileSync("docker", ["exec", "dxos-keycloak", "/opt/keycloak/bin/kcadm.sh", ...a], { stdio: "pipe", env: { ...process.env, MSYS_NO_PATHCONV: "1" } }).toString();
 
-const token = async (u, p = u) => (await (await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: u, password: p }) })).json()).access_token;
+const token = async (u, p = demoPassword(u, env)) => (await (await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: u, password: p }) })).json()).access_token;
 const api = async (method, path, tok, body) => {
   const r = await fetch(`${GW}${path}`, { method, headers: { ...(tok ? { authorization: `Bearer ${tok}` } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, json: await r.json().catch(() => ({})) };
@@ -37,10 +38,10 @@ const tokenOf = (link) => link.split("/moi/")[1];
 const created = [];
 
 (async () => {
-  kc("config", "credentials", "--server", "http://localhost:8080", "--realm", "master", "--user", env.KEYCLOAK_ADMIN ?? "admin", "--password", env.KEYCLOAK_ADMIN_PASSWORD ?? "admin");
-  const admin = await token("tester");
+  kc("config", "credentials", "--server", "http://localhost:8080", "--realm", "master", "--user", env.KEYCLOAK_ADMIN, "--password", env.KEYCLOAK_ADMIN_PASSWORD);
+  const admin = await token("admin");
   const ocop = await token("ocop");
-  const hoa = await token("hoa");
+  const hoa = await token("gom");
   const officer = await token("htxlua");
 
   // 1. Ai xem được trang thành viên
@@ -69,15 +70,15 @@ const created = [];
   const user1 = `kt${tag}o`;
   const bad = (b) => api("POST", `/api/public/invite/${offTok}/accept`, null, b);
   ok((await bad({ username: user1, password: "ngắn", full_name: "Kiểm Thử" })).status === 400, "mật khẩu ngắn bị từ chối (400)");
-  ok((await bad({ username: "hoa", password: "mat-khau-thu-nghiem-1", full_name: "Kiểm Thử" })).status === 409, "tên đăng nhập đã có bị từ chối (409)");
-  const acc = await bad({ username: user1, password: "mat-khau-thu-nghiem-1", full_name: "Kiểm Thử Cán Bộ" });
+  ok((await bad({ username: "gom", password: "mat-khau-thu-nghiem-1", full_name: "Kiểm Thử", email: `${user1}@example.com` })).status === 409, "tên đăng nhập đã có bị từ chối (409)");
+  const acc = await bad({ username: user1, password: "mat-khau-thu-nghiem-1", full_name: "Kiểm Thử Cán Bộ", email: `${user1}@example.com` });
   ok(acc.status === 201 && acc.json.username === user1, `người được mời tự đặt mật khẩu và tạo được tài khoản ${user1}`);
   created.push(user1);
   const t1 = await token(user1, "mat-khau-thu-nghiem-1");
   ok(Boolean(t1), "tài khoản mới đăng nhập được bằng mật khẩu vừa đặt");
   const me = await api("GET", "/api/trace/me", t1);
   ok(me.json.roles?.includes("coop-officer") && me.json.coop === "htx-demo" && !me.json.roles.includes("admin"), `token có đúng vai trò coop-officer và HTX htx-demo (${JSON.stringify(me.json.roles)}, ${me.json.coop})`);
-  const reuse = await bad({ username: `${user1}x`, password: "mat-khau-thu-nghiem-1", full_name: "Kiểm Thử" });
+  const reuse = await bad({ username: `${user1}x`, password: "mat-khau-thu-nghiem-1", full_name: "Kiểm Thử", email: `${user1}x@example.com` });
   ok(reuse.status === 404, "dùng lại liên kết đã dùng bị từ chối (404)");
 
   // 5. Cán bộ HTX mời: HTX bị ép về HTX của mình, không mời được cán bộ
@@ -105,7 +106,7 @@ const created = [];
     ok(prods.status === 200 && (prods.json.products ?? []).every((p) => p.coop === "htx-lua" || p.coop === undefined), "nghệ nhân mới chỉ thấy sản phẩm của HTX lụa");
 
     // 6. Khóa và mở khóa
-    const lockOther = await api("POST", "/api/trace/members/hoa/lock", officer);
+    const lockOther = await api("POST", "/api/trace/members/gom/lock", officer);
     ok(lockOther.status === 404, "cán bộ HTX lụa khóa người HTX gốm: 404 (không lộ sự tồn tại)");
     ok((await api("POST", "/api/trace/members/htxlua/lock", officer)).status === 404, "cán bộ không tự khóa mình (404)");
     ok((await api("POST", `/api/trace/members/${user1}/lock`, officer)).status === 404, "cán bộ HTX lụa không khóa được cán bộ HTX gốm (404)");
@@ -124,13 +125,13 @@ const created = [];
     ok(lst.json.invitations.every((i) => i.coop === "htx-lua") && !JSON.stringify(lst.json).includes(tk), "danh sách lời mời chỉ của HTX mình và không chứa mã gốc");
   }
   ok((await api("POST", `/api/trace/members/${user1}/lock`, admin)).status === 200, "quản trị khóa được cán bộ HTX");
-  ok((await api("POST", "/api/trace/members/tester/lock", admin)).status === 404, "quản trị không tự khóa mình");
+  ok((await api("POST", "/api/trace/members/admin/lock", admin)).status === 404, "quản trị không tự khóa mình");
 
   // 8. Hết hạn
   const exp = await api("POST", "/api/trace/members/invitations", admin, { role: "readonly", note: NOTE });
   sql(`UPDATE invitations SET expires_at = now() - interval '1 hour' WHERE id = ${exp.json.id}`);
   ok((await api("GET", `/api/public/invite/${tokenOf(exp.json.link)}`)).json.valid === false, "lời mời hết hạn không còn hợp lệ");
-  ok((await api("POST", `/api/public/invite/${tokenOf(exp.json.link)}/accept`, null, { username: `kt${tag}e`, password: "mat-khau-thu-nghiem-3", full_name: "Hết Hạn" })).status === 404, "nhận lời mời đã hết hạn bị từ chối (404)");
+  ok((await api("POST", `/api/public/invite/${tokenOf(exp.json.link)}/accept`, null, { username: `kt${tag}e`, password: "mat-khau-thu-nghiem-3", full_name: "Hết Hạn", email: `kt${tag}e@example.com` })).status === 404, "nhận lời mời đã hết hạn bị từ chối (404)");
 
   // 9. Nhật ký kiểm toán không chứa mã mời
   await new Promise((r) => setTimeout(r, 9000));

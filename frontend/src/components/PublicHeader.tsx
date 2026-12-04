@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Làng Nghề Số contributors
 import Link from "next/link";
+import LoginButton from "@/components/LoginButton";
 import Logo from "@/components/Logo";
 
 type PublicRoute = "gioi-thieu" | "danh-ba" | "tra-cuu-ho-so" | "sandbox";
@@ -47,12 +48,9 @@ export default function PublicHeader({ active }: { active: PublicRoute }) {
         </nav>
 
         <div className="flex shrink-0 items-center">
-          <Link
-            href="/vao"
-            className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-brand-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-700"
-          >
+          <LoginButton className="inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-brand-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-700 disabled:opacity-70">
             Đăng nhập
-          </Link>
+          </LoginButton>
         </div>
       </div>
 

@@ -49,9 +49,9 @@ function inspect(buf, declaredType, filename, rules) {
   return { type: real, size: buf.length, sha256: crypto.createHash("sha256").update(buf).digest("hex"), name: safeName(filename, real) };
 }
 
-/** Khóa đối tượng trong bucket tệp: applications/<mã hồ sơ>/<khóa giấy tờ>/<12 ký tự đầu của băm>-<tên>. Cùng nội dung thì cùng khóa. */
+/** Khóa riêng cho mỗi lần tải để khi hoàn tác không xóa nhầm minh chứng đã lưu trước đó. */
 function objectKey(code, docKey, sha256, name) {
-  return `applications/${code}/${docKey}/${sha256.slice(0, 12)}-${name}`;
+  return `applications/${code}/${docKey}/upload-${crypto.randomUUID()}-${sha256.slice(0, 12)}-${name}`;
 }
 
 module.exports = { AttachmentError, sniffType, safeName, inspect, objectKey };

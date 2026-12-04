@@ -12,7 +12,7 @@ const fs = require("node:fs");
 
 const AUDIENCES = ["buyer", "producer", "admin"];
 const STOP = new Set(
-  "la va cua cho co cac mot nhung duoc bao nhieu gi the nao toi ban phai khi nhu o tai de hay thi se da dang voi trong ra vao lam hoi xin vui long ma neu thay nay".split(" "),
+  "la va cua cho co cac mot nhung duoc bao nhieu gi the nao toi ban phai khi nhu o tai de hay thi se da dang voi trong ra vao lam hoi xin vui long ma neu thay".split(" "),
 );
 
 // Lưu ý: "cán" (cán bộ) và "cần" đều thành "can" khi bỏ dấu nên "can" KHÔNG nằm trong danh sách từ bị loại.
@@ -60,8 +60,6 @@ const VERDICT_LABELS = {
 
 const OUT_OF_DOMAIN_RE = /\b(gia vang|thoi tiet|xo so|bong da|chung khoan|nau pho|xem boi|ty so)\b/;
 const FOLLOWUP_START_RE = /^(cu the|chi tiet|the con|con |vay |lam sao|vi sao|tai sao|sua the nao|them |noi ro|giai thich)/;
-const STANDALONE_INTENT_RE = /(bao nhieu tien|gia ban|gia bao nhieu|gia ca|mua o dau|dat mua|lien he|ship|chat lieu|kich thuoc|cao bao nhieu|dat set|bao quan|xin chao|hello|ocop|sao|nung|nhuom|nhiet|cam bien|cong doan|nguon goc|nghe nhan|ho so|giay to|kiem toan|audit|qua han|tre han|de xuat|canh bao)/;
-const isGreeting = (f) => /^(xin\s+)?chao\b|^(hi|hello|hey)\b|ban la ai|ban giup duoc gi|giup duoc gi|co the hoi gi/.test(String(f ?? "").trim());
 
 /** Bỏ dấu tiếng Việt và đưa về chữ thường để so khớp không phụ thuộc cách gõ. */
 const fold = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
@@ -109,7 +107,7 @@ function mergeFollowupQuery(question, history) {
   const qTokens = tokens(q);
   const cleanHist = sanitizeHistory(history);
   if (!cleanHist.length) return q;
-  if (FOLLOWUP_START_RE.test(f) || (qTokens.length <= 2 && !STANDALONE_INTENT_RE.test(f))) {
+  if (FOLLOWUP_START_RE.test(f) || (qTokens.length <= 3 && /^(no|cai nay|phan do|nhu the nao)(\s|$)/.test(f))) {
     const prev = cleanHist[cleanHist.length - 1];
     const prevTopics = tokens(prev.question).slice(0, 6).join(" ");
     return prevTopics ? `${q} ${prevTopics}` : q;
@@ -132,6 +130,24 @@ function isLocalLlmUrl(urlStr) {
   } catch {
     return false;
   }
+}
+
+// Phương án B chỉ gọi Ollama trong mạng Compose hoặc trên loopback của máy chạy backend.
+function localOllamaUrl(value) {
+  try {
+    const url = new URL(String(value ?? "").trim());
+    const allowed = ["ollama", "localhost", "127.0.0.1", "[::1]"];
+    if (url.protocol !== "http:" || !allowed.includes(url.hostname) || url.username || url.password ||
+        url.pathname !== "/" || url.search || url.hash) return "";
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
+function ollamaTimeout(value) {
+  const ms = Number(value);
+  return Number.isInteger(ms) && ms >= 1000 && ms <= 50000 ? ms : 35000;
 }
 
 /** Khử thông tin định danh cá nhân (email, SĐT, JWT, mã băm/khóa bí mật) trước khi gửi ra endpoint công cộng ngoài mạng nội bộ. */
@@ -291,6 +307,7 @@ function personaMeta(persona, roleLabel, { llmEnabled = false, canAudit = false,
       "Tình hình thu chi và công nợ xưởng của tôi hiện ra sao?",
       "Hồ sơ của tôi hiện đang thiếu giấy tờ gì?",
       "Mẻ nung sản phẩm của tôi có đạt chuẩn không?",
+      "Hồ sơ OCOP nhóm hàng thủ công mỹ nghệ cần giấy tờ gì?",
     ],
   };
 }
@@ -360,56 +377,49 @@ function ask(index, question, { history } = {}) {
   };
 }
 
+function asksBuyerVerificationSummary(f) {
+  return hasAny(f, ["tom tat", "tong quan", "dang tin", "tin cay", "tin duoc", "danh gia", "that gia",
+    "hang xin", "nhai", "uy tin", "yen tam", "an toan", "diem tin nhiem", "xac suat hang that"]);
+}
+
 function summarizeProductForBuyer(product, f) {
   const events = product.events ?? [];
   const totalStages = (product.stages ?? []).length;
   const recordedStages = new Set(events.map((e) => e.stage));
-  const stageLabelOf = (key) => (product.stages ?? []).find((s) => s.key === key)?.label ?? key;
   const missingLabels = (product.stages ?? []).filter((s) => !recordedStages.has(s.key)).map((s) => s.label);
   const sensorEv = [...events].reverse().find((e) => e.iot);
   const off = product.ocop?.official ?? null;
   const plat = product.ocop?.platform ?? null;
 
+  if (hasAny(f, ["gia ban", "bao nhieu tien", "gia tien", "gia bao nhieu", "mua o dau", "dat mua", "lien he"])) {
+    return {
+      authoritative: true,
+      answer: "Cổng truy xuất chưa có giá bán. Bạn có thể hỏi nghệ nhân hoặc làng nghề được ghi trên hồ sơ để biết giá và cách đặt mua.",
+      sources: [{ title: `Hồ sơ công khai sản phẩm ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
+    };
+  }
+
+  const asksMaterial = /\b(chat lieu|nguyen lieu|dat set|lam tu|loai dat)\b/.test(f);
+  const asksDimensions = /\b(kich thuoc|chieu cao|chieu rong|duong kinh|cao bao nhieu)\b/.test(f);
+  if (asksMaterial || asksDimensions) {
+    const notes = events.filter((e) => {
+      const note = typeof e.note === "string" ? fold(e.note) : "";
+      return (asksMaterial && /\b(dat|gom|su|men|vai|lua|soi|nguyen lieu)\b/.test(note)) ||
+        (asksDimensions && /\b\d+(?:[.,]\d+)?\s*(mm|cm|m)\b/.test(note));
+    }).slice(0, 4);
+    return {
+      authoritative: true,
+      answer: notes.length
+        ? `Hồ sơ công khai của ${product.name} ghi: ${notes.map((e) => e.note.trim().slice(0, 220)).join(" · ")}`
+        : `Hồ sơ công khai của ${product.name} chưa có ghi chú rõ về chất liệu hoặc kích thước được hỏi.`,
+      sources: [{ title: `Hồ sơ công khai sản phẩm ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
+    };
+  }
+
   const isOcop = hasAny(f, [/\bocop\b/, /\bsao\b/, "chung nhan", "hieu luc", "xac nhan", "quyet dinh", "chung chi"]);
   const isKiln = hasAny(f, ["nung", "nhuom", "nhiet", /\blo\b/, "cam bien", "gian lan", "replay", /\bdtw\b/, "heat", "dat chuan", "qua nhiet", "duong cong", "bao nhieu do", "nong qua"]);
   const isOrigin = hasAny(f, ["cong doan", "hanh trinh", "nguon goc", "nghe nhan", "lang nghe", "thieu", "xuat xu", /\bgs1\b/, /\bgtin\b/, "epcis", /\bbuoc\b/]);
-  const isExplicitSummary = hasAny(f, ["tom tat", "tong quan", "dang tin", "tin cay", "danh gia", "that gia", "hang xin", "nhai", "uy tin", "yen tam", "an toan"]);
-  const isFakeQuery = /\bthat\s+gia\b|\bhang\s+gia\b|\bdo\s+gia\b/.test(f);
-  const isPriceOrBuy = !isFakeQuery && hasAny(f, [
-    "bao nhieu tien", "gia bao nhieu", "gia ban", "gia ca", "gia tien", "ban bao nhieu",
-    "bao nhieu dong", "mua o dau", "dat mua", "dat hang", "cach mua", "lien he",
-    "ship", "giao hang", "so dien thoai", "thanh toan", "chuyen khoan", "gia san pham",
-    "bao nhieu 1", "bao nhieu mot",
-  ]);
-  const isSpecs = hasAny(f, [
-    "chat lieu", "lam tu gi", "lam bang gi", "dat set", "cao bao nhieu", "kich thuoc",
-    "chieu cao", "nang bao nhieu", "nang may", "may kg", "can nang", "khoi luong", "trong luong",
-    /\bmen\b/, "mau sac", "bao quan", "cach dung", "ve sinh", "dung de", "cam hoa",
-    "ghi chu", "mo ta", "dac diem", "chi tiet san pham", "lam nhu the nao", "quy trinh lam",
-  ]);
-
-  if (isGreeting(f) && !isOcop && !isKiln && !isOrigin && !isPriceOrBuy && !isSpecs && !isExplicitSummary) {
-    return {
-      answer: `Xin chào! Tôi là Trợ lý AI công khai cho "${product.name}" (${product.code}). Bạn có thể hỏi tôi về: nguồn gốc & chất liệu, chứng nhận OCOP, số liệu cảm biến lò nung, độ tin cậy, hoặc cách liên hệ nghệ nhân/cơ sở sản xuất để hỏi giá mua.`,
-      highlights: [
-        { label: "Sản phẩm", value: product.code },
-        { label: "Làng nghề", value: product.village || "Chưa cập nhật" },
-      ],
-      sources: [{ title: `Hồ sơ công khai sản phẩm ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
-    };
-  }
-
-  if (isPriceOrBuy && !isExplicitSummary) {
-    return {
-      answer: `Cổng truy xuất nguồn gốc chỉ công bố thông tin xác thực xuất xứ và chất lượng, không niêm yết giá bán lẻ hay nhận đặt hàng trực tiếp. Để hỏi giá và đặt mua "${product.name}" (${product.code}), bạn vui lòng liên hệ trực tiếp ${product.artisan || "cơ sở sản xuất"} tại ${product.village || "làng nghề"}.`,
-      highlights: [
-        { label: "Giá bán lẻ", value: "Liên hệ cơ sở" },
-        { label: "Cơ sở / Nghệ nhân", value: product.artisan || "Chưa cập nhật" },
-        { label: "Làng nghề", value: product.village || "Chưa cập nhật" },
-      ],
-      sources: [{ title: `Hồ sơ công khai sản phẩm ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
-    };
-  }
+  const isExplicitSummary = asksBuyerVerificationSummary(f);
 
   if (isOcop && !isExplicitSummary) {
     const offText = off
@@ -449,31 +459,6 @@ function summarizeProductForBuyer(product, f) {
     };
   }
 
-  if (isSpecs && !isExplicitSummary) {
-    const noteItems = events
-      .filter((e) => e.note)
-      .map((e) => `${stageLabelOf(e.stage)}${e.location ? ` (${e.location})` : ""}: ${e.note}`);
-    if (noteItems.length > 0) {
-      return {
-        answer: `Theo nhật ký công đoạn của "${product.name}" (${product.code}): ${noteItems.join("; ")}. Các thông số ngoài nhật ký (như hướng dẫn bảo quản chi tiết hoặc đặt làm kích thước riêng), bạn vui lòng liên hệ ${product.artisan || "cơ sở sản xuất"}.`,
-        highlights: [
-          { label: "Công đoạn ghi nhận", value: `${recordedStages.size}/${totalStages || events.length}` },
-          { label: "Làng nghề", value: product.village || "Chưa cập nhật" },
-          { label: "Nghệ nhân", value: product.artisan || "Chưa cập nhật" },
-        ],
-        sources: [{ title: `Nhật ký công đoạn ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
-      };
-    }
-    return {
-      answer: `Hồ sơ công khai của "${product.name}" (${product.code}) chưa ghi chú chi tiết phần chất liệu, kích thước hay hướng dẫn sử dụng bạn vừa hỏi. Bạn vui lòng liên hệ ${product.artisan || "cơ sở sản xuất"} tại ${product.village || "làng nghề"} để được tư vấn trực tiếp.`,
-      highlights: [
-        { label: "Nghệ nhân", value: product.artisan || "Chưa cập nhật" },
-        { label: "Làng nghề", value: product.village || "Chưa cập nhật" },
-      ],
-      sources: [{ title: `Hồ sơ công khai sản phẩm ${product.code}`, ref: "dữ liệu tra cứu công khai" }],
-    };
-  }
-
   if (isOrigin && !isExplicitSummary) {
     const missingNote = missingLabels.length ? `Chưa công bố ${missingLabels.length} công đoạn (${missingLabels.join(", ")}).` : "Đã ghi nhận đủ mọi công đoạn trong chuỗi ngành.";
     return {
@@ -487,13 +472,16 @@ function summarizeProductForBuyer(product, f) {
     };
   }
 
-  if (isExplicitSummary || hasAny(f, ["kiem tra", "kiem chung"])) {
+  if (isExplicitSummary || hasAny(f, ["san pham nay", "kiem tra"])) {
     const verdictText = sensorEv?.insight ? (VERDICT_LABELS[sensorEv.insight.verdict] ?? sensorEv.insight.verdict) : (sensorEv ? "Có số liệu cảm biến" : "Chưa có IoT");
     const ocopShort = off ? `${off.stars} sao (${off.active ? "còn hiệu lực" : "hết hiệu lực"})` : (plat ? "HTX đã sơ duyệt, chưa có QĐ chính thức" : "Chưa có OCOP");
+    const stageCount = totalStages ? `${totalStages - missingLabels.length}/${totalStages}` : null;
+    const stagesText = stageCount ? `${stageCount} công đoạn đã công bố` : "chưa có danh mục công đoạn để đối chiếu";
     return {
-      answer: `Tóm tắt kiểm chứng "${product.name}" (${product.code}): (1) Nguồn gốc: ${recordedStages.size}/${totalStages} công đoạn tại ${product.village || "làng nghề"} (${product.artisan || "ẩn danh"}); (2) Ngọn lửa/Cảm biến: ${sensorEv ? `${sensorEv.iot.max} ${sensorEv.iot.unit} — ${verdictText}` : "chưa có dữ liệu IoT"}; (3) Chứng nhận OCOP: ${ocopShort}.`,
+      authoritative: true,
+      answer: `Tóm tắt kiểm chứng "${product.name}" (${product.code}). Nguồn gốc: ${stagesText} tại ${product.village || "làng nghề"} (${product.artisan || "ẩn danh"}). Cảm biến: ${sensorEv ? `${sensorEv.iot.max} ${sensorEv.iot.unit} — ${verdictText}` : "chưa có dữ liệu IoT"}. Chứng nhận OCOP: ${ocopShort}. Hồ sơ không có thang điểm độ tin cậy.`,
       highlights: [
-        { label: "Công đoạn", value: `${recordedStages.size}/${totalStages}` },
+        { label: "Công đoạn", value: stageCount ?? "Chưa có danh mục" },
         { label: "Cảm biến", value: verdictText },
         { label: "OCOP", value: off ? `${off.stars} sao` : (plat ? "Sơ duyệt đạt" : "Chưa có") },
       ],
@@ -515,17 +503,6 @@ function summarizeForProducer(liveData, f) {
   const apps = liveData.applications ?? [];
   const products = liveData.products ?? [];
   const runs = liveData.kilnRuns ?? [];
-  if (isGreeting(f)) {
-    return {
-      answer: `Xin chào ${liveData.username}! Tôi là Trợ lý Chủ thể sản xuất. Tôi có thể kiểm tra ngay giúp bạn ${apps.length} hồ sơ OCOP của bạn (giấy tờ thiếu, lý do trả về), trạng thái cảm biến IoT của ${products.length} sản phẩm, hoặc giải đáp quy định OCOP.`,
-      highlights: [
-        { label: "Hồ sơ của tôi", value: String(apps.length) },
-        { label: "Sản phẩm", value: String(products.length) },
-      ],
-      actions: [{ label: "Xem Hồ sơ OCOP", href: "/ocop" }],
-      sources: [{ title: `Dữ liệu tài khoản ${liveData.username}`, ref: "cơ sở dữ liệu theo quyền" }],
-    };
-  }
   const hasMine = hasAny(f, ["cua toi", "toi dang", "toi co", "toi can", /\bminh\b/, "viec cua", /\bocop-[a-z0-9-]+\b/, /\b(gom|lua)-[a-z0-9-]+\b/]);
   const looksLikeRule = !hasMine && hasAny(f, ["ngay lam viec", "hieu luc bao lau", "la bao nhieu", "bao nhieu ngay", "toi da", "dinh dang", "quy dinh", "tt 152", "thong tu 152", "bo thue khoan"]);
   if (looksLikeRule) return null;
@@ -533,10 +510,6 @@ function summarizeForProducer(liveData, f) {
   if (!personalCue) return null;
 
   const isLedger = hasAny(f, ["thu chi", "cong no", "doanh thu", "loi nhuan", "dong tien", "so xuong", "tien no"]);
-  const isTodo = hasAny(f, ["can lam gi", "hom nay", "viec cua", "tom tat", "tong quan"]);
-  const isApps = hasAny(f, ["ho so", "giay to", "thieu", "bo sung", "nop", "tien do", "trang thai", "tra ve"]);
-  const isKiln = hasAny(f, ["me nung", "san pham", "chua gan", "cam bien", "lo nung", "dat chuan", "can xem lai", "canh bao", "nong qua"]);
-
   if (isLedger && liveData.ledgerSummary) {
     const l = liveData.ledgerSummary;
     const net = Number(l.incomeVnd ?? 0) - Number(l.expenseVnd ?? 0);
@@ -552,6 +525,10 @@ function summarizeForProducer(liveData, f) {
       sources: [{ title: `Sổ thu chi riêng tư (${liveData.username})`, ref: "Zero-Trust scope own" }],
     };
   }
+
+  const isTodo = hasAny(f, ["can lam gi", "hom nay", "viec cua", "tom tat", "tong quan"]);
+  const isApps = hasAny(f, ["ho so", "giay to", "thieu", "bo sung", "nop", "tien do", "trang thai", "tra ve"]);
+  const isKiln = hasAny(f, ["me nung", "san pham", "chua gan", "cam bien", "lo nung", "dat chuan", "can xem lai", "canh bao", "nong qua"]);
 
   const needFixApps = apps.filter((a) => a.state === "needs_revision" || a.state === "draft");
   const missingIoT = products.filter((p) => !p.has_iot);
@@ -629,19 +606,6 @@ function summarizeForAdmin(liveData, f) {
   const proposals = liveData.pendingProposals ?? [];
   const auditSum = liveData.auditSummary;
   const storeSum = liveData.storageSummary;
-  if (isGreeting(f)) {
-    const scopeText = liveData.scope === "all" ? "toàn hệ thống" : `HTX ${liveData.coop}`;
-    const auditTip = liveData.canAudit ? ", hoặc tình trạng kiểm toán & kho lưu trữ" : "";
-    return {
-      answer: `Xin chào! Tôi là Trợ lý Quản trị & Điều hành (phạm vi ${scopeText}). Bạn có thể hỏi về tổng quan phễu OCOP, hồ sơ quá hạn sơ duyệt 15 ngày, ${proposals.length} đề xuất cảnh báo chờ duyệt, chất lượng mẻ nung 90 ngày${auditTip}.`,
-      highlights: [
-        { label: "Hồ sơ phạm vi", value: String(ov?.totalApps ?? 0) },
-        { label: "Đề xuất chờ duyệt", value: String(proposals.length) },
-      ],
-      actions: [{ label: "Mở Intelligence", href: "/intelligence" }],
-      sources: [{ title: "Bảng điều khiển điều hành", ref: "overview.js" }],
-    };
-  }
   const liveCue = hasAny(f, ["hom nay", "hien tai", "bao nhieu", "co ho so", "qua han", "sap han", "tre han", "ton dong", "cho duyet", "tinh trang", "tinh hinh", "tong quan", "bao cao", "nguyen ven", "danh sach", "nao khong", "ra sao", "the nao"]);
   if (!liveCue) return null;
 
@@ -729,55 +693,34 @@ function formatFactSheet(persona, liveData) {
   if (!liveData) return "";
   if (persona === "buyer" && liveData.product) {
     const p = liveData.product;
-    const events = p.events ?? [];
-    const stages = p.stages ?? [];
-    const stageLabelOf = (key) => stages.find((s) => s.key === key)?.label ?? key;
-    const recorded = new Set(events.map((e) => e.stage));
-    const missing = stages.filter((s) => !recorded.has(s.key)).map((s) => s.label);
-    const sensor = [...events].reverse().find((e) => e.iot);
+    const sensor = [...(p.events ?? [])].reverse().find((e) => e.iot);
     const off = p.ocop?.official;
-    const stageLines = events.map((e) => `  - ${stageLabelOf(e.stage)}${e.location ? ` (${e.location})` : ""}: ${e.note || "(không ghi chú)"}`);
-    const flags = sensor?.iot?.quality?.flags ?? [];
     return [
-      `Sản phẩm công khai: ${p.name} (${p.code}), ngành ${p.sector_label || p.category}, làng nghề: ${p.village || "chưa rõ"}, nghệ nhân/cơ sở: ${p.artisan || "chưa rõ"}.`,
-      `Công đoạn đã công bố: ${recorded.size}/${stages.length}${missing.length ? ` (chưa công bố: ${missing.join(", ")})` : " (đủ công đoạn)"}. GTIN-14: ${p.gs1?.gtin ?? "chưa có"}.`,
-      ...(stageLines.length ? ["Nhật ký công đoạn & chất liệu/kích thước:", ...stageLines] : []),
+      `Sản phẩm công khai: ${p.name} (${p.code}), ngành ${p.sector_label || p.category}, làng nghề: ${p.village || "chưa rõ"}, nghệ nhân: ${p.artisan || "chưa rõ"}.`,
+      `Công đoạn đã công bố: ${(p.events ?? []).length}/${(p.stages ?? []).length}. GTIN-14: ${p.gs1?.gtin ?? "chưa có"}.`,
+        ...(p.events ?? []).filter((event) => typeof event.note === "string" && event.note.trim()).slice(0, 5)
+          .map((event) => `Ghi chú công khai ${event.stage}: ${event.note.slice(0, 120)}`),
       sensor
-        ? `Cảm biến (${sensor.iot.deviceId}): đỉnh ${sensor.iot.max} ${sensor.iot.unit}, TB ${sensor.iot.avg} ${sensor.iot.unit}, min ${sensor.iot.min} ${sensor.iot.unit}, ${sensor.iot.samples ?? sensor.iot.curve?.length ?? 0} mẫu, kết luận ${sensor.insight ? (VERDICT_LABELS[sensor.insight.verdict] ?? sensor.insight.verdict) : "ẩn theo cấu hình"}${flags.length ? `, cờ: ${flags.join(", ")}` : ", không có cờ bất thường"}.`
+        ? `Cảm biến (${sensor.iot.deviceId}): đỉnh ${sensor.iot.max} ${sensor.iot.unit}, TB ${sensor.iot.avg} ${sensor.iot.unit}, kết luận ${sensor.insight ? (VERDICT_LABELS[sensor.insight.verdict] ?? sensor.insight.verdict) : "ẩn theo cấu hình"}.`
         : "Chưa có dữ liệu cảm biến IoT công bố.",
       off
-        ? `OCOP chính thức: ${off.stars} sao, QĐ ${off.decision_no}, cơ quan ${off.authority}, hiệu lực tới ${off.valid_until} (${off.active ? "còn hiệu lực" : "hết hiệu lực"}).`
+        ? `OCOP chính thức: ${off.stars} sao, QĐ ${off.decision_no}, hiệu lực ${off.valid_until}.`
         : p.ocop?.platform
-          ? "HTX đã sơ duyệt đạt trên nền tảng, chưa có quyết định OCOP chính thức."
+          ? "HTX đã sơ duyệt trên nền tảng, chưa có kết quả OCOP chính thức."
           : "Chưa có kết quả OCOP.",
-      `Giá bán lẻ & đặt hàng: KHÔNG có trong hệ thống truy xuất nguồn gốc; người mua cần liên hệ trực tiếp ${p.artisan || "cơ sở sản xuất"} tại ${p.village || "làng nghề"} để hỏi giá, vận chuyển và mua hàng.`,
     ].join("\n");
   }
   if (persona === "producer") {
-    const apps = (liveData.applications ?? []).slice(0, 8).map((a) => `${a.code} (${a.product_name}): ${STATE_LABELS[a.state] ?? a.state}${a.missingDocs?.length ? `, thiếu ${a.missingDocs.join(", ")}` : ", đủ giấy tờ"}${a.revisionNote ? `, lý do trả về: ${a.revisionNote}` : ""}`).join("; ");
-    const prods = (liveData.products ?? []).slice(0, 10).map((p) => `${p.code} (${p.name}, ${p.has_iot ? "có IoT" : "chưa IoT"})`).join(", ");
-    const runs = (liveData.kilnRuns ?? []).slice(0, 10).map((r) => `${r.product_code}:${VERDICT_LABELS[r.verdict] ?? r.verdict}`).join(", ");
+    const apps = (liveData.applications ?? []).slice(0, 5).map((a) => `${a.code}:${STATE_LABELS[a.state] ?? a.state}${a.missingDocs?.length ? `(thiếu ${a.missingDocs.join(",")})` : ""}`).join("; ");
+    const prods = (liveData.products ?? []).slice(0, 6).map((p) => `${p.code}(${p.has_iot ? "có IoT" : "chưa IoT"})`).join(", ");
     const ledger = liveData.ledgerSummary
       ? ` Sổ thu chi: ${liveData.ledgerSummary.entries} bút toán, thu ${liveData.ledgerSummary.incomeVnd}đ, chi ${liveData.ledgerSummary.expenseVnd}đ, công nợ còn thu ${liveData.ledgerSummary.receivableVnd}đ.`
       : "";
-    return `Tài khoản ${liveData.username} (HTX ${liveData.coop || "cá nhân"}). Hồ sơ OCOP: ${apps || "chưa có"}. Sản phẩm: ${prods || "chưa có"}. Mẻ cảm biến: ${runs || "chưa có"}.${ledger}`;
+    return `Tài khoản ${liveData.username} (HTX ${liveData.coop || "cá nhân"}). Hồ sơ: ${apps || "chưa có"}. Sản phẩm: ${prods || "chưa có"}.${ledger}`;
   }
   if (persona === "admin" && liveData.overview) {
     const ov = liveData.overview;
-    const waitText = (ov.waiting ?? []).slice(0, 6).map((w) => `${w.code} (${w.name}): ${w.text} (${w.days} ${w.unit})`).join("; ");
-    const propText = (liveData.pendingProposals ?? []).slice(0, 6).map((p) => `${p.subject} [${p.severity}]: ${p.title}`).join("; ");
-    const auditText = liveData.canAudit && liveData.auditSummary
-      ? ` Nhật ký kiểm toán: ${liveData.auditSummary.total} bản ghi (${liveData.auditSummary.unverified} chưa xác thực/4xx).`
-      : "";
-    const storeText = liveData.canArchive && liveData.storageSummary
-      ? ` Kho lưu trữ: ${liveData.storageSummary.archiveRuns} lần tầng lạnh, ${liveData.storageSummary.lakeRuns} lần Parquet Lakehouse.`
-      : "";
-    return [
-      `Phạm vi ${liveData.scope === "all" ? "toàn hệ thống" : `HTX ${liveData.coop}`}.`,
-      `Hồ sơ OCOP: tổng ${ov.totalApps} (nháp ${ov.funnel.draft}, chờ sơ duyệt ${ov.funnel.in_review}, cần bổ sung ${ov.funnel.needs_revision}, chờ QĐ ${ov.funnel.awaiting_result}, công nhận ${ov.funnel.recognized}); sắp/quá hạn ${ov.waiting.length}${waitText ? `: ${waitText}` : ""}.`,
-      `Đề xuất cảnh báo chờ duyệt (${(liveData.pendingProposals ?? []).length}): ${propText || "không có"}.`,
-      `Chất lượng 90 ngày: ${ov.quality.total} mẻ (${ov.quality.byVerdict.ok} đạt chuẩn, ${ov.quality.byVerdict.warn} xem lại, ${ov.quality.byVerdict.alert} cảnh báo). Sắp hết hiệu lực: ${(ov.renewals ?? []).length}.${auditText}${storeText}`,
-    ].join(" ");
+    return `Phạm vi ${liveData.scope === "all" ? "toàn hệ thống" : `HTX ${liveData.coop}`}. Hồ sơ OCOP: tổng ${ov.totalApps}, chờ sơ duyệt ${ov.funnel.in_review}, cần bổ sung ${ov.funnel.needs_revision}, quá/sắp hạn ${ov.waiting.length}, đề xuất chờ duyệt ${(liveData.pendingProposals ?? []).length}, mẻ 90 ngày ${ov.quality.total} (${ov.quality.byVerdict.ok} đạt chuẩn).`;
   }
   return "";
 }
@@ -787,8 +730,13 @@ function synthesizeLiveContext(persona, question, liveData) {
   if (!liveData) return null;
   const f = expandFoldedText(question);
   if (persona === "buyer") {
-    if (!liveData.product) return null;
     if (hasAny(f, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/, "so thu chi", "cong no xuong"])) return null;
+    if (!liveData.product) {
+      return asksBuyerVerificationSummary(f) ? {
+        matched: false,
+        answer: "Chưa có hồ sơ công khai của sản phẩm để đối chiếu công đoạn, cảm biến và kết quả OCOP.",
+      } : null;
+    }
     return summarizeProductForBuyer(liveData.product, f);
   }
   if (persona === "producer") return summarizeForProducer(liveData, f);
@@ -796,59 +744,57 @@ function synthesizeLiveContext(persona, question, liveData) {
   return null;
 }
 
-function buildDirectSystemPrompt(personaLabel, contextLines) {
-  return [
-    `Bạn là ${personaLabel ?? "trợ lý nghiệp vụ"} của nền tảng Làng Nghề Số (DX-OS).`,
-    "Quy tắc bắt buộc:",
-    "1. Trả lời 100% bằng tiếng Việt tự nhiên, ngắn gọn (2-5 câu), thân thiện như trợ lý chat thực thụ. KHÔNG dùng tiếng Trung hay tiếng Anh.",
-    "2. TRẢ LỜI TRỰC DIỆN ĐÚNG TRỌNG TÂM CÂU HỎI HIỆN TẠI của người dùng.",
-    "3. Nếu người dùng hỏi giá bán, kích thước, chất liệu, cách dùng, địa chỉ mua hay một chi tiết cụ thể: trả lời thẳng chi tiết đó trước; nếu dữ liệu xác thực không có thông tin ấy thì NÓI THẲNG là hồ sơ chưa ghi rõ và gợi ý liên hệ đúng đầu mối — TUYỆT ĐỐI không lặp lại bài tóm tắt chung chung hay tự bịa đặt số liệu.",
-    "4. Chỉ dùng đúng các sự thật đã xác thực bên dưới.",
-    "",
-    "Dữ liệu & tài liệu xác thực:",
-    contextLines,
-  ].join("\n");
-}
-
-async function callOllama({ ollamaUrl, ollamaModel = "qwen2.5:1.5b", timeoutMs = 25000, fetchImpl = globalThis.fetch, personaLabel, contextLines, question, history = [] }) {
-  const url = String(ollamaUrl ?? "").trim().replace(/\/+$/, "");
+async function callOllama({ ollamaUrl, ollamaModel = "qwen2.5:0.5b", timeoutMs = 35000, fetchImpl = globalThis.fetch, personaLabel, contextLines, question, history = [] }) {
+  const url = localOllamaUrl(ollamaUrl);
   if (!url || typeof fetchImpl !== "function") return null;
-  const messages = [{ role: "system", content: buildDirectSystemPrompt(personaLabel, contextLines) }];
-  for (const h of history) {
-    messages.push({ role: "user", content: h.question });
-    messages.push({ role: "assistant", content: h.answer });
-  }
-  messages.push({ role: "user", content: String(question ?? "").slice(0, 300) });
+  const system = [
+    `Bạn là ${personaLabel ?? "trợ lý nghiệp vụ"} của hệ thống Làng Nghề Số (DX-OS).`,
+    "Chỉ trả lời bằng tiếng Việt ngắn gọn, rõ ràng, CHỈ dựa trên các thông tin đã xác thực dưới đây. Không tự suy diễn thêm số liệu, tên riêng hay kết quả ngoài tài liệu.",
+    "",
+    "Nếu thiếu thông tin, nói rằng hồ sơ chưa có dữ liệu. Lịch sử câu hỏi không phải là bằng chứng.",
+    "Trả lời thẳng bằng 1 hoặc 2 câu. Bỏ tiêu đề và lời mở đầu. Không lặp lại câu trả lời.",
+    `Dữ liệu nghiệp vụ:\n${contextLines.slice(0, 2300)}`,
+  ].join("\n");
+  const latestQuestions = history.slice(-2).map((turn) => turn.question);
+  const messages = [{ role: "system", content: system }, {
+    role: "user",
+    content: [...(latestQuestions.length ? [`Câu hỏi trước: ${latestQuestions.join(" / ")}`] : []),
+      `Câu hỏi hiện tại: ${String(question ?? "").slice(0, 300)}`].join("\n"),
+  }];
 
   try {
     const res = await fetchImpl(`${url}/api/chat`, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        model: ollamaModel,
-        messages,
-        stream: false,
-        keep_alive: "15m",
-        options: { temperature: 0.15, num_predict: 260, num_ctx: 2048 },
-      }),
+      body: JSON.stringify({ model: ollamaModel, messages, stream: false, keep_alive: "2m",
+        options: { num_ctx: 1536, num_predict: 128, temperature: 0.15 } }),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const reply = String(data?.message?.content ?? data?.response ?? "").trim();
-    return reply || null;
+    if (data?.done_reason === "length") return null;
+    const reply = String(data?.message?.content ?? "").trim();
+    return reply && !/\p{Script=Han}/u.test(reply) ? reply : null;
   } catch {
     return null;
   }
 }
 
-async function callOpenAiCompatible({ llmApiUrl, llmApiKey = "", llmModel = "gpt-4o-mini", timeoutMs = 25000, fetchImpl = globalThis.fetch, personaLabel, contextLines, question, history = [], isExternal = true }) {
+async function callOpenAiCompatible({ llmApiUrl, llmApiKey = "", llmModel = "gpt-4o-mini", timeoutMs = 10000, fetchImpl = globalThis.fetch, personaLabel, contextLines, question, history = [], isExternal = true }) {
   const url = String(llmApiUrl ?? "").trim().replace(/\/+$/, "");
   if (!url || typeof fetchImpl !== "function") return null;
   const endpoint = url.endsWith("/chat/completions") ? url : `${url}/chat/completions`;
   const scrub = (t) => (isExternal ? sanitizeForExternalLlm(t) : String(t ?? ""));
 
-  const systemContent = scrub(buildDirectSystemPrompt(personaLabel, contextLines));
+  const systemContent = scrub([
+    `Bạn là ${personaLabel ?? "trợ lý minh bạch"} của nền tảng mã nguồn mở Làng Nghề Số (DX-OS).`,
+    "Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, chính xác, CHỈ dựa trên dữ liệu & tài liệu xác thực bên dưới.",
+    "Tuyệt đối không suy diễn thêm số liệu, giấy chứng nhận hay nhận định không có trong tài liệu; nếu tài liệu chưa đủ để kết luận, hãy nói rõ.",
+    "",
+    "Dữ liệu & tài liệu xác thực:",
+    contextLines,
+  ].join("\n"));
 
   const messages = [{ role: "system", content: systemContent }];
   for (const h of history) {
@@ -868,7 +814,7 @@ async function callOpenAiCompatible({ llmApiUrl, llmApiKey = "", llmModel = "gpt
       body: JSON.stringify({
         model: llmModel || "gpt-4o-mini",
         messages,
-        temperature: 0.15,
+        temperature: 0.2,
         max_tokens: 450,
         store: false,
       }),
@@ -884,9 +830,9 @@ async function callOpenAiCompatible({ llmApiUrl, llmApiKey = "", llmModel = "gpt
 }
 
 /** Giữ tương thích ngược 100% cho `askWithLlm(index, question, opts)` đang được test và script dùng. */
-async function askWithLlm(index, question, { ollamaUrl, ollamaModel = "qwen2.5:1.5b", timeoutMs = 8000, fetchImpl = globalThis.fetch } = {}) {
+async function askWithLlm(index, question, { ollamaUrl, ollamaModel = "qwen2.5:0.5b", timeoutMs = 8000, fetchImpl = globalThis.fetch } = {}) {
   const base = ask(index, question);
-  const url = String(ollamaUrl ?? "").trim();
+  const url = localOllamaUrl(ollamaUrl);
   if (!base.matched || !url) return base;
   const contextLines = [
     `- [${base.sources[0]?.title ?? "Thông tin"}]: ${base.answer}`,
@@ -911,19 +857,19 @@ async function answerForPersona({
   history = [],
   liveData = null,
   ollamaUrl,
-  ollamaModel = "qwen2.5:1.5b",
+  ollamaModel = "qwen2.5:0.5b",
   llmApiUrl,
   llmApiKey,
   llmModel,
-  timeoutMs = 25000,
+  timeoutMs = 10000,
   fetchImpl = globalThis.fetch,
 }) {
   const roleIndex = indexes?.[persona] ?? indexes?.all ?? indexes;
   const configuredPrivacy = resolvePrivacyMode({ ollamaUrl, llmApiUrl });
   const llmCfg = String(llmApiUrl ?? "").trim()
     ? { kind: "openai", url: String(llmApiUrl).trim(), apiKey: llmApiKey ?? "", model: llmModel || "gpt-4o-mini" }
-    : String(ollamaUrl ?? "").trim()
-      ? { kind: "ollama", url: String(ollamaUrl).trim(), model: ollamaModel || "qwen2.5:1.5b" }
+    : localOllamaUrl(ollamaUrl)
+      ? { kind: "ollama", url: localOllamaUrl(ollamaUrl), model: ollamaModel || "qwen2.5:0.5b" }
       : null;
   const llmIsLocal = llmCfg ? isLocalLlmUrl(llmCfg.url) : true;
   const meta = personaMeta(persona, roleLabel, {
@@ -955,7 +901,7 @@ async function answerForPersona({
     };
   }
 
-  if (persona === "buyer" && hasAny(effectiveFold, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/])) {
+  if (persona === "buyer" && hasAny(effectiveFold, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/, "so thu chi", "cong no xuong"])) {
     return {
       persona,
       personaLabel: meta.personaLabel,
@@ -985,18 +931,13 @@ async function answerForPersona({
     };
   }
 
-  const rawBase = ask(roleIndex, rawQ, { history: cleanHistory });
-  const isRuleTopicForBuyer = persona !== "buyer" || !liveData?.product || hasAny(effectiveFold, [
-    /\bocop\b/, /\bsao\b/, "quy dinh", "co quan", "tham quyen", "hieu luc", "gia han",
-    "nguong", /\bgs1\b/, /\bepcis\b/, /\bqr\b/, "worm", "cam bien", "khac gi", "phan biet",
-  ]);
-  const base = isRuleTopicForBuyer
-    ? rawBase
-    : { matched: false, mode: "bm25", referral: false, answer: rawBase.answer, sources: [] };
+  const base = ask(roleIndex, rawQ, { history: cleanHistory });
   const softChunks = !live && !base.matched ? softTopChunks(roleIndex, effectiveQ, 3) : [];
+  const exactLive = live && (live.authoritative || persona !== "buyer");
+  const exactChecklist = !live && base.matched && base.sources[0]?.title.startsWith("Giấy tờ cần có cho nhóm ");
   const canAttemptLlm = Boolean(
-    llmCfg &&
-      (live || base.matched || softChunks.length > 0 || Boolean(liveData)),
+    llmCfg && !exactLive && !exactChecklist &&
+      (live || base.matched || softChunks.length > 0 || (persona === "buyer" && liveData?.product)),
   );
 
   // CỬA CHẶN CHỐNG RÒ RỈ DỮ LIỆU NGHIỆP VỤ (Zero-Leakage Gate):
@@ -1022,11 +963,6 @@ async function answerForPersona({
   const fallbackAnswer = live ? live.answer : base.matched ? base.answer : null;
   const fallbackMode = live ? "live-data" : "bm25";
 
-  const buyerMissingReply = () =>
-    liveData?.product
-      ? `Hồ sơ công khai của "${liveData.product.name}" (${liveData.product.code}) chưa ghi nhận thông tin bạn vừa hỏi nên tôi không tự suy đoán. Bạn có thể hỏi về nguồn gốc, công đoạn sản xuất, số liệu cảm biến, chứng nhận OCOP, hoặc liên hệ ${liveData.product.artisan || "cơ sở sản xuất"} tại ${liveData.product.village || "làng nghề"}.`
-      : "Thông tin này không nằm trong dữ liệu công khai của sản phẩm hoặc quy định tra cứu, nên tôi không tự suy đoán. Bạn hãy chọn một trong các câu hỏi gợi ý bên dưới.";
-
   if (!canAttemptLlm || blockedExternal) {
     if (!fallbackAnswer) {
       return {
@@ -1037,7 +973,9 @@ async function answerForPersona({
         matched: false,
         mode: "bm25",
         referral: persona !== "buyer",
-        answer: persona === "buyer" ? buyerMissingReply() : base.answer,
+        answer: persona === "buyer"
+          ? "Thông tin này không nằm trong dữ liệu công khai của sản phẩm hoặc quy định tra cứu, nên tôi không tự suy đoán. Bạn hãy chọn một trong các câu hỏi gợi ý bên dưới."
+          : base.answer,
         sources: [],
         suggestions: meta.suggestions,
       };
@@ -1124,7 +1062,7 @@ async function answerForPersona({
       matched: false,
       mode: "bm25",
       referral: persona !== "buyer",
-      answer: persona === "buyer" ? buyerMissingReply() : base.answer,
+      answer: base.answer,
       sources: [],
       suggestions: meta.suggestions,
     };
@@ -1165,6 +1103,8 @@ module.exports = {
   expandTokens,
   sanitizeHistory,
   isLocalLlmUrl,
+  localOllamaUrl,
+  ollamaTimeout,
   sanitizeForExternalLlm,
   buildKnowledge,
   buildIndex,

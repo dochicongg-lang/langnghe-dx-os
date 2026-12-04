@@ -7,6 +7,7 @@
 //  - đã đọc theo TỪNG người (người khác vẫn thấy chưa đọc); thông báo của HTX khác không lộ; chỉ quản trị quét tay được.
 // Thời gian được mô phỏng bằng cách lùi mốc thời gian trong lịch sử hồ sơ thử (UPDATE thẳng CSDL, chỉ dùng cho bài thử này).
 // Chạy: node scripts/check-notifications.js   (sau bash scripts/upgrade.sh). Hồ sơ thử ở lại (có chữ "thử"), thông báo thử được dọn.
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
 const { workingDaysBetween } = require("../services/trace-api/reminders");
@@ -21,7 +22,7 @@ const ok = (cond, msg) => {
 };
 const psql = (sql) => execFileSync("docker", ["exec", "dxos-postgres", "psql", "-U", env.POSTGRES_USER ?? "postgres", "-d", env.TRACE_DB ?? "traceability", "-tAc", sql], { encoding: "utf8" }).trim();
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user} (nếu là tuan: bash scripts/reset-otp.sh)`);
   return j.access_token;
@@ -44,7 +45,7 @@ const setSince = (code, d, toState) =>
 const mine = async (tok, code) => (await api(tok, "GET", "/notifications")).json.notifications.filter((n) => n.link === `/ocop/${code}`);
 
 (async () => {
-  const [hoa, tuan, ocop, tester, viewer] = await Promise.all(["hoa", "tuan", "ocop", "tester", "viewer"].map(token));
+  const [hoa, tuan, ocop, tester, viewer] = await Promise.all(["gom", "htx", "ocop", "admin", "viewer"].map(token));
   const DOCS = ["phieu-dang-ky", "bao-cao-tu-danh-gia", "giay-phep-kinh-doanh", "anh-san-pham", "san-pham-mau"];
   const mk = async (name) => {
     const c = await api(hoa, "POST", "/applications", { product_name: name, product_group: "thu-cong-my-nghe", description: "Thử nhắc hạn", self_score: { A: 30, B: 20, C: 25 }, documents: DOCS });
@@ -101,7 +102,7 @@ const mine = async (tok, code) => (await api(tok, "GET", "/notifications")).json
   ok((await mine(tuan, B)).length === 0, "cán bộ HTX không bị nhắc thay người nộp");
 
   // ---- gia hạn kết quả OCOP ----
-  const rec = psql(`SELECT a.code || '|' || r.id || '|' || r.valid_until FROM ocop_applications a JOIN ocop_results r ON r.application_id = a.id WHERE a.state = 'recognized' AND r.recognized AND a.owner_username = 'hoa' ORDER BY r.id DESC LIMIT 1`).split("|");
+  const rec = psql(`SELECT a.code || '|' || r.id || '|' || r.valid_until FROM ocop_applications a JOIN ocop_results r ON r.application_id = a.id WHERE a.state = 'recognized' AND r.recognized AND a.owner_username = 'gom' ORDER BY r.id DESC LIMIT 1`).split("|");
   if (rec.length === 3) {
     const [code, rid, original] = rec;
     const soon = new Date(Date.now() + 100 * DAY).toISOString().slice(0, 10);

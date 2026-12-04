@@ -6,7 +6,8 @@
 //   - GOM-BT-0002: mẻ nung QUÁ NHIỆT (cảnh báo); GOM-BT-0003: gia nhiệt QUÁ NHANH (cần xem lại) => trang Intelligence có đủ ba mức.
 // KHÔNG tạo sẵn hồ sơ OCOP để người dùng tự thử trên giao diện (chị Hoa lập, anh Tuấn duyệt, cán bộ đầu mối ghi kết quả).
 // Số liệu OCOP (số quyết định, điểm) là MINH HỌA. Dữ liệu cảm biến ghi vào bucket có Object Lock (Governance, giữ lâu) nên khi cần dọn phải xóa bằng quyền bypass của quản trị MinIO (`mc rm --recursive --versions --force --bypass`).
-// Chạy: node scripts/seed-demo.js   (sau bash scripts/upgrade.sh)
+// Chạy: node scripts/seed-demo.js   (sau bash scripts/upgrade.sh --demo)
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const zlib = require("zlib");
 const { execFileSync } = require("child_process");
@@ -15,9 +16,9 @@ const GW = `http://localhost:${env.APISIX_GATEWAY_PORT ?? 9080}`;
 const KC = `http://localhost:8080/realms/${env.KEYCLOAK_REALM ?? "dxos"}/protocol/openid-connect/token`;
 
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
-  if (!j.access_token) throw new Error(`không lấy được token của ${user} (đã chạy bash scripts/upgrade.sh chưa?)`);
+  if (!j.access_token) throw new Error(`không lấy được token của ${user}. Kiểm tra mật khẩu demo và trạng thái OTP.`);
   return j.access_token;
 };
 const api = async (tok, method, path, body, headers = {}) => {
@@ -112,7 +113,7 @@ const SAMPLES = [
 ];
 
 (async () => {
-  const [tester, hoa, tuan, ocop, lua] = await Promise.all(["tester", "hoa", "tuan", "ocop", "lua"].map(token));
+  const [tester, hoa, tuan, ocop, lua] = await Promise.all(["admin", "gom", "htx", "ocop", "lua"].map(token));
 
   // ---- Sản phẩm và mẻ nung có bằng chứng IoT ----
   for (const s of SAMPLES) {
@@ -257,8 +258,8 @@ const SAMPLES = [
   // Sản phẩm mẫu thuộc về nghệ nhân của từng làng (do tester tạo nên mặc định thuộc tester): nhờ vậy hoa và lua tự thêm công đoạn,
   // in mã QR được trên chính sản phẩm của mình khi thử bằng tài khoản nghệ nhân (nghệ nhân chỉ sửa được sản phẩm của chính mình).
   try {
-    sql("UPDATE products SET owner_username = 'hoa' WHERE code LIKE 'GOM-BT-%' AND (owner_username = 'tester' OR owner_username IS NULL)");
-    sql("UPDATE products SET owner_username = 'lua' WHERE code LIKE 'LUA-VP-%' AND (owner_username = 'tester' OR owner_username IS NULL)");
+    sql("UPDATE products SET owner_username = 'gom' WHERE code LIKE 'GOM-BT-%' AND owner_username = 'admin'");
+    sql("UPDATE products SET owner_username = 'lua' WHERE code LIKE 'LUA-VP-%' AND owner_username = 'admin'");
   } catch (e) {
     log(`  (không gán được chủ sở hữu sản phẩm mẫu: ${String(e.message).slice(0, 80)})`);
   }
@@ -384,7 +385,7 @@ const SAMPLES = [
   // Kiểm tra sổ thu chi xưởng & kích hoạt xuất Lakehouse (kể cả 2 dataset xu hướng ẩn danh)
   const hoaLedger = await api(hoa, "GET", "/api/trace/ledger/summary");
   if (hoaLedger.status === 200) {
-    log(`= sổ thu chi mẫu của hoa: ${hoaLedger.json.summary.entries_count} bút toán, doanh thu ${hoaLedger.json.summary.total_income_vnd.toLocaleString("en-US")} đ`);
+    log(`= sổ thu chi mẫu của gom: ${hoaLedger.json.summary.entries_count} bút toán, doanh thu ${hoaLedger.json.summary.total_income_vnd.toLocaleString("en-US")} đ`);
   }
   const lakeExp = await api(tester, "POST", "/api/trace/lake/export");
   if (lakeExp.status === 200) {
@@ -393,7 +394,7 @@ const SAMPLES = [
 
   log("\nXONG. Xem thử:");
   log("  Trang công khai (quét QR): http://localhost:3000/verify/GOM-BT-0001");
-  log("  Sổ thu chi xưởng (tài khoản hoa): http://localhost:3000/thu-nhap");
+  log("  Sổ thu chi xưởng (tài khoản gom): http://localhost:3000/thu-nhap");
   log("  Trang Intelligence (xu hướng & lò nung): http://localhost:3000/intelligence");
 })().catch((e) => {
   console.error("LỖI:", e.message);
