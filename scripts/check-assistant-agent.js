@@ -54,6 +54,47 @@ const api = async (tok, method, path, body) => {
   r = await ask(hoa, "giá vàng hôm nay");
   ok(r.matched === false, "câu hỏi lạ chứa từ thông dụng cũng bị từ chối (không khớp nhầm)");
 
+  // ---- Trợ lý 3 nhân vật & Zero-Trust theo quyền ----
+  const pubAsk = async (q, productCode = "GOM-BT-0001") => {
+    const res = await fetch(`${GW}/api/public/trace/assistant/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ question: q, productCode }),
+    });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const buyerOk = await pubAsk("Bình này hàng xịn hay nhái, có OCOP chưa?");
+  const buyerTxt = JSON.stringify(buyerOk.json ?? {});
+  ok(
+    buyerOk.status === 200 &&
+      buyerOk.json?.persona === "buyer" &&
+      buyerOk.json?.matched === true &&
+      buyerOk.json?.privacyMode === "local-only" &&
+      !/owner_username|"coop"|created_by/.test(buyerTxt),
+    "Người mua (công khai): hiểu câu hỏi tự soạn GOM-BT-0001, không lộ dữ liệu nội bộ",
+  );
+  const buyerDenied = await pubAsk("kiểm toán audit và mật khẩu quản trị");
+  ok(buyerDenied.status === 200 && buyerDenied.json?.matched === false, "Người mua: từ chối Zero-Trust câu hỏi quản trị nội bộ");
+
+  const hoaMeta = await api(hoa, "GET", "/assistant/meta");
+  ok(hoaMeta.status === 200 && hoaMeta.json?.persona === "producer", "Chủ thể sản xuất (hoa): meta suy diễn đúng persona=producer");
+  const hoaLive = await ask(hoa, "Hôm nay tôi cần làm gì cho hồ sơ và sản phẩm của mình?");
+  ok(hoaLive.matched === true && hoaLive.mode === "live-data" && hoaLive.privacyMode === "local-only", "Chủ thể sản xuất (hoa): tổng hợp việc thật theo quyền (local-only)");
+  const hoaDenied = await ask(hoa, "Tình trạng nhật ký kiểm toán hiện tại");
+  ok(hoaDenied.matched === false, "Chủ thể sản xuất (hoa): bị chặn hỏi nhật ký kiểm toán");
+
+  const tuanMeta = await api(tuan, "GET", "/assistant/meta");
+  ok(tuanMeta.status === 200 && tuanMeta.json?.persona === "admin" && tuanMeta.json?.roleLabel === "Cán bộ HTX", "Cán bộ HTX (tuan): meta trả persona=admin & roleLabel=Cán bộ HTX");
+  const tuanDenied = await ask(tuan, "Tình trạng nhật ký kiểm toán hiện tại");
+  ok(tuanDenied.matched === false, "Cán bộ HTX (tuan): thiếu audit.read nên bị chặn hỏi kiểm toán");
+
+  const testerMeta = await api(tester, "GET", "/assistant/meta");
+  ok(testerMeta.status === 200 && testerMeta.json?.persona === "admin" && testerMeta.json?.roleLabel === "Quản trị hệ thống", "Quản trị (tester): meta trả persona=admin & roleLabel=Quản trị hệ thống");
+  const testerOv = await ask(tester, "Tổng quan hệ thống hôm nay có hồ sơ nào bị trễ hạn ko?");
+  ok(testerOv.matched === true && testerOv.mode === "live-data", "Quản trị (tester): hiểu câu hỏi tự soạn trễ hạn và tổng hợp phễu thật");
+  const testerAudit = await ask(tester, "Tình trạng nhật ký kiểm toán và kho lưu trữ hiện tại ra sao?");
+  ok(testerAudit.matched === true && Array.isArray(testerAudit.highlights) && testerAudit.highlights.length >= 2, "Quản trị (tester): có quyền audit.read, trả số liệu Audit & Lakehouse thật");
+
   // ================= Tác tử =================
   ok((await api(hoa, "GET", "/agent/proposals")).status === 403, "producer không xem được đề xuất của tác tử (403)");
   ok((await api(viewer, "GET", "/agent/proposals")).status === 403, "viewer không xem được đề xuất (403)");

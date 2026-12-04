@@ -137,3 +137,379 @@ test("askWithLlm: dùng BM25 khi không cấu hình OLLAMA_URL, gọi Ollama RAG
   assert.equal(fb.matched, true);
   assert.equal(fb.mode, "bm25-fallback");
 });
+
+const roleIndexes = assistant.buildRoleIndexes(chunks);
+
+test("buildRoleIndexes: cô lập chặt tri thức theo 3 nhân vật (Zero-Trust)", () => {
+  const buyerOtp = assistant.ask(roleIndexes.buyer, "Mã OTP là gì, cài ở đâu");
+  assert.equal(buyerOtp.matched, false);
+  const buyerAudit = assistant.ask(roleIndexes.buyer, "Nhật ký kiểm toán bản neo WORM là gì");
+  assert.equal(buyerAudit.matched, false);
+  const buyerQr = assistant.ask(roleIndexes.buyer, "Cách người mua tự kiểm chứng sản phẩm thật - giả khi quét QR");
+  assert.equal(buyerQr.matched, true);
+
+  const prodAudit = assistant.ask(roleIndexes.producer, "Nhật ký kiểm toán bản neo WORM là gì");
+  assert.equal(prodAudit.matched, false);
+  const prodIoT = assistant.ask(roleIndexes.producer, "Cách chủ thể sản xuất gắn bằng chứng cảm biến IoT");
+  assert.equal(prodIoT.matched, true);
+
+  const adminAudit = assistant.ask(roleIndexes.admin, "Giám sát nhật ký kiểm toán nối chuỗi băm và bản neo WORM");
+  assert.equal(adminAudit.matched, true);
+});
+
+test("resolvePersona & personaMeta: suy diễn đúng nhân vật từ JWT & access.json", () => {
+  assert.deepEqual(assistant.resolvePersona(access, accessCfg, null), { persona: "buyer", roleLabel: "Người mua" });
+  assert.deepEqual(assistant.resolvePersona(access, accessCfg, { roles: ["producer"] }), { persona: "producer", roleLabel: "Chủ thể sản xuất" });
+  assert.deepEqual(assistant.resolvePersona(access, accessCfg, { roles: ["readonly"] }), { persona: "producer", roleLabel: "Người xem" });
+  assert.deepEqual(assistant.resolvePersona(access, accessCfg, { roles: ["coop-officer"] }), { persona: "admin", roleLabel: "Cán bộ HTX" });
+  assert.deepEqual(assistant.resolvePersona(access, accessCfg, { roles: ["ocop-officer"] }), { persona: "admin", roleLabel: "Cán bộ đầu mối OCOP" });
+  assert.deepEqual(assistant.resolvePersona(access, accessCfg, { roles: ["admin"] }), { persona: "admin", roleLabel: "Quản trị hệ thống" });
+
+  const coopMeta = assistant.personaMeta("admin", "Cán bộ HTX", { canAudit: false });
+  assert.ok(!coopMeta.suggestions.some((s) => /kiểm toán/.test(s)));
+  const adminMeta = assistant.personaMeta("admin", "Quản trị hệ thống", { canAudit: true, llmEnabled: true });
+  assert.equal(adminMeta.llmEnabled, true);
+  assert.ok(adminMeta.suggestions.some((s) => /kiểm toán/.test(s)));
+});
+
+test("synthesizeLiveContext & answerForPersona: Người mua tổng hợp OCOP, cảm biến nhiệt và chặn hỏi nội bộ", async () => {
+  const buyerData = {
+    product: {
+      code: "GOM-BT-0001",
+      name: "Bình gốm men rạn",
+      category: "Gốm sứ",
+      sector_label: "Gốm sứ",
+      village: "Bát Tràng",
+      artisan: "Nghệ nhân Hà",
+      gs1: { gtin: "08930000000014" },
+      stages: [{ key: "nguyen-lieu", label: "Nguyên liệu" }, { key: "nung-hoan-thien", label: "Nung" }, { key: "dong-goi", label: "Đóng gói" }],
+      ocop: {
+        platform: { confirmed_at: "2026-11-10T00:00:00Z" },
+        official: { stars: 4, authority: "UBND TP Hà Nội", decision_no: "123/QĐ", decided_at: "2026-11-12", valid_until: "2029-11-12", active: true },
+      },
+      events: [
+        { stage: "nguyen-lieu", note: "Đất sét" },
+        { stage: "nung-hoan-thien", iot: { deviceId: "kiln-01", max: 1180, avg: 950, min: 45, unit: "°C", samples: 120, quality: { flags: [] } }, insight: { verdict: "ok" } },
+      ],
+    },
+  };
+
+  const rOcop = await assistant.answerForPersona({ indexes: roleIndexes, persona: "buyer", roleLabel: "Người mua", question: "Sản phẩm này đã được chứng nhận OCOP chưa?", liveData: buyerData });
+  assert.equal(rOcop.matched, true);
+  assert.equal(rOcop.mode, "live-data");
+  assert.match(rOcop.answer, /4 sao/);
+  assert.match(rOcop.answer, /123\/QĐ/);
+
+  const rKiln = await assistant.answerForPersona({ indexes: roleIndexes, persona: "buyer", roleLabel: "Người mua", question: "Mẻ nung của sản phẩm có đạt chuẩn không?", liveData: buyerData });
+  assert.equal(rKiln.matched, true);
+  assert.match(rKiln.answer, /1180/);
+  assert.match(rKiln.answer, /Đạt chuẩn/);
+
+  const rSum = await assistant.answerForPersona({ indexes: roleIndexes, persona: "buyer", roleLabel: "Người mua", question: "Tóm tắt độ tin cậy sản phẩm này", liveData: buyerData });
+  assert.equal(rSum.matched, true);
+  assert.equal(rSum.highlights.length, 3);
+
+  const rBlocked = await assistant.answerForPersona({ indexes: roleIndexes, persona: "buyer", roleLabel: "Người mua", question: "Kiểm tra nhật ký audit và mật khẩu quản trị", liveData: buyerData });
+  assert.equal(rBlocked.matched, false);
+});
+
+test("answerForPersona: Chủ thể sản xuất kiểm tra hồ sơ thiếu giấy tờ, không chạm dữ liệu kiểm toán & giữ nguyên câu hỏi luật chung", async () => {
+  const prodData = {
+    username: "hoa",
+    coop: "htx-demo",
+    applications: [
+      { code: "OCOP-2026-01", product_name: "Lọ hoa men lam", state: "needs_revision", missingDocs: ["Ảnh sản phẩm"], revisionNote: "Thiếu ảnh rõ nét" },
+    ],
+    products: [
+      { code: "GOM-BT-0001", name: "Bình gốm", has_iot: true },
+      { code: "GOM-BT-0009", name: "Ấm trà", has_iot: false },
+    ],
+    kilnRuns: [{ product_code: "GOM-BT-0001", verdict: "ok" }],
+  };
+
+  const rMissing = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Hồ sơ của tôi hiện đang thiếu giấy tờ gì?", liveData: prodData });
+  assert.equal(rMissing.matched, true);
+  assert.equal(rMissing.mode, "live-data");
+  assert.match(rMissing.answer, /OCOP-2026-01/);
+  assert.match(rMissing.answer, /Ảnh sản phẩm/);
+  assert.match(rMissing.answer, /Thiếu ảnh rõ nét/);
+
+  const rTodo = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Hôm nay tôi cần làm gì?", liveData: prodData });
+  assert.equal(rTodo.matched, true);
+  assert.match(rTodo.answer, /GOM-BT-0009/);
+  assert.ok(rTodo.actions.some((a) => a.href.includes("/ocop/OCOP-2026-01")));
+
+  // Câu hỏi quy định chung KHÔNG bị chặn nhầm bởi dữ liệu cá nhân, trả đúng BM25 chuẩn
+  const rRule = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Hồ sơ OCOP nhóm hàng thủ công mỹ nghệ cần giấy tờ gì?", liveData: prodData });
+  assert.equal(rRule.matched, true);
+  assert.equal(rRule.mode, "bm25");
+  assert.match(rRule.answer, /Phiếu đăng ký tham gia/);
+
+  const rDeadlineRule = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Hạn sơ duyệt hồ sơ của hợp tác xã là bao nhiêu ngày làm việc?", liveData: prodData });
+  assert.equal(rDeadlineRule.matched, true);
+  assert.equal(rDeadlineRule.mode, "bm25");
+  assert.match(rDeadlineRule.answer, /15 ngày làm việc/);
+
+  // Từ chối Zero-Trust khi producer hỏi audit/kho lạnh
+  const rAudit = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Tình trạng nhật ký kiểm toán hiện tại", liveData: prodData });
+  assert.equal(rAudit.matched, false);
+  assert.match(rAudit.answer, /Quản trị hệ thống/);
+});
+
+test("answerForPersona: Quản trị tổng hợp điều hành, chặn cán bộ HTX xem audit, và hỗ trợ Ollama RAG + fallback", async () => {
+  const adminData = {
+    scope: "all",
+    coop: null,
+    canAudit: true,
+    canArchive: true,
+    overview: {
+      totalApps: 5,
+      funnel: { draft: 1, in_review: 2, needs_revision: 0, awaiting_result: 1, rejected: 0, recognized: 1, not_recognized: 0 },
+      waiting: [{ code: "OCOP-2026-99", name: "Bình cổ", coop: "htx-demo", level: "late", days: 18, unit: "ngày làm việc", text: "Quá hạn sơ duyệt" }],
+      quality: { days: 90, total: 4, byVerdict: { ok: 2, warn: 1, alert: 1, insufficient: 0 } },
+      renewals: [],
+      coops: [{ coop: "htx-demo", apps: 5 }],
+      limits: { renewalWindowDays: 180 },
+    },
+    pendingProposals: [{ id: 7, severity: "alert", title: "Quá nhiệt 1320 °C", subject: "GOM-BT-0002" }],
+    auditSummary: { total: 42, unverified: 3, last_at: "2026-12-04T10:00:00Z" },
+    storageSummary: { archiveRuns: 1, lakeRuns: 2 },
+  };
+
+  const rOv = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "admin",
+    roleLabel: "Quản trị hệ thống",
+    question: "Tổng quan hệ thống hôm nay cần xử lý gì?",
+    liveData: adminData,
+    ollamaUrl: "http://ollama:11434",
+    ollamaModel: "qwen2.5:3b",
+    fetchImpl: async () => ({ ok: true, json: async () => ({ response: "Có 1 hồ sơ quá hạn và 1 đề xuất cảnh báo chờ duyệt." }) }),
+  });
+  assert.equal(rOv.matched, true);
+  assert.equal(rOv.mode, "llm-rag");
+  assert.match(rOv.answer, /1 hồ sơ quá hạn/);
+  assert.equal(rOv.highlights.length, 3);
+
+  // Cán bộ HTX không có quyền audit.read -> bị từ chối khi hỏi tình trạng kiểm toán
+  const coopData = { ...adminData, scope: "coop", coop: "htx-demo", canAudit: false, canArchive: false, auditSummary: null, storageSummary: null };
+  const rCoopDenied = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "admin",
+    roleLabel: "Cán bộ HTX",
+    question: "Tình trạng nhật ký kiểm toán hiện tại",
+    liveData: coopData,
+  });
+  assert.equal(rCoopDenied.matched, false);
+  assert.match(rCoopDenied.answer, /audit\.read/);
+});
+
+test("NLU tự soạn tiếng Việt & hội thoại nhiều lượt: hiểu viết tắt, đồng nghĩa và câu hỏi nối tiếp", async () => {
+  const buyerData = {
+    product: {
+      code: "GOM-BT-0001",
+      name: "Bình gốm men rạn",
+      category: "Gốm sứ",
+      sector_label: "Gốm sứ",
+      village: "Bát Tràng",
+      artisan: "Nghệ nhân Hà",
+      gs1: { gtin: "08930000000014" },
+      stages: [{ key: "nguyen-lieu", label: "Nguyên liệu" }, { key: "nung-hoan-thien", label: "Nung" }],
+      ocop: {
+        platform: { confirmed_at: "2026-11-10T00:00:00Z" },
+        official: { stars: 4, authority: "UBND TP Hà Nội", decision_no: "123/QĐ", decided_at: "2026-11-12", valid_until: "2029-11-12", active: true },
+      },
+      events: [
+        { stage: "nguyen-lieu", note: "Đất sét" },
+        { stage: "nung-hoan-thien", iot: { deviceId: "kiln-01", max: 1180, avg: 950, min: 45, unit: "°C", samples: 120, quality: { flags: [] } }, insight: { verdict: "ok" } },
+      ],
+    },
+  };
+
+  // Câu hỏi đời thường của Người mua
+  const rColloqBuyer = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Bình này hàng xịn hay nhái, mua về dùng có yên tâm ko?",
+    liveData: buyerData,
+  });
+  assert.equal(rColloqBuyer.matched, true);
+  assert.match(rColloqBuyer.answer, /Tóm tắt kiểm chứng/);
+  assert.match(rColloqBuyer.answer, /4 sao/);
+
+  // Câu hỏi nối tiếp dùng history
+  const rFollowup = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Cụ thể hơn về phần nhiệt độ đi",
+    history: [{ question: "Mẻ nung của sản phẩm có đạt chuẩn không?", answer: "Đạt chuẩn" }],
+    liveData: buyerData,
+  });
+  assert.equal(rFollowup.matched, true);
+  assert.match(rFollowup.answer, /1180/);
+
+  // Câu hỏi đời thường của Chủ thể sản xuất ("lò nóng quá có sao ko", "bị trả về")
+  const prodData = {
+    username: "hoa",
+    coop: "htx-demo",
+    applications: [{ code: "OCOP-2026-01", product_name: "Lọ hoa", state: "needs_revision", missingDocs: ["Ảnh"], revisionNote: "Bổ sung ảnh" }],
+    products: [{ code: "GOM-BT-0001", name: "Bình gốm", has_iot: true }],
+    kilnRuns: [{ product_code: "GOM-BT-0001", verdict: "ok" }],
+  };
+  const rReturned = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "Hồ sơ của tôi bị trả về thì cần sửa gì?",
+    liveData: prodData,
+  });
+  assert.equal(rReturned.matched, true);
+  assert.match(rReturned.answer, /OCOP-2026-01/);
+  assert.match(rReturned.answer, /Bổ sung ảnh/);
+
+  // Câu hỏi đời thường của Quản trị ("trễ hạn ko")
+  const adminData = {
+    scope: "all",
+    coop: null,
+    canAudit: true,
+    canArchive: true,
+    overview: {
+      totalApps: 2,
+      funnel: { draft: 0, in_review: 2, needs_revision: 0, awaiting_result: 0, rejected: 0, recognized: 0, not_recognized: 0 },
+      waiting: [{ code: "OCOP-2026-99", name: "Bình cổ", coop: "htx-demo", level: "late", days: 18, unit: "ngày làm việc", text: "Quá hạn sơ duyệt" }],
+      quality: { days: 90, total: 1, byVerdict: { ok: 1, warn: 0, alert: 0, insufficient: 0 } },
+      renewals: [],
+      coops: [{ coop: "htx-demo", apps: 2 }],
+      limits: { renewalWindowDays: 180 },
+    },
+    pendingProposals: [],
+    auditSummary: { total: 10, unverified: 0, last_at: null },
+    storageSummary: { archiveRuns: 0, lakeRuns: 0 },
+  };
+  const rLate = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "admin",
+    roleLabel: "Quản trị hệ thống",
+    question: "HTX có hồ sơ nào bị trễ hạn ko?",
+    liveData: adminData,
+  });
+  assert.equal(rLate.matched, true);
+  assert.match(rLate.answer, /1 hồ sơ quá hạn/);
+});
+
+test("Zero-Leakage Privacy Guard: phân loại URL nội bộ/bên ngoài, khử PII và CHẶN rò rỉ dữ liệu Producer/Admin", async () => {
+  assert.equal(assistant.isLocalLlmUrl("http://ollama:11434"), true);
+  assert.equal(assistant.isLocalLlmUrl("http://localhost:11434/v1"), true);
+  assert.equal(assistant.isLocalLlmUrl("http://192.168.1.50:8000/v1"), true);
+  assert.equal(assistant.isLocalLlmUrl("https://api.openai.com/v1"), false);
+  assert.equal(assistant.isLocalLlmUrl("https://api.groq.com/openai/v1"), false);
+  assert.equal(assistant.isLocalLlmUrl("https://generativelanguage.googleapis.com/v1beta/openai"), false);
+
+  const scrubbed = assistant.sanitizeForExternalLlm("Liên hệ hoa@langnghe.vn sđt 0912345678 hoặc +84 912 345 678 token eyJhbGciOi.eyJzdWIiOi.sig123456 giữ nguyên GTIN 08930000000014");
+  assert.match(scrubbed, /\[email\]/);
+  assert.match(scrubbed, /\[sdt\]/);
+  assert.match(scrubbed, /\[token\]/);
+  assert.match(scrubbed, /08930000000014/);
+  assert.doesNotMatch(scrubbed, /hoa@langnghe\.vn|0912345678|eyJhbGciOi/);
+
+  // Thử đối kháng: cấu hình endpoint công cộng https://api.openai.com/v1, Producer & Admin hỏi dữ liệu nghiệp vụ -> TUYỆT ĐỐI không gọi ra ngoài!
+  let externalCalled = 0;
+  const externalFetch = async () => {
+    externalCalled += 1;
+    return { ok: true, json: async () => ({ choices: [{ message: { content: "should not be called" } }] }) };
+  };
+
+  const rProdBlocked = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "Hồ sơ của tôi hiện đang thiếu giấy tờ gì?",
+    liveData: {
+      username: "hoa",
+      coop: "htx-demo",
+      applications: [{ code: "OCOP-SECRET-01", product_name: "Bí mật kinh doanh", state: "draft", missingDocs: ["Ảnh"], revisionNote: "" }],
+      products: [],
+      kilnRuns: [],
+    },
+    llmApiUrl: "https://api.openai.com/v1",
+    llmApiKey: "sk-test-secret",
+    llmModel: "gpt-4o-mini",
+    fetchImpl: externalFetch,
+  });
+  assert.equal(externalCalled, 0);
+  assert.equal(rProdBlocked.matched, true);
+  assert.equal(rProdBlocked.mode, "live-data");
+  assert.equal(rProdBlocked.privacyMode, "local-only");
+
+  // Buyer trên dữ liệu công khai: ĐƯỢC phép gọi endpoint ngoài với store=false, khử PII, vẫn chặn câu hỏi ngoài lề
+  let capturedPayload = null;
+  let capturedHeaders = null;
+  const buyerData = {
+    product: {
+      code: "GOM-BT-0001",
+      name: "Bình gốm Bát Tràng",
+      category: "Gốm sứ",
+      sector_label: "Gốm sứ",
+      village: "Bát Tràng",
+      artisan: "hoa@example.com 0912345678",
+      gs1: { gtin: "08930000000014" },
+      stages: [{ key: "nung-hoan-thien", label: "Nung" }],
+      ocop: null,
+      events: [],
+    },
+  };
+
+  const rOutOfDomain = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "giá vàng hôm nay",
+    liveData: buyerData,
+    llmApiUrl: "https://api.openai.com/v1",
+    llmApiKey: "sk-test-secret",
+    fetchImpl: externalFetch,
+  });
+  assert.equal(rOutOfDomain.matched, false);
+  assert.equal(externalCalled, 0);
+
+  const rBuyerExt = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Sản phẩm này làng nào làm ra và đáng tin không?",
+    liveData: buyerData,
+    llmApiUrl: "https://api.openai.com/v1",
+    llmApiKey: "sk-test-secret",
+    llmModel: "gpt-4o-mini",
+    fetchImpl: async (_url, opts) => {
+      capturedHeaders = opts.headers;
+      capturedPayload = JSON.parse(opts.body);
+      return { ok: true, json: async () => ({ choices: [{ message: { content: "Bình gốm xuất xứ Bát Tràng, đã công bố hành trình công khai." } }] }) };
+    },
+  });
+  assert.equal(rBuyerExt.matched, true);
+  assert.equal(rBuyerExt.mode, "llm-rag");
+  assert.equal(rBuyerExt.privacyMode, "external-public-only");
+  assert.equal(capturedPayload.store, false);
+  assert.equal(capturedHeaders["X-No-Store"], "true");
+  const sysPrompt = capturedPayload.messages[0].content;
+  assert.doesNotMatch(sysPrompt, /hoa@example\.com|0912345678/);
+  assert.match(sysPrompt, /\[email\]/);
+  assert.match(sysPrompt, /\[sdt\]/);
+
+  // Fallback mượt mà khi endpoint ngoài lỗi 500
+  const rBuyerFallback = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Tóm tắt độ tin cậy sản phẩm này",
+    liveData: buyerData,
+    llmApiUrl: "https://api.openai.com/v1",
+    fetchImpl: async () => ({ ok: false, status: 500 }),
+  });
+  assert.equal(rBuyerFallback.matched, true);
+  assert.equal(rBuyerFallback.mode, "live-data");
+  assert.equal(rBuyerFallback.privacyMode, "local-only");
+});

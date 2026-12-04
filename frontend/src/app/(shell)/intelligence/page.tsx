@@ -9,6 +9,7 @@ import KilnInsights from "@/components/KilnInsights";
 import KilnStatusBoard from "@/components/KilnStatusBoard";
 import Photo from "@/components/Photo";
 import ProposalsPanel from "@/components/ProposalsPanel";
+import AssistantPanel from "@/components/AssistantPanel";
 import { fetchIotConfig, fetchReadings, latestBatch, toSeries, type BoardConfig, type Reading, type Series } from "@/lib/iot";
 
 const REFRESH_MS = 10_000;
@@ -119,6 +120,10 @@ export default function IntelligencePage() {
 
       <div className="mb-6 space-y-6">
         <ProposalsPanel />
+      </div>
+
+      <div className="mb-6">
+        <AssistantPanel compact />
       </div>
 
       <div className="mb-4 flex items-center justify-between text-sm text-stone-500">

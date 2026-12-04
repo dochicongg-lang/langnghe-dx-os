@@ -17,6 +17,7 @@ trong kho mã**: các thư viện được cài qua trình quản lý gói (`npm
 | ClamAV | `clamav/clamav:1.4` (ghim theo mã băm trong `docker-compose.yml`) | **GPL-2.0** | Quét mã độc tệp đính kèm tải lên (`clamd`) |
 | Eclipse Mosquitto | `eclipse-mosquitto:2` | EPL-2.0 / EDL-1.0 (BSD-3-Clause) | Broker MQTT thu nhận dữ liệu cảm biến biên (ESP32) |
 | Caddy | `caddy:2-alpine` | Apache-2.0 | Reverse proxy HTTPS tự động (profile `prod`) |
+| Ollama | `ollama/ollama:0.5.7` | MIT | Máy chủ LLM mã nguồn mở cục bộ tùy chọn cho trợ lý RAG (profile `ai`) |
 
 **Về MinIO (AGPL-3.0):** dự án chỉ chạy MinIO như một dịch vụ riêng, dùng ảnh Docker nguyên bản và giao tiếp qua giao thức S3 chuẩn.
 Mã của dự án **không** nhúng, liên kết hay sửa đổi mã MinIO, nên giấy phép AGPL của MinIO không áp đặt lên mã của dự án. Ảnh chính thức
