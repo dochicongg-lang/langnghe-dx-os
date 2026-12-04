@@ -108,7 +108,9 @@ function sandboxScenario(scenario) {
 
 /** Tuyến hệ thống, cấu hình ngành, OpenAPI/Scalar docs, hồ sơ bản thân và trợ lý AI theo vai trò. */
 function createConfigRoutes(ctx) {
-  const { access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, ASSISTANT_INDEXES, assistantContext, kiln, KILN } = ctx;
+  const { getPool, access, ACCESS, SECTORS, sectors, assistant, ASSISTANT_INDEXES, assistantContext, kiln, KILN } = ctx;
+  const ollamaUrl = assistant.localOllamaUrl(process.env.OLLAMA_URL);
+  const ollama = { ollamaUrl, ollamaModel: process.env.OLLAMA_MODEL, timeoutMs: assistant.ollamaTimeout(process.env.LLM_TIMEOUT_MS) };
 
   return async function handleConfig(req, res, parts, _url, m) {
     if (m === "GET" && parts[0] === "healthz") {
@@ -147,10 +149,14 @@ function createConfigRoutes(ctx) {
     if (parts[0] === "me" && parts.length === 1 && m === "GET") {
       const user = getUser(req);
       if (!access.canApi(ACCESS, user.roles)) throw new HttpError(403, "Vai trò của bạn không dùng được API này");
+      const coopName = user.coop
+        ? (await getPool().query("SELECT name FROM cooperatives WHERE code = $1", [user.coop])).rows[0]?.name ?? null
+        : null;
       send(res, 200, {
         username: user.name,
         roles: user.roles,
         coop: user.coop,
+        coopName,
         permissions: access.permissionsOf(ACCESS, user.roles),
         pages: access.pagesOf(ACCESS, user.roles),
       });
@@ -169,11 +175,8 @@ function createConfigRoutes(ctx) {
       if (!access.canApi(ACCESS, user.roles)) throw new HttpError(403, "Vai trò của bạn không dùng được API này");
       const { persona, roleLabel } = assistant.resolvePersona(access, ACCESS, user);
       const canAudit = Boolean(access.scopeFor(ACCESS, user.roles, "audit.read"));
-      const llmEnabled = Boolean(String(process.env.OLLAMA_URL ?? "").trim() || String(process.env.LLM_API_URL ?? "").trim());
-      const privacyMode = assistant.resolvePrivacyMode({
-        ollamaUrl: process.env.OLLAMA_URL,
-        llmApiUrl: process.env.LLM_API_URL,
-      });
+      const llmEnabled = Boolean(ollamaUrl);
+      const privacyMode = llmEnabled ? "local-llm" : "local-only";
       send(res, 200, assistant.personaMeta(persona, roleLabel, { llmEnabled, canAudit, privacyMode }));
       return true;
     }
@@ -194,17 +197,13 @@ function createConfigRoutes(ctx) {
         }
       }
       const reply = await assistant.answerForPersona({
-        indexes: ASSISTANT_INDEXES ?? { all: ASSISTANT },
+        indexes: ASSISTANT_INDEXES,
         persona,
         roleLabel,
         question: body?.question,
         history: body?.history,
         liveData,
-        ollamaUrl: process.env.OLLAMA_URL,
-        ollamaModel: process.env.OLLAMA_MODEL,
-        llmApiUrl: process.env.LLM_API_URL,
-        llmApiKey: process.env.LLM_API_KEY,
-        llmModel: process.env.LLM_MODEL,
+        ...ollama,
       });
       send(res, 200, reply);
       return true;
@@ -221,17 +220,13 @@ function createConfigRoutes(ctx) {
         }
       }
       const reply = await assistant.answerForPersona({
-        indexes: ASSISTANT_INDEXES ?? { all: ASSISTANT },
+        indexes: ASSISTANT_INDEXES,
         persona: "buyer",
         roleLabel: "Người mua",
         question: body?.question,
         history: body?.history,
         liveData,
-        ollamaUrl: process.env.OLLAMA_URL,
-        ollamaModel: process.env.OLLAMA_MODEL,
-        llmApiUrl: process.env.LLM_API_URL,
-        llmApiKey: process.env.LLM_API_KEY,
-        llmModel: process.env.LLM_MODEL,
+        ...ollama,
       });
       send(res, 200, reply);
       return true;

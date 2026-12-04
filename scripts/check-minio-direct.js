@@ -6,6 +6,7 @@
 //  - không vai trò nào đọc được bucket tệp hồ sơ hoặc bucket bản neo (kể cả 'readonly', trước đây dùng policy dựng sẵn đọc mọi bucket);
 //  - ĐỐI CHỨNG DƯƠNG: vẫn đọc được số liệu cảm biến (policy không bị siết quá tay).
 // Chạy: node scripts/check-minio-direct.js   (sau bash scripts/upgrade.sh hoặc bash scripts/setup-apisix-routes.sh)
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const http = require("http");
 const { execFileSync } = require("child_process");
@@ -21,7 +22,7 @@ const ok = (cond, msg) => {
   if (!cond) fail++;
 };
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user}`);
   return j.access_token;
@@ -64,7 +65,7 @@ const root = (...args) => execFileSync("docker", ["exec", "-e", `MC_HOST_x=http:
   const iotKey = firstKey(IOT, "iot/");
   ok(Boolean(docKey) && Boolean(anchorKey) && Boolean(iotKey), `có đối tượng thật để thử: tệp hồ sơ (${docKey}), bản neo (${anchorKey}), số liệu cảm biến (${iotKey ? "có" : "không"})`);
 
-  for (const [user, role] of [["viewer", "readonly (policy ghi đè)"], ["hoa", "producer"], ["ocop", "ocop-officer"], ["tester", "admin"]]) {
+  for (const [user, role] of [["viewer", "readonly (policy ghi đè)"], ["gom", "producer"], ["ocop", "ocop-officer"], ["admin", "admin"]]) {
     const c = await sts(await token(user));
     const docsRead = mcAs(c, "cat", `x/${DOCS}/${docKey ?? "applications/x"}`);
     const docsList = mcAs(c, "ls", `x/${DOCS}/applications/`);

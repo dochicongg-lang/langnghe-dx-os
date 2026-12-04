@@ -3,6 +3,7 @@
 // Kiểm tra THẬT tính năng [I] phân tích đường cong nung: simulator ghi các mẻ nung lùi về quá khứ lên MinIO (qua Keycloak, STS, cổng gác,
 // Object Lock), trace-api tự đọc, đối chiếu và phân tích; kiểm tra kết luận từng mẻ, tổng hợp theo vai trò, trang công khai.
 // Chạy: node scripts/check-kiln-insight.js   (sau bash scripts/upgrade.sh). Tự dọn sản phẩm thử và tệp cảm biến thử (cần Governance).
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
 const env = Object.fromEntries(fs.readFileSync(".env", "utf8").split(/\r?\n/).map((l) => l.match(/^([A-Za-z_]\w*)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -15,7 +16,7 @@ const ok = (cond, msg) => {
   if (!cond) fail++;
 };
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user}`);
   return j.access_token;
@@ -35,7 +36,7 @@ const SCENARIOS = [
 ];
 
 (async () => {
-  const [tester, hoa, ocop, viewer] = await Promise.all(["tester", "hoa", "ocop", "viewer"].map(token));
+  const [tester, hoa, ocop, viewer] = await Promise.all(["admin", "gom", "ocop", "viewer"].map(token));
   const days = [];
   const created = [];
   try {

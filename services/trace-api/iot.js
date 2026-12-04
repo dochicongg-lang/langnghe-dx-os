@@ -210,7 +210,7 @@ function assess(pts, from, to, limits = {}) {
   };
 }
 
-// ---------- Truy cập MinIO bằng SigV4 (GET và PUT) ----------
+// ---------- Truy cập MinIO bằng SigV4 ----------
 const sha256 = (d) => crypto.createHash("sha256").update(d).digest("hex");
 const hmac = (k, d) => crypto.createHmac("sha256", k).update(d).digest();
 const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -300,6 +300,12 @@ function createS3Client({ endpoint, accessKey, secretKey, bucket, region = "us-e
     async putObject(key, body, contentType = "application/octet-stream") {
       const res = await send("PUT", `/${bucket}/${key}`, {}, body, { "content-type": contentType });
       if (!res.ok) throw new Error(`MinIO trả về ${res.status} khi ghi ${key}`);
+      return res.headers.get("x-amz-version-id");
+    },
+    /** Xóa bản ghi tạm chưa commit. Bucket có versioning cần xóa đúng phiên bản vừa ghi. */
+    async deleteObject(key, versionId) {
+      const res = await send("DELETE", `/${bucket}/${key}`, versionId ? { versionId } : {});
+      if (!res.ok) throw new Error(`MinIO trả về ${res.status} khi xóa ${key}`);
     },
     /** Đọc đối tượng thành Buffer (nhị phân, không đổi sang chuỗi). */
     async getObjectBuffer(key) {

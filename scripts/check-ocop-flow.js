@@ -2,6 +2,7 @@
 // Copyright 2026 The Làng Nghề Số contributors
 // Kiểm tra THẬT quy trình hồ sơ OCOP qua cổng gác APISIX + Keycloak + trace-api + Flowable (không giả lập).
 // Chạy: node scripts/check-ocop-flow.js   (sau bash scripts/upgrade.sh). Tạo hồ sơ thử mới mỗi lần (mã OCOP-...).
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const crypto = require("crypto");
 const env = Object.fromEntries(
@@ -18,7 +19,7 @@ const ok = (cond, msg) => {
 async function token(user) {
   const r = await fetch(KC, {
     method: "POST",
-    body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }),
+    body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }),
   });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user}: ${JSON.stringify(j)}`);
@@ -49,7 +50,7 @@ const download = async (tok, code, id) => {
 const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers: { authorization: `Bearer ${tok}` } }).then((x) => x.json());
 
 (async () => {
-  const [hoa, tuan, ocop, viewer, tester] = await Promise.all(["hoa", "tuan", "ocop", "viewer", "tester"].map(token));
+  const [hoa, tuan, ocop, viewer, tester] = await Promise.all(["gom", "htx", "ocop", "viewer", "admin"].map(token));
   const DOCS = ["phieu-dang-ky", "bao-cao-tu-danh-gia", "giay-phep-kinh-doanh", "anh-san-pham", "san-pham-mau"];
   const base = { product_name: "Bình gốm men rạn (thử)", product_group: "thu-cong-my-nghe", description: "Hồ sơ thử", product_code: "GOM-BT-0001", self_score: { A: 30, B: 20, C: 25 } };
 
@@ -63,7 +64,7 @@ const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers
 
   // ---- Đường chính: nộp thiếu giấy -> bổ sung -> HTX yêu cầu sửa -> nộp lại -> đạt -> kết quả chính thức ----
   let r = await api(hoa, "POST", "/applications", { ...base, documents: ["phieu-dang-ky"] });
-  ok(r.status === 201 && r.json.state === "draft" && r.json.owner === "hoa" && r.json.coop === "htx-demo", "hoa tạo hồ sơ nháp (HTX htx-demo)");
+  ok(r.status === 201 && r.json.state === "draft" && r.json.owner === "gom" && r.json.coop === "htx-demo", "hoa tạo hồ sơ nháp (HTX htx-demo)");
   const code = r.json.code;
   ok(r.json.expected?.total === 75 && r.json.expected?.stars === 4, "hạng sao DỰ KIẾN từ tự chấm 75 điểm = 4");
   ok(r.json.missing_documents?.length === 4, "danh mục báo còn thiếu 4 giấy tờ bắt buộc");
@@ -151,7 +152,7 @@ const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers
   const pub = JSON.parse(pubText);
   ok(pub.ocop?.official?.stars === 4 && pub.ocop.official.valid_until === "2029-08-16" && pub.ocop.official.active === true && /UBND/.test(pub.ocop.official.authority), "công khai: kết quả OCOP chính thức (4 sao, hiệu lực đến 2029-08-16, còn hiệu lực)");
   ok(pub.ocop?.platform?.confirmed_at && /chưa phải giấy chứng nhận/.test(pub.ocop.platform.note), "công khai: xác nhận của nền tảng, ghi rõ chưa phải giấy chứng nhận OCOP");
-  ok(!/"owner"|"actor"|created_by|OCOP-\d{8}|:"hoa"|:"tuan"|:"ocop"/.test(pubText), "công khai không lộ tên người dùng hay mã hồ sơ nội bộ");
+  ok(!/"owner"|"actor"|created_by|OCOP-\d{8}|:"gom"|:"htx"|:"ocop"/.test(pubText), "công khai không lộ tên người dùng hay mã hồ sơ nội bộ");
 
   // Flowable thật sự chạy hết quy trình (xác nhận từ phía Flowable, không chỉ từ cơ sở dữ liệu của ta)
   const fl = await flowableGet(tester, `history/historic-process-instances?businessKey=${code}`);
@@ -199,11 +200,11 @@ const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers
 
   // ---- Cách ly dữ liệu ----
   const hoaList = await api(hoa, "GET", "/applications");
-  ok(hoaList.json.applications.length > 0 && hoaList.json.applications.every((a) => a.owner === "hoa"), "producer chỉ thấy hồ sơ của mình");
+  ok(hoaList.json.applications.length > 0 && hoaList.json.applications.every((a) => a.owner === "gom"), "producer chỉ thấy hồ sơ của mình");
   const ocopList = await api(ocop, "GET", "/applications");
   ok(ocopList.json.applications.some((a) => a.code === code) && ocopList.json.applications.some((a) => a.code === code2), "ocop-officer thấy mọi hồ sơ");
   const own = await api(tester, "POST", "/applications", { ...base, documents: DOCS });
-  ok(own.status === 201 && own.json.owner === "tester", "admin (tester) tạo hồ sơ của mình");
+  ok(own.status === 201 && own.json.owner === "admin", "admin (tester) tạo hồ sơ của mình");
   ok((await api(hoa, "GET", `/applications/${own.json.code}`)).status === 404, "producer xem hồ sơ của người khác -> 404 (không lộ sự tồn tại)");
   ok([403, 404].includes((await api(viewer, "GET", `/applications/${code}`)).status), "viewer không xem được chi tiết hồ sơ");
 

@@ -4,6 +4,7 @@
 // Gồm: ghi đúng người/kết quả, danh tính giả mạo không được coi là đã xác thực, không rò token, chỉ quản trị đọc, bất biến ở CSDL,
 // phát hiện sửa lén bằng chuỗi băm (có đối chứng: tắt trigger thì sửa được rồi bị phát hiện, sau đó khôi phục).
 // Chạy: node scripts/check-audit-log.js   (sau bash scripts/upgrade.sh). Nhật ký là chỉ-ghi-thêm nên các dòng thử ở lại (có mã đánh dấu audit_probe).
+const { demoPassword } = require("./lib-demo");
 const fs = require("fs");
 const http = require("http");
 const { execFileSync } = require("child_process");
@@ -18,7 +19,7 @@ const ok = (cond, msg) => {
   if (!cond) fail++;
 };
 const token = async (user) => {
-  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: user }) });
+  const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
   const j = await r.json();
   if (!j.access_token) throw new Error(`không lấy được token của ${user}`);
   return j.access_token;
@@ -50,18 +51,18 @@ const s3gw = (path) =>
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
 (async () => {
-  const [tester, hoa, tuan, ocop, viewer] = await Promise.all(["tester", "hoa", "tuan", "ocop", "viewer"].map(token));
+  const [tester, hoa, tuan, ocop, viewer] = await Promise.all(["admin", "gom", "htx", "ocop", "viewer"].map(token));
   const code = `AUDIT-${TS}`;
   const probe = (n) => `audit_probe=${TS}-${n}`;
-  const forged = `${b64({ alg: "none" })}.${b64({ preferred_username: "tester", policy: ["editor"], exp: Math.floor(Date.now() / 1000) + 3600 })}.chu-ky-gia`;
+  const forged = `${b64({ alg: "none" })}.${b64({ preferred_username: "admin", policy: ["editor"], exp: Math.floor(Date.now() / 1000) + 3600 })}.chu-ky-gia`;
 
   // ---- Tạo lưu lượng đa dạng ----
   ok((await call(null, "GET", `/api/trace/products?${probe("anon")}`)).status === 401, "yêu cầu ẩn danh bị từ chối 401");
   ok((await call(forged, "GET", `/api/trace/products?${probe("forged")}`)).status === 401, "token giả mạo (khai là tester) bị từ chối 401");
   ok((await call(viewer, "POST", `/api/trace/products?${probe("viewer")}`, { name: "x" })).status === 403, "viewer ghi bị từ chối 403");
-  const created = await call(tester, "POST", `/api/trace/products?${probe("tester")}`, { name: "Thử nhật ký (thử)", code, category: "Gốm sứ" }, { "x-audit-user": "admin", "x-audit-roles": "admin" });
+  const created = await call(tester, "POST", `/api/trace/products?${probe("admin")}`, { name: "Thử nhật ký (thử)", code, category: "Gốm sứ" }, { "x-audit-user": "spoofed-user", "x-audit-roles": "admin" });
   ok(created.status === 201, "tester tạo sản phẩm thành công 201 (kèm tiêu đề X-Audit-User giả cố đánh lừa)");
-  ok((await call(hoa, "GET", `/api/trace/products?${probe("hoa")}`)).status === 200, "hoa xem danh sách 200");
+  ok((await call(hoa, "GET", `/api/trace/products?${probe("gom")}`)).status === 200, "hoa xem danh sách 200");
   ok((await call(viewer, "DELETE", `/api/workflow/repository/deployments/khong-co?${probe("wf-del")}`)).status === 403, "viewer xóa quy trình bị từ chối 403");
   ok((await call(viewer, "GET", `/api/workflow/repository/process-definitions?${probe("wf-get")}`)).status === 200, "viewer đọc định nghĩa quy trình 200 (GET thành công ở workflow không ghi nhật ký)");
   ok((await s3gw(`/${env.DOCS_BUCKET ?? "dxos-docs"}/applications/x.jpg?${probe("s3")}`)) === 403, "chạm kho tệp qua cổng S3 bị chặn 403");
@@ -72,7 +73,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   for (let i = 0; i < 25; i++) {
     const r = await call(tester, "GET", `/api/trace/audit?limit=200&q=${TS}`);
     rows = r.json?.rows ?? [];
-    if (["anon", "forged", "viewer", "tester", "hoa", "wf-del", "s3"].every((n) => rows.some((x) => x.path.includes(`${TS}-${n}`)))) break;
+    if (["anon", "forged", "viewer", "admin", "gom", "wf-del", "s3"].every((n) => rows.some((x) => x.path.includes(`${TS}-${n}`)))) break;
     await sleep(1000);
   }
   const by = (n) => rows.find((x) => x.path.includes(`${TS}-${n}`));
@@ -81,14 +82,14 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const anon = by("anon");
   ok(anon && anon.actor === null && anon.status === 401 && anon.method === "GET" && anon.route === "trace-api" && anon.verified === false, "ẩn danh: actor rỗng, 401, route trace-api");
   const f = by("forged");
-  ok(f && f.actor === "tester" && f.verified === false && f.status === 401, "token giả: ghi nhận là TỰ KHAI (verified = false), không bị tính là tester thật");
+  ok(f && f.actor === "admin" && f.verified === false && f.status === 401, "token giả: ghi nhận là TỰ KHAI (verified = false), không bị tính là tester thật");
   const v = by("viewer");
   ok(v && v.actor === "viewer" && v.status === 403 && v.method === "POST" && v.verified === false, "viewer ghi bị chặn: ghi đúng người, 403 (danh tính ở yêu cầu bị từ chối là tự khai)");
-  const t = by("tester");
-  ok(t && t.actor === "tester" && t.verified === true && t.status === 201 && t.roles.split(",").includes("editor"), "tester thành công: actor đúng, verified = true, kèm vai trò từ token");
-  ok(t && t.actor !== "admin" && !/admin/.test(t.roles.replace("editor", "")), "tiêu đề X-Audit-User/X-Audit-Roles do client gửi bị Lua ghi đè, không giả được danh tính");
-  const h = by("hoa");
-  ok(h && h.actor === "hoa" && h.verified === true && h.roles.split(",").includes("producer"), "hoa: ghi đúng người và vai trò producer");
+  const t = by("admin");
+  ok(t && t.actor === "admin" && t.verified === true && t.status === 201 && t.roles.split(",").includes("editor"), "tester thành công: actor đúng, verified = true, kèm vai trò từ token");
+  ok(t && t.actor !== "spoofed-user" && !/admin/.test(t.roles.replace("editor", "")), "tiêu đề X-Audit-User/X-Audit-Roles do client gửi bị Lua ghi đè, không giả được danh tính");
+  const h = by("gom");
+  ok(h && h.actor === "gom" && h.verified === true && h.roles.split(",").includes("producer"), "hoa: ghi đúng người và vai trò producer");
   const wf = by("wf-del");
   ok(wf && wf.route === "workflow-api" && wf.status === 403 && wf.actor === "viewer", "workflow: thao tác bị chặn được ghi (route workflow-api)");
   ok(!by("wf-get"), "workflow: GET thành công không ghi (giảm nhiễu)");
@@ -102,7 +103,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   ok(psql(`SELECT count(*) FROM audit_log a WHERE a::text ~ 'eyJ|Basic |Bearer |${env.FLOWABLE_ADMIN_PASSWORD ?? "@@"}|${env.AUDIT_INGEST_KEY ?? "@@"}'`) === "0", "toàn bộ bảng nhật ký không chứa token, mật khẩu Flowable hay khóa nội bộ");
 
   // ---- Chỉ quản trị đọc ----
-  for (const [name, tok] of [["hoa", hoa], ["tuan", tuan], ["ocop", ocop], ["viewer", viewer]]) {
+  for (const [name, tok] of [["gom", hoa], ["htx", tuan], ["ocop", ocop], ["viewer", viewer]]) {
     const a = await call(tok, "GET", "/api/trace/audit");
     const b = await call(tok, "GET", "/api/trace/audit/verify");
     ok(a.status === 403 && b.status === 403, `${name} không đọc/kiểm tra được nhật ký -> 403`);
@@ -120,7 +121,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   let ver = await call(tester, "GET", "/api/trace/audit/verify");
   ok(ver.status === 200 && ver.json.ok === true && ver.json.rows >= 7 && ver.json.broken === null, `chuỗi băm nguyên vẹn (${ver.json?.rows} dòng)`);
 
-  const target = Number(psql(`SELECT id FROM audit_log WHERE actor = 'tester' AND path LIKE '%${TS}-tester%' LIMIT 1`));
+  const target = Number(psql(`SELECT id FROM audit_log WHERE actor = 'admin' AND path LIKE '%${TS}-admin%' LIMIT 1`));
   const original = psql(`SELECT coalesce(actor, '') FROM audit_log WHERE id = ${target}`);
   try {
     psql(`ALTER TABLE audit_log DISABLE TRIGGER USER`); // mô phỏng kẻ có quyền cao vượt qua trigger

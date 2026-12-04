@@ -377,17 +377,67 @@ bash scripts/backup.sh /đường/dẫn/khác # hoặc chọn thư mục
 
 Bản sao lưu gồm: từng CSDL PostgreSQL (Keycloak, Flowable, truy xuất), toàn bộ dữ liệu MinIO (mọi bucket, phiên bản, khóa Object Lock, tài khoản và policy), `.env`, thư mục `config/` và tệp mã kiểm tra `SHA256SUMS`. **Thư mục này chứa mật khẩu trong `.env`**: cất ở nơi an toàn, không đưa lên git (`backups/` đã được loại khỏi git).
 
-**Khôi phục** (XÓA dữ liệu hiện có và thay bằng bản sao lưu, nên bắt buộc có `--yes`):
+**Khôi phục trên QA riêng.** Engine và hai container PostgreSQL, MinIO phải có nhãn `org.dxos.environment=qa`. Script từ chối Engine có project được bảo vệ và kiểm tra volume thực tế trước khi thay dữ liệu.
 
 ```bash
-bash scripts/restore.sh backups/<ngày-giờ> --yes
+bash scripts/restore.sh --check-target --context <context> --engine-id <ID> --project <project>
+bash scripts/restore.sh backups/<ngày-giờ> --context <context> --engine-id <ID> --project <project> --yes
 ```
 
-Script kiểm tra mã `SHA256SUMS` trước tiên: bản sao lưu hỏng hoặc bị sửa thì dừng ngay, chưa đụng tới dữ liệu hiện tại. Nếu `.env` hiện tại khác `env.backup` trong bản sao lưu, hãy chép `env.backup` thành `.env` trước khi khôi phục (mật khẩu phải khớp với dữ liệu). Route của cổng gác nằm trong etcd và được tạo lại bằng `bash scripts/upgrade.sh` nếu cần.
+Script kiểm tra `SHA256SUMS` và dừng nếu cấu hình QA hiện tại khác `env.backup`. PostgreSQL và MinIO được nạp vào vùng tạm trước. Trước khi thay MinIO, script dừng các dịch vụ liên quan và kiểm tra không còn container đang dùng volume. Script giữ volume MinIO cũ và đổi tên ba cặp CSDL trong một giao dịch. Nếu MinIO lỗi khi sao chép, helper thử trả lại bản cũ. Nếu PostgreSQL báo lỗi SQL rõ ràng, script lấy khóa giao dịch và xác minh CSDL cũ vẫn đang dùng trước khi trả lại MinIO. Nếu mất kết nối, chưa rõ kết quả commit hoặc chưa xác nhận được hai kho nhất quán, script giữ khóa, dịch vụ đã dừng và bản phục hồi để kiểm tra.
 
-**Tự phục hồi:** mọi dịch vụ đã có `restart: unless-stopped`; `trace-api` có healthcheck. `bash scripts/heal.sh` khởi động lại container đang dừng hoặc báo unhealthy và sửa lỗi 502 ở cổng gác (APISIX giữ địa chỉ cũ của container đã được tạo lại). Chạy định kỳ bằng cron (`*/2 * * * * cd /đường/dẫn/dự-án && bash scripts/heal.sh`), Task Scheduler (Windows), hoặc `bash scripts/heal.sh --watch 60` giữ trong một cửa sổ.
+Chuẩn bị đủ dung lượng cho dữ liệu tạm và bản cũ. PostgreSQL trên QA cách ly phải đang chạy và healthy trước khi restore. Script giữ lại các bản dữ liệu để hậu kiểm. Sau khi nạp dữ liệu, thông báo `ĐÃ NẠP DỮ LIỆU` và mã thoát 0 chỉ xác nhận đã tới bước bàn giao. Script giữ các dịch vụ đã dừng, khóa restore và container đánh dấu rào mở dịch vụ. Tiếp tục theo mục 13a cho cả lần nạp thành công và lần hoàn tác. Các route của APISIX trong etcd giữ nguyên trong quá trình restore.
 
-**Kiểm chứng thật:** `node scripts/check-backup-restore.js` tạo dấu thử ở cả ba kho (một sản phẩm, một đối tượng MinIO, một người dùng Keycloak), sao lưu, xóa, khôi phục, rồi kiểm tra cả ba trở lại và hệ thống vẫn dùng được (mất vài phút).
+**Tự phục hồi:** trên Engine QA, `heal.sh` và restore tranh cùng tên khóa Docker theo Compose project. Đồng thời, heal kiểm tra rào mở dịch vụ có nhãn `org.dxos.restore.activation`. Rào vẫn chặn heal nếu khóa restore gốc mất. Heal bỏ qua thao tác nếu không xác minh được trạng thái khóa hoặc rào. Với thao tác heal thông thường trên QA, script chỉ start/restart container có healthcheck và chỉ nhả khóa riêng của heal sau khi container đó healthy, Engine không đổi và khóa còn thuộc đúng thao tác. Trong lúc phục hồi thủ công, tiếp tục tạm ngưng các lịch hoặc công cụ khởi động khác.
+
+**Kiểm chứng:** dùng `bash scripts/tests/test-restore-target.sh` và `bash scripts/tests/test-heal-restore-lock.sh` để kiểm tra hai chiều tranh khóa bằng Docker mô phỏng. Kịch bản tích hợp cũ `scripts/check-backup-restore.js` giả định restore tự mở lại dịch vụ. Với REC-05, hậu kiểm thật phải được thực hiện tách riêng theo mục 13a.
+
+### 13a. Hậu kiểm phục hồi và mở lại dịch vụ
+
+**Giữ cụm QA cách ly trong lúc điều tra.** Khi script báo chưa xác nhận được tính nhất quán, giữ khóa restore và các dịch vụ đã dừng. Chặn lưu lượng ngoài và giữ các tiến trình ghi, kể cả MQTT bridge, ở trạng thái dừng. Tạm ngưng lịch `heal.sh` hoặc cơ chế tự khởi động của riêng cụm QA để tránh mở dịch vụ sớm. Xác minh lại Docker context, Engine ID, project và mount thực tế bằng chế độ `--check-target` ở trên. Nếu kiểm tra đích thất bại, dừng tại đây. Quy trình này chỉ áp dụng cho Engine QA đã xác minh.
+
+Có thể chạy bước kiểm tra chỉ đọc cho một lần restore đã biết:
+
+```bash
+bash scripts/restore.sh --check-recovery --run-id <12-ký-tự-hex> --context <context> --engine-id <ID> --project <project>
+```
+
+Chế độ này báo trạng thái PostgreSQL theo catalog, so volume MinIO đang gắn với bản cũ và, khi catalog cho thấy đã commit, so thêm với bản đã nạp. Bản đối chiếu tính SHA-256 trên đường dẫn, nội dung, quyền, chủ sở hữu và đích liên kết. Helper dùng image `alpine` đã có trên Engine QA, chạy tạm với root filesystem và mount dữ liệu chỉ đọc, tắt mạng và không kéo image. Chế độ này hỗ trợ volume Docker local thông thường, không bật dịch vụ hoặc nhả khóa restore. Mã thoát 0 chỉ cho biết **đủ điều kiện bắt đầu hậu kiểm QA**. Vẫn cần đối chiếu fixture và được phê duyệt trước khi mở lưu lượng. Kết quả thiếu hoặc lệch bằng chứng trả mã khác 0.
+
+**1. Xác định đúng lần restore.** Lưu log, nguồn backup, ID đầy đủ của khóa và danh sách dịch vụ đang dừng. `run_id` là 12 ký tự đầu của ID khóa. Dùng log cùng ID này để đối chiếu:
+
+- PostgreSQL có ba cặp tên theo chỉ số `0` cho Keycloak, `1` cho Flowable và `2` cho truy xuất. Tên tạm có dạng `dxos_restore_new_<run_id>_<chỉ số>`; tên giữ dữ liệu cũ sau commit có dạng `dxos_restore_old_<run_id>_<chỉ số>`. Tên đang phục vụ lấy từ `KEYCLOAK_DB`, `FLOWABLE_DB` và `TRACE_DB` của đích QA đã xác minh.
+- MinIO lưu bản trước chuyển đổi ở `<project>-restore-old-<run_id>`, bản nạp từ backup ở `<project>-restore-new-<run_id>`. Kiểm cả nhãn `org.dxos.restore.project` của volume và log xác nhận bản cũ được sao chép xong. Sự tồn tại của volume tự nó chưa xác nhận bản sao đầy đủ.
+- Nếu helper MinIO hoặc phiên PostgreSQL của lần chuyển đổi vẫn đang chạy, chưa thực hiện thao tác phục hồi tiếp theo. Giữ nguyên bản cũ, bản tạm, khóa và volume đang gắn trong lúc kiểm tra.
+
+**2. Kiểm tra catalog PostgreSQL chỉ đọc.** Kết nối vào CSDL quản trị `postgres` trên đúng container QA, rồi đọc tên và OID. Đối chiếu chính xác từng tên với log của lần restore; không tính các tên thuộc lần khác.
+
+```sql
+BEGIN READ ONLY;
+SELECT datname, oid, datallowconn
+FROM pg_database
+ORDER BY datname;
+ROLLBACK;
+```
+
+Chỉ dùng bảng dưới đây khi đã xác minh cả ba CSDL tạm được nạp xong trước lúc chuyển đổi.
+
+| Tên giữ bản cũ / tên tạm / tên đang phục vụ | Cách đánh giá và xử lý |
+|---|---|
+| `0 / 3 / 3`, đủ đúng từng cặp | Phù hợp với việc đổi tên chưa commit. Đối chiếu nội dung dưới ba tên đang phục vụ với mốc trước restore. Giữ nguyên ba CSDL này và xác minh hoặc phục hồi MinIO từ bản cũ. |
+| `3 / 0 / 3`, đủ đúng từng cặp | Phù hợp với việc đổi tên đã commit. Bản cũ ở ba tên `dxos_restore_old_...`; ba tên đang phục vụ có thể đang chứa bản mới. Nếu quyết định quay về bản cũ, phê duyệt việc chuyển tên theo từng cặp trong cùng một giao dịch trên QA: giữ ba CSDL mới dưới các tên riêng, rồi trả tên gốc cho ba CSDL cũ. Phục hồi MinIO từ bản cũ cùng lần restore. |
+| Mẫu khác, thiếu tên, không đọc được catalog, hoặc có thao tác khác xen vào | Trạng thái **chưa xác minh**. Giữ dịch vụ dừng và không đổi tên hoặc sao chép ghi đè. Đối chiếu log PostgreSQL, OID đã ghi trước sự cố nếu có và dữ liệu của từng CSDL; nhờ người phụ trách CSDL xác nhận phương án trước khi tiếp tục. |
+
+Tên và OID giúp nhận diện CSDL, còn nội dung cần được kiểm chứng bằng truy vấn chỉ đọc. So số bản ghi và dấu vân tay đã lưu trước restore, nếu có. Tối thiểu đối chiếu fixture đúng HTX, hồ sơ và metadata minh chứng; với Keycloak kiểm realm/người dùng thử, với Flowable kiểm tiến trình thử. Nếu thiếu mốc hoặc kết quả lệch, ghi **chưa xác minh**, không kết luận dữ liệu cũ đã nguyên vẹn.
+
+**3. Xác minh hoặc phục hồi MinIO.** Kiểm tra volume đang gắn và bản cũ ở chế độ chỉ đọc khi MinIO đã dừng. So đường dẫn tương đối, SHA-256 nội dung, quyền/metadata tệp và phần dữ liệu hệ thống của MinIO. Một thư mục có đủ số tệp chưa chứng minh dữ liệu khớp. Nếu volume đang gắn bị ghi dở, giữ nó để đối chiếu. Sau khi xác nhận bản cũ đầy đủ, nhân bản volume cũ sang **volume QA riêng** đã xác minh, kiểm bản sao rồi mới phê duyệt việc gắn bản phục hồi. Không dùng volume gốc chứa bản cũ làm đích ghi. Trên bản phục hồi cách ly, đối chiếu bucket, key, version, trạng thái retention và SHA-256 của minh chứng với metadata PostgreSQL. Nếu chọn giữ dữ liệu mới sau khi xác nhận commit, phải đối chiếu PostgreSQL với MinIO mới cùng lần restore trước khi mở dịch vụ.
+
+**4. Điều kiện mở lại dịch vụ.**
+
+1. Đã xác minh đích QA, không còn writer của lần phục hồi, và người phụ trách xác nhận cả PostgreSQL lẫn MinIO thuộc cùng mốc dữ liệu.
+2. Đã đối chiếu danh tính CSDL, số bản ghi và đối tượng/version. Minh chứng fixture tải xuống có SHA-256 khớp metadata trong PostgreSQL. Mọi sai lệch có ảnh hưởng phải được giải quyết trước khi mở.
+3. Chỉ bật dịch vụ để hậu kiểm trong mạng QA, vẫn chặn lưu lượng ngoài và tác vụ ghi tự động. Kiểm readiness của PostgreSQL và MinIO, đăng nhập Keycloak, tuyến APISIX, đọc hồ sơ OCOP và truy xuất/tải xuống fixture. Nếu hậu kiểm lỗi, giữ cách ly, khóa và các bản phục hồi.
+4. Chỉ mở lưu lượng và bật lại các tiến trình ghi sau khi hậu kiểm đạt và được người phụ trách xác nhận. Trên đúng Engine QA đã xác minh, đối chiếu lại ID đầy đủ của khóa `<project>-restore-lock` và rào `<project>-restore-activation` theo log REC-05. Nhãn `org.dxos.restore.owner` của rào phải chứa đúng ID khóa. Nếu ID, nhãn hoặc mount lệch hoặc chưa rõ tình trạng, giữ cách ly và kiểm tra lại. Sau khi phê duyệt, dùng ID đầy đủ để gỡ container rào trước, rồi mới gỡ container khóa, không dùng tùy chọn xóa volume. Với bản restore cũ chỉ có khóa, chỉ áp dụng bước gỡ khóa. Tiếp tục giữ dữ liệu cũ và log theo quy định lưu giữ.
 
 ## 14. Quét mã độc tệp tải lên
 
@@ -432,11 +482,21 @@ Dữ liệu chính của hệ thống nằm ở PostgreSQL (đang dùng) và kho
 
 ## 19. Trợ lý hỏi đáp và đề xuất của hệ thống (trang Phân tích)
 
-**Hỏi đáp.** Thẻ "Hỏi đáp về hồ sơ OCOP và hệ thống" trả lời các câu như "hồ sơ OCOP nhóm hàng thủ công cần giấy tờ gì", "bao nhiêu điểm thì được 4 sao", "kết quả OCOP có hiệu lực bao lâu". Trợ lý **tra cứu** trong quy định OCOP, hồ sơ nung, danh sách vai trò và hướng dẫn của hệ thống rồi **trích lại đoạn phù hợp nhất kèm nguồn**; nó không dùng mô hình sinh văn bản, nên không bịa: nếu không tìm thấy thì nói rõ là chưa có thông tin. Vì kho tri thức dựng từ chính các tệp cấu hình nên số liệu (hạng sao, hạn, hiệu lực, giấy tờ) luôn khớp hệ thống đang chạy. Muốn bổ sung hướng dẫn: sửa `config/assistant-faq.json` rồi khởi động lại `trace-api` (`docker compose restart trace-api`). Mọi vai trò dùng được API đều hỏi được.
+**Hỏi đáp.** Trợ lý có ba phạm vi: Người mua chỉ đọc hồ sơ công khai theo mã sản phẩm, Chủ thể sản xuất có ngữ cảnh theo tài khoản, và Quản trị/Cán bộ dùng dữ liệu theo quyền được cấp. Khi chưa bật Ollama hoặc mô hình lỗi, backend dùng dữ liệu hồ sơ và tra cứu quy định. Giá, chất liệu, kích thước, danh mục giấy tờ và số liệu nội bộ được trả trực tiếp từ hồ sơ hoặc cấu hình khi có dữ liệu phù hợp.
 
 **Đề xuất chờ duyệt** (cán bộ HTX và quản trị). Khi phân tích mẻ nung cho kết luận **Cần xem lại** hoặc **Cảnh báo**, hệ thống tạo một đề xuất kèm lý do và căn cứ (tự động ngay khi công đoạn nung có bằng chứng cảm biến được ghi; quản trị cũng quét tay được bằng `POST /api/trace/agent/scan`). Hệ thống **không tự làm gì**: chỉ khi bạn bấm **Duyệt và gửi thông báo** thì thông báo mới tới cán bộ HTX của hợp tác xã sở hữu sản phẩm (hoặc quản trị nếu sản phẩm chưa thuộc hợp tác xã nào); bấm **Từ chối** thì không có gì được gửi. Cán bộ HTX chỉ thấy và duyệt đề xuất của hợp tác xã mình; một đề xuất không duyệt được hai lần.
 
-**Giới hạn:** chưa có mô hình ngôn ngữ (tìm kiếm theo từ khóa, chưa hiểu nghĩa); tác tử mới theo dõi mẻ nung; có thể gắn thêm mô hình mã nguồn mở chạy cục bộ (ví dụ Ollama) nếu có máy đủ mạnh. Kiểm chứng thật: `node scripts/check-assistant-agent.js`.
+**Phương án B trên cụm QA riêng.** Đặt `OLLAMA_URL=http://ollama:11434`, `OLLAMA_MODEL=qwen2.5:0.5b` và `LLM_TIMEOUT_MS=35000` trong cấu hình backend của cụm QA. Dùng context của Engine QA riêng và project QA đã xác minh trước khi thực hiện các lệnh dưới đây.
+
+~~~bash
+docker --context "$QA_CONTEXT" compose -p "$QA_PROJECT" --profile ai up -d ollama
+docker --context "$QA_CONTEXT" compose -p "$QA_PROJECT" --profile ai exec ollama ollama pull qwen2.5:0.5b
+docker --context "$QA_CONTEXT" compose -p "$QA_PROJECT" --profile ai up -d --build trace-api
+~~~
+
+Backend của phương án B chỉ nhận URL Ollama trên dịch vụ Compose hoặc loopback, từ chối HTTP redirect và không dùng `LLM_API_URL`. Profile `ai` không publish cổng Ollama. Model tải một lần từ registry rồi chạy tại máy. Container được giới hạn 1.200 MiB, dùng tối đa hai CPU và giữ model trong RAM hai phút sau khi rảnh. Diễn đạt của model nhỏ cần được kiểm tra với câu hỏi nghiệp vụ thực tế.
+
+Kiểm tra tự động bằng `npm --prefix services/trace-api test`. Chỉ chạy `node scripts/check-assistant-agent.js` trên cụm QA được phép vì script dùng các dịch vụ nghiệp vụ của cụm đang được cấu hình.
 
 ## Gói phát hành và Linux/macOS
 

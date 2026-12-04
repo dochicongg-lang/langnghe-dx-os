@@ -124,7 +124,6 @@ const ASSISTANT_CHUNKS = assistant.buildKnowledge({
   accessCfg: ACCESS,
   faq: assistant.loadFaq(process.env.ASSISTANT_FAQ_FILE ?? "/app/config/assistant-faq.json"),
 });
-const ASSISTANT = assistant.buildIndex(ASSISTANT_CHUNKS);
 const ASSISTANT_INDEXES = assistant.buildRoleIndexes(ASSISTANT_CHUNKS);
 
 let pool;
@@ -197,23 +196,27 @@ async function seed() {
   console.log("[trace-api] đã nạp dữ liệu mẫu (2 sản phẩm)");
 }
 
+async function ensureDemoCoop(code, name, previousName) {
+  const { rows } = await pool.query(
+    `INSERT INTO cooperatives (code, name) VALUES ($1, $2)
+     ON CONFLICT (code) DO UPDATE SET name = CASE WHEN cooperatives.name = $3 THEN EXCLUDED.name ELSE cooperatives.name END
+     RETURNING id`,
+    [code, name, previousName],
+  );
+  return rows[0].id;
+}
+
 async function seedDomain() {
-  const { rows } = await pool.query("INSERT INTO cooperatives (code, name) VALUES ('htx-demo', $1) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name RETURNING id", [
-    "Hợp tác xã làng nghề mẫu (demo)",
-  ]);
-  const coopId = rows[0].id;
+  const coopId = await ensureDemoCoop("htx-demo", "HTX Gốm Bát Tràng", "Hợp tác xã làng nghề mẫu (demo)");
   for (const v of ["Làng gốm Bát Tràng, Hà Nội", "Làng lụa Vạn Phúc, Hà Đông"]) {
     await pool.query("INSERT INTO villages (name) VALUES ($1) ON CONFLICT (name) DO NOTHING", [v]);
   }
   await pool.query(
-    "INSERT INTO producers (username, display_name, type, coop_id, village_id) VALUES ('hoa', $1, 'nghe-nhan', $2, (SELECT id FROM villages WHERE name = $3)) ON CONFLICT (username) DO NOTHING",
+    "INSERT INTO producers (username, display_name, type, coop_id, village_id) VALUES ('gom', $1, 'nghe-nhan', $2, (SELECT id FROM villages WHERE name = $3)) ON CONFLICT (username) DO NOTHING",
     ["Chị Hoa (nghệ nhân gốm Bát Tràng)", coopId, "Làng gốm Bát Tràng, Hà Nội"],
   );
   await pool.query("UPDATE products SET coop_id = $1 WHERE coop_id IS NULL AND created_by = 'seed'", [coopId]);
-  const lua = await pool.query("INSERT INTO cooperatives (code, name) VALUES ('htx-lua', $1) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name RETURNING id", [
-    "Hợp tác xã lụa Vạn Phúc (demo)",
-  ]);
-  const luaId = lua.rows[0].id;
+  const luaId = await ensureDemoCoop("htx-lua", "HTX Lụa Vạn Phúc", "Hợp tác xã lụa Vạn Phúc (demo)");
   await pool.query(
     "INSERT INTO producers (username, display_name, type, coop_id, village_id) VALUES ('lua', $1, 'nghe-nhan', $2, (SELECT id FROM villages WHERE name = $3)) ON CONFLICT (username) DO NOTHING",
     ["Chị Lụa (nghệ nhân dệt lụa Vạn Phúc)", luaId, "Làng lụa Vạn Phúc, Hà Đông"],
@@ -285,7 +288,7 @@ const { handleAudit, runArchive } = createAuditRoutes({
 });
 
 const routers = [
-  createConfigRoutes({ access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, ASSISTANT_INDEXES, assistantContext, kiln, KILN }),
+  createConfigRoutes({ getPool, access, ACCESS, SECTORS, sectors, assistant, ASSISTANT_INDEXES, assistantContext, kiln, KILN }),
   createIotRoutes({ access, ACCESS, devices, devicesForUser, SECTORS, KILN, kiln, s3, readLatestReadings, iotDayCache }),
   createProductRoutes({ getPool, access, ACCESS, requirePermission, sectors, SECTORS, kiln, KILN, ocop, OCOP, overview, devices, s3, IotError, parseWindow, buildEvidence, gs1, getScanAlerts: () => scanAlerts }),
   createOcopRoutes({ getPool, access, ACCESS, requirePermission, ocop, OCOP, flowable, docsS3, attachments, scanner, scanRequired: SCAN_REQUIRED, pdf }),

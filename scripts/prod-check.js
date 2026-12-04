@@ -13,7 +13,7 @@ const SECRET_KEYS = [
   "TRACE_S3_PASSWORD", "TRACE_DOCS_PASSWORD", "ANCHOR_S3_PASSWORD", "AUDIT_INGEST_KEY", "FLOWABLE_PROXY_KEY", "APISIX_ADMIN_KEY", "APISIX_VIEWER_KEY",
 ];
 const WEAK = /^(admin|administrator|tester|hoa|tuan|ocop|viewer|password|passw0rd|postgres|minioadmin|rest-admin|test|secret|123456\d*|change_?me.*)$/i;
-const DEMO_USERS = ["hoa", "tuan", "ocop", "tester", "viewer"];
+const DEMO_USERS = require("./demo-users.json").flatMap(({ username, legacyUsernames = [] }) => [username, ...legacyUsernames]);
 
 /**
  * env: đối tượng khóa-giá trị của .env. ctx: { composeText, keycloakUsers (mảng tên người dùng hoặc null nếu không đọc được) }.
@@ -57,7 +57,7 @@ function audit(env, ctx = {}) {
 
   if (ctx.keycloakUsers) {
     const demo = DEMO_USERS.filter((u) => ctx.keycloakUsers.includes(u));
-    if (demo.length) add("fail", "demo-users", `Còn tài khoản thử với mật khẩu trùng tên: ${demo.join(", ")} (xóa hoặc đổi mật khẩu trước khi đưa lên Internet)`);
+    if (demo.length) add("fail", "demo-users", `Còn tên tài khoản demo trong realm: ${demo.join(", ")} (rà soát trước khi đưa lên Internet)`);
     else add("ok", "demo-users", "Không còn tài khoản thử mặc định");
   } else add("warn", "demo-users", "Không đọc được danh sách người dùng Keycloak (hệ thống đang tắt?), chưa kiểm tra tài khoản thử");
   return out;
