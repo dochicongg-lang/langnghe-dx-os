@@ -3,7 +3,7 @@
 // Kiểm tra THẬT sao lưu và khôi phục: tạo dấu thử ở cả BA kho dữ liệu (PostgreSQL qua API, MinIO, Keycloak), sao lưu bằng scripts/backup.sh,
 // XÓA các dấu thử, khôi phục bằng scripts/restore.sh, rồi kiểm tra cả ba dấu thử đã trở lại và hệ thống dùng được (đăng nhập, trang công khai).
 // Cũng kiểm tra restore.sh từ chối chạy khi thiếu --yes hoặc khi bản sao lưu bị sửa (không đụng tới dữ liệu hiện tại), và heal.sh.
-// Chạy: node scripts/check-backup-restore.js   (sau bash scripts/upgrade.sh). Mất vài phút vì khôi phục khởi động lại các dịch vụ.
+// Chỉ chạy trên QA riêng. Cần DXOS_RESTORE_CONTEXT, DXOS_RESTORE_ENGINE_ID và DXOS_RESTORE_PROJECT.
 // LƯU Ý: khôi phục GHI ĐÈ dữ liệu hiện tại bằng bản vừa sao lưu (cùng nội dung, trừ dữ liệu phát sinh trong vài phút chạy bài kiểm tra này).
 const fs = require("fs");
 const path = require("path");
@@ -12,6 +12,11 @@ const env = Object.fromEntries(fs.readFileSync(".env", "utf8").split(/\r?\n/).ma
 const GW = `http://localhost:${Number(env.APISIX_GATEWAY_PORT ?? 9080)}`;
 const KC = `http://localhost:8080/realms/${env.KEYCLOAK_REALM ?? "dxos"}/protocol/openid-connect/token`;
 const BASH = process.env.BASH_EXE ?? "bash";
+const restoreTarget = [
+  "--context", process.env.DXOS_RESTORE_CONTEXT ?? "",
+  "--engine-id", process.env.DXOS_RESTORE_ENGINE_ID ?? "",
+  "--project", process.env.DXOS_RESTORE_PROJECT ?? "",
+];
 const TS = Date.now();
 const DIR = `backups/check-${TS}`; // dấu / để bash trên Windows không coi dấu gạch chéo ngược là ký tự thoát
 const CODE = `BKP-${TS}`;
@@ -26,6 +31,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const docker = (...a) => execFileSync("docker", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const psql = (sql) => docker("exec", "dxos-postgres", "psql", "-U", env.POSTGRES_USER ?? "postgres", "-d", env.TRACE_DB ?? "traceability", "-tAc", sql);
 const sh = (script) => spawnSync(BASH, ["-c", script], { encoding: "utf8", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+const restore = (...args) => spawnSync(BASH, ["scripts/restore.sh", ...restoreTarget, ...args], { encoding: "utf8" });
 const mc = (...args) => docker("exec", "-e", `MC_HOST_x=http://${env.MINIO_ROOT_USER}:${env.MINIO_ROOT_PASSWORD}@localhost:9000`, "dxos-minio", "mc", ...args);
 const kc = (snippet) => {
   const r = sh(`set -a; . ./.env; set +a; . scripts/lib-keycloak.sh; kc_login >/dev/null 2>&1; ${snippet}`);
@@ -61,6 +67,15 @@ const waitGateway = async () => {
 };
 
 (async () => {
+  const preflight = restore("--check-target");
+  if (preflight.status !== 0) throw new Error(preflight.stderr?.trim() || "Đích restore QA chưa được xác minh.");
+  const endpoint = docker("context", "inspect", process.env.DXOS_RESTORE_CONTEXT, "--format", "{{.Endpoints.docker.Host}}");
+  if (!/^(unix:\/\/\/|npipe:\/\/\/\/\.\/pipe\/)/.test(endpoint)) {
+    throw new Error("Test này gọi API qua localhost và chỉ dùng Docker Engine QA cục bộ.");
+  }
+  if (docker("info", "--format", "{{.ID}}") !== process.env.DXOS_RESTORE_ENGINE_ID) {
+    throw new Error("Docker Engine hiện tại không khớp đích restore QA.");
+  }
   const tester = await token("tester");
 
   // ---- Tạo dấu thử ở cả ba kho ----
@@ -76,11 +91,11 @@ const waitGateway = async () => {
   await waitGateway();
 
   // ---- An toàn: restore từ chối khi thiếu --yes hoặc bản sao lưu bị sửa ----
-  const noYes = sh(`bash scripts/restore.sh ${DIR}`);
+  const noYes = restore(DIR);
   ok(noYes.status !== 0 && /--yes/.test(noYes.stdout + noYes.stderr), "restore.sh từ chối khi thiếu --yes");
   fs.copyFileSync(path.join(DIR, "pg-" + env.TRACE_DB + ".dump"), path.join(DIR, "pg.keep"));
   fs.appendFileSync(path.join(DIR, "pg-" + env.TRACE_DB + ".dump"), "x"); // mô phỏng bản sao lưu bị sửa
-  const bad = sh(`bash scripts/restore.sh ${DIR} --yes`);
+  const bad = restore(DIR, "--yes");
   ok(bad.status !== 0 && /hỏng hoặc bị sửa/.test(bad.stdout + bad.stderr), "restore.sh từ chối bản sao lưu bị sửa và CHƯA đụng tới dữ liệu hiện tại");
   ok(Number(psql(`SELECT count(*) FROM products WHERE code = '${CODE}'`)) === 1, "dữ liệu hiện tại còn nguyên sau lần restore bị từ chối");
   fs.copyFileSync(path.join(DIR, "pg.keep"), path.join(DIR, "pg-" + env.TRACE_DB + ".dump"));
@@ -103,7 +118,7 @@ const waitGateway = async () => {
 
   // ---- Khôi phục ----
   console.log("Khôi phục (khởi động lại dịch vụ, vài phút)...");
-  const rs = sh(`bash scripts/restore.sh ${DIR} --yes`);
+  const rs = restore(DIR, "--yes");
   ok(rs.status === 0 && /XONG/.test(rs.stdout), "restore.sh chạy xong");
   if (rs.status !== 0) console.log((rs.stdout + rs.stderr).slice(-1500));
   await waitGateway();
@@ -143,6 +158,6 @@ const waitGateway = async () => {
   process.exit(fail ? 1 : 0);
 })().catch((e) => {
   console.error("Lỗi:", e.message);
-  console.error(`Bản sao lưu (nếu có) ở ${DIR}; khôi phục thủ công: bash scripts/restore.sh ${DIR} --yes`);
+  console.error(`Bản sao lưu (nếu có) ở ${DIR}; chỉ dùng lại sau khi xác minh đúng đích QA.`);
   process.exit(2);
 });
