@@ -7,7 +7,7 @@
 export const roleDescriptions: Record<string, string> = {
   admin: "Quản lý toàn bộ hệ thống và mọi hồ sơ.",
   editor: "Quản lý toàn bộ hệ thống và mọi hồ sơ.",
-  producer: "Quản lý sản phẩm và hồ sơ OCOP của chính bạn.",
+  producer: "Quản lý sản phẩm, hồ sơ OCOP và sổ thu chi xưởng riêng tư của chính bạn.",
   "coop-officer": "Hỗ trợ và sơ duyệt hồ sơ cho các thành viên cùng hợp tác xã. Khi đăng nhập trên trình duyệt, bạn cần thêm mã xác minh.",
   "ocop-officer": "Xem mọi hồ sơ và ghi kết quả OCOP chính thức.",
   readonly: "Chỉ xem thông tin, không chỉnh sửa được.",
@@ -44,6 +44,15 @@ export const permissionGroups: PermissionGroup[] = [
       { code: "application.update", text: "Sửa, đính kèm giấy tờ và nộp hồ sơ" },
       { code: "application.review", text: "Sơ duyệt hồ sơ tại hợp tác xã" },
       { code: "application.decide", text: "Ghi kết quả OCOP chính thức" },
+    ],
+  },
+  {
+    title: "Sổ thu chi xưởng và xu hướng thị trường",
+    items: [
+      { code: "ledger.read", text: "Xem sổ thu chi và công nợ xưởng" },
+      { code: "ledger.create", text: "Ghi nhận thu chi, nạp hóa đơn/sao kê và tạo VietQR" },
+      { code: "ledger.update", text: "Cập nhật thu công nợ hoặc hủy bút toán" },
+      { code: "trends.read", text: "Xem phân tích xu hướng và thịnh hành thị trường (ẩn danh)" },
     ],
   },
   {

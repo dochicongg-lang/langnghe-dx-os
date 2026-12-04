@@ -265,8 +265,9 @@ curl -fsS -X PUT "$ADMIN/routes/trace" -H "X-API-KEY: $APISIX_ADMIN_KEY" -d @- <
     "serverless-pre-function": { "phase": "rewrite", "functions": ["${LUA_TRACE}"] },
     "cors": {
       "allow_origins": "${CORS_ORIGIN}",
-      "allow_methods": "GET,POST,PUT,DELETE,OPTIONS",
+      "allow_methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
       "allow_headers": "Authorization,Content-Type",
+      "expose_headers": "X-SHA256",
       "max_age": 3600
     },
     "openid-connect": {

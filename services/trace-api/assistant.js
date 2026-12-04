@@ -300,10 +300,11 @@ function personaMeta(persona, roleLabel, { llmEnabled = false, canAudit = false,
   return {
     ...common,
     personaLabel: "Trợ lý Chủ thể sản xuất",
-    subtitle: "Theo dõi hồ sơ OCOP của riêng bạn, kiểm tra giấy tờ còn thiếu, trạng thái bằng chứng IoT lò nung và giải đáp quy định.",
-    capabilities: ["Kiểm tra giấy tờ thiếu trong hồ sơ", "Theo dõi mẻ nung chưa gắn cảm biến", "Bảo vệ dữ liệu nội bộ (Zero-Leakage)"],
+    subtitle: "Theo dõi hồ sơ OCOP, sổ thu chi & công nợ riêng tư của bạn, bằng chứng IoT lò nung và giải đáp quy định.",
+    capabilities: ["Kiểm tra giấy tờ thiếu trong hồ sơ", "Tóm tắt sổ thu chi & công nợ riêng tư", "Bảo vệ dữ liệu nội bộ (Zero-Leakage)"],
     suggestions: [
       "Hôm nay tôi cần làm gì cho hồ sơ và sản phẩm của mình?",
+      "Tình hình thu chi và công nợ xưởng của tôi hiện ra sao?",
       "Hồ sơ của tôi hiện đang thiếu giấy tờ gì?",
       "Mẻ nung sản phẩm của tôi có đạt chuẩn không?",
       "Hồ sơ OCOP nhóm hàng thủ công mỹ nghệ cần giấy tờ gì?",
@@ -503,10 +504,27 @@ function summarizeForProducer(liveData, f) {
   const products = liveData.products ?? [];
   const runs = liveData.kilnRuns ?? [];
   const hasMine = hasAny(f, ["cua toi", "toi dang", "toi co", "toi can", /\bminh\b/, "viec cua", /\bocop-[a-z0-9-]+\b/, /\b(gom|lua)-[a-z0-9-]+\b/]);
-  const looksLikeRule = !hasMine && hasAny(f, ["ngay lam viec", "hieu luc bao lau", "la bao nhieu", "bao nhieu ngay", "toi da", "dinh dang", "quy dinh"]);
+  const looksLikeRule = !hasMine && hasAny(f, ["ngay lam viec", "hieu luc bao lau", "la bao nhieu", "bao nhieu ngay", "toi da", "dinh dang", "quy dinh", "tt 152", "thong tu 152", "bo thue khoan"]);
   if (looksLikeRule) return null;
-  const personalCue = hasMine || hasAny(f, ["trang thai", "tien do", "bo sung", "tra ve", "can lam gi", "hom nay", "chua gan", "danh sach", "tom tat", "ho so nao", "san pham nao", "co bao nhieu ho so", "co bao nhieu san pham"]);
+  const personalCue = hasMine || hasAny(f, ["trang thai", "tien do", "bo sung", "tra ve", "can lam gi", "hom nay", "chua gan", "danh sach", "tom tat", "ho so nao", "san pham nao", "co bao nhieu ho so", "co bao nhieu san pham", "thu chi", "cong no", "doanh thu", "loi nhuan", "so xuong"]);
   if (!personalCue) return null;
+
+  const isLedger = hasAny(f, ["thu chi", "cong no", "doanh thu", "loi nhuan", "dong tien", "so xuong", "tien no"]);
+  if (isLedger && liveData.ledgerSummary) {
+    const l = liveData.ledgerSummary;
+    const net = Number(l.incomeVnd ?? 0) - Number(l.expenseVnd ?? 0);
+    const fmt = (n) => `${Math.round(Number(n ?? 0)).toLocaleString("vi-VN")} đ`;
+    return {
+      answer: `Sổ thu chi riêng của bạn (${liveData.username}, ${l.entries} bút toán đang hiệu lực): Tổng thu ${fmt(l.incomeVnd)}, tổng chi ${fmt(l.expenseVnd)}, dòng tiền ròng ${fmt(net)}, công nợ còn phải thu ${fmt(l.receivableVnd)}. Chỉ riêng bạn xem được chi tiết này.`,
+      highlights: [
+        { label: "Tổng thu", value: fmt(l.incomeVnd) },
+        { label: "Tổng chi", value: fmt(l.expenseVnd) },
+        { label: "Công nợ cần thu", value: fmt(l.receivableVnd) },
+      ],
+      actions: [{ label: "Mở Sổ thu chi xưởng", href: "/thu-nhap" }],
+      sources: [{ title: `Sổ thu chi riêng tư (${liveData.username})`, ref: "Zero-Trust scope own" }],
+    };
+  }
 
   const isTodo = hasAny(f, ["can lam gi", "hom nay", "viec cua", "tom tat", "tong quan"]);
   const isApps = hasAny(f, ["ho so", "giay to", "thieu", "bo sung", "nop", "tien do", "trang thai", "tra ve"]);
@@ -695,7 +713,10 @@ function formatFactSheet(persona, liveData) {
   if (persona === "producer") {
     const apps = (liveData.applications ?? []).slice(0, 5).map((a) => `${a.code}:${STATE_LABELS[a.state] ?? a.state}${a.missingDocs?.length ? `(thiếu ${a.missingDocs.join(",")})` : ""}`).join("; ");
     const prods = (liveData.products ?? []).slice(0, 6).map((p) => `${p.code}(${p.has_iot ? "có IoT" : "chưa IoT"})`).join(", ");
-    return `Tài khoản ${liveData.username} (HTX ${liveData.coop || "cá nhân"}). Hồ sơ: ${apps || "chưa có"}. Sản phẩm: ${prods || "chưa có"}.`;
+    const ledger = liveData.ledgerSummary
+      ? ` Sổ thu chi: ${liveData.ledgerSummary.entries} bút toán, thu ${liveData.ledgerSummary.incomeVnd}đ, chi ${liveData.ledgerSummary.expenseVnd}đ, công nợ còn thu ${liveData.ledgerSummary.receivableVnd}đ.`
+      : "";
+    return `Tài khoản ${liveData.username} (HTX ${liveData.coop || "cá nhân"}). Hồ sơ: ${apps || "chưa có"}. Sản phẩm: ${prods || "chưa có"}.${ledger}`;
   }
   if (persona === "admin" && liveData.overview) {
     const ov = liveData.overview;
@@ -709,7 +730,7 @@ function synthesizeLiveContext(persona, question, liveData) {
   if (!liveData) return null;
   const f = expandFoldedText(question);
   if (persona === "buyer") {
-    if (hasAny(f, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/])) return null;
+    if (hasAny(f, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/, "so thu chi", "cong no xuong"])) return null;
     if (!liveData.product) {
       return asksBuyerVerificationSummary(f) ? {
         matched: false,
@@ -880,7 +901,7 @@ async function answerForPersona({
     };
   }
 
-  if (persona === "buyer" && hasAny(effectiveFold, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/])) {
+  if (persona === "buyer" && hasAny(effectiveFold, ["kiem toan", /\baudit\b/, "kho lanh", "lakehouse", "ho so nhap", "mat khau", "phan quyen", /\botp\b/, "so thu chi", "cong no xuong"])) {
     return {
       persona,
       personaLabel: meta.personaLabel,

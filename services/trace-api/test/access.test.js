@@ -80,9 +80,48 @@ test("readonly và ocop-officer xem được toàn bộ nhưng không ghi", () =
 });
 
 test("permissionsOf trả bảng quyền hiệu lực cho giao diện", () => {
-  assert.deepEqual(access.permissionsOf(CFG, ["producer"]), { "product.read": "coop", "product.create": "self", "product.update": "own", "application.read": "own", "application.create": "self", "application.update": "own" });
-  assert.deepEqual(access.permissionsOf(CFG, ["readonly"]), { "product.read": "all" });
+  assert.deepEqual(access.permissionsOf(CFG, ["producer"]), {
+    "product.read": "coop",
+    "product.create": "self",
+    "product.update": "own",
+    "application.read": "own",
+    "application.create": "self",
+    "application.update": "own",
+    "ledger.read": "own",
+    "ledger.create": "self",
+    "ledger.update": "own",
+    "trends.read": "coop",
+  });
+  assert.deepEqual(access.permissionsOf(CFG, ["readonly"]), { "product.read": "all", "trends.read": "all" });
   assert.deepEqual(access.permissionsOf(CFG, ["iot-writer"]), {});
+});
+
+test("sổ thu chi (ledger.*): tuyệt đối riêng tư cho chính chủ thể, cán bộ HTX/OCOP/chỉ xem không đọc được", () => {
+  const hoa = u(["producer"]);
+  const lan = u(["producer"], { name: "lan" });
+  assert.equal(access.authorize(CFG, hoa, "ledger.read", { owner: "hoa", coop: "htx-a" }), true);
+  assert.equal(access.authorize(CFG, hoa, "ledger.read", { owner: "lan", coop: "htx-a" }), false);
+  assert.equal(access.authorize(CFG, hoa, "ledger.update", { owner: "lan", coop: "htx-a" }), false);
+  assert.equal(access.authorize(CFG, hoa, "ledger.create", { coop: "htx-a" }), true);
+  assert.equal(access.authorize(CFG, u(["producer"], { coop: "" }), "ledger.create", { coop: "" }), false);
+  assert.equal(access.authorize(CFG, lan, "ledger.read", { owner: "hoa", coop: "htx-a" }), false);
+  for (const role of ["coop-officer", "ocop-officer", "readonly", "iot-writer"]) {
+    const actor = u([role], { name: role, coop: "htx-a" });
+    assert.equal(access.authorize(CFG, actor, "ledger.read", { owner: "hoa", coop: "htx-a" }), false, `${role} không được đọc sổ`);
+    assert.equal(access.authorize(CFG, actor, "ledger.create", { coop: "htx-a" }), false, `${role} không được tạo sổ`);
+    assert.equal(access.authorize(CFG, actor, "ledger.update", { owner: "hoa", coop: "htx-a" }), false, `${role} không được sửa sổ`);
+  }
+  assert.equal(access.authorize(CFG, u(["admin"], { name: "tester", coop: "" }), "ledger.read", { owner: "hoa", coop: "htx-a" }), true);
+});
+
+test("xu hướng thị trường (trends.read): cách ly theo HTX cho producer/coop-officer, mở toàn tỉnh cho ocop-officer/readonly/admin", () => {
+  assert.equal(access.authorize(CFG, u(["producer"]), "trends.read", { coop: "htx-a" }), true);
+  assert.equal(access.authorize(CFG, u(["producer"]), "trends.read", { coop: "htx-b" }), false);
+  assert.equal(access.authorize(CFG, u(["coop-officer"]), "trends.read", { coop: "htx-a" }), true);
+  assert.equal(access.authorize(CFG, u(["coop-officer"]), "trends.read", { coop: "htx-b" }), false);
+  assert.equal(access.authorize(CFG, u(["ocop-officer"], { coop: "" }), "trends.read", { coop: "htx-b" }), true);
+  assert.equal(access.authorize(CFG, u(["readonly"], { coop: "" }), "trends.read", { coop: "htx-b" }), true);
+  assert.equal(access.authorize(CFG, u(["iot-writer"]), "trends.read", { coop: "htx-a" }), false);
 });
 
 test("validate: từ chối cấu hình sai", () => {

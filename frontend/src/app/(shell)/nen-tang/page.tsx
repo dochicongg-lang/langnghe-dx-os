@@ -45,7 +45,7 @@ export default function PlatformPage() {
     {
       letter: "H",
       title: "Human: con người và vai trò",
-      common: "Một lần đăng nhập cho mọi trang. Mỗi người có vai trò (người sản xuất, cán bộ hợp tác xã, cán bộ OCOP, người xem) và chỉ thấy, chỉ làm đúng việc của mình, theo từng hợp tác xã.",
+      common: "Một lần đăng nhập cho mọi trang. Mỗi người có vai trò (người sản xuất, cán bộ hợp tác xã, cán bộ OCOP, người xem) và chỉ thấy, chỉ làm đúng việc của mình, theo từng hợp tác xã; sổ thu chi của từng xưởng được tách riêng tư tuyệt đối.",
       a: "Nghệ nhân gốm lập sản phẩm và hồ sơ của mình; cán bộ hợp tác xã sơ duyệt.",
       b: "Hợp tác xã lụa dùng đúng các vai trò đó, không cần thiết lập lại.",
       link: { href: "/human", label: "Xem tài khoản và quyền của tôi" },
@@ -61,7 +61,7 @@ export default function PlatformPage() {
     {
       letter: "D",
       title: "Data: dữ liệu và truy xuất",
-      common: "Mỗi sản phẩm có hành trình bảy công đoạn, lưu bền vững, có kho lưu trữ lâu dài và kho khóa chống sửa. Người mua quét mã QR là xem được. Điểm khác giữa các ngành nằm ở chuỗi công đoạn:",
+      common: "Mỗi sản phẩm có hành trình bảy công đoạn, lưu bền vững kèm sổ thu chi xưởng (S1a/S3-HKD) và hồ dữ liệu Parquet ẩn danh theo tuần cho phân tích thị trường. Người mua quét mã QR là xem được. Điểm khác giữa các ngành nằm ở chuỗi công đoạn:",
       a: primary ? <Chain sector={primary} /> : null,
       b: secondary ? <Chain sector={secondary} /> : null,
       link: { href: "/trace", label: "Xem sản phẩm theo ngành" },
@@ -69,7 +69,7 @@ export default function PlatformPage() {
     {
       letter: "I",
       title: "Intelligence: phân tích và trợ lý",
-      common: "Trợ lý hỏi đáp trả lời kèm nguồn, dùng cho mọi ngành. Phân tích theo bộ luật có giải thích được gắn riêng cho từng ngành khi có dữ liệu cảm biến.",
+      common: "Trợ lý hỏi đáp trả lời kèm nguồn, dùng cho mọi ngành. Kết hợp phân tích cảm biến lò/bể theo luật minh bạch và thuật toán xác định xu hướng thịnh hành (Time-Decayed Trend Score + MAD + khử mùa vụ, ẩn danh k-anonymity).",
       a: (
         <>
           <Tag ok>Đã có</Tag>

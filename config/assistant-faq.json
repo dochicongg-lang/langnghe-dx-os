@@ -108,6 +108,18 @@
       "audiences": ["admin"],
       "title": "Vận hành, sao lưu và bật chế độ AI cục bộ (--profile ai)",
       "text": "Trước khi đưa hệ thống lên Internet thật, quản trị viên cần chạy node scripts/prod-check.js, chuyển IOT_LOCK_MODE=COMPLIANCE, bật ClamAV (--profile full, CLAMAV_REQUIRED=true), cấu hình Caddy HTTPS (--profile prod), đặt lịch scripts/backup.sh và kiểm tra scripts/heal.sh. Để bật LLM tổng hợp tiếng Việt hoàn toàn ngoại tuyến qua Ollama, khởi động thêm profile --profile ai và đặt OLLAMA_URL=http://ollama:11434."
+    },
+    {
+      "id": "producer-so-thu-chi-tt152",
+      "audiences": ["producer", "admin"],
+      "title": "Sổ thu chi xưởng S1a-HKD, S3-HKD và bỏ thuế khoán 2026",
+      "text": "Từ năm 2026 bỏ thuế khoán, hộ sản xuất ghi chép doanh thu và chi phí theo hướng dẫn tham khảo Thông tư 152/2025/TT-BTC (S1a-HKD cho doanh thu, S3-HKD cho chi phí). Sổ thu chi xưởng chỉ riêng chủ thể sản xuất xem được (cán bộ HTX không xem được lãi lỗ chi tiết). Khoản chi từ 5 triệu đồng trở lên được nhắc thanh toán không dùng tiền mặt, và chủ thể có thể xuất PDF có mã băm SHA-256 để đính kèm thẳng vào hồ sơ OCOP."
+    },
+    {
+      "id": "xu-huong-thinh-hanh",
+      "audiences": ["producer", "admin"],
+      "title": "Thuật toán xác định xu hướng thịnh hành và bảo vệ k-anonymity",
+      "text": "Hệ thống tổng hợp dữ liệu bán hàng ẩn danh cùng lượt quét QR công khai qua DuckDB Lakehouse, tính điểm thịnh hành suy giảm theo thời gian (Time-Decayed Trend Score), phát hiện nhóm mới nổi bằng Modified Z-Score (MAD) và khử nhiễu mùa vụ. Để bảo vệ bí mật kinh doanh, nhóm sản phẩm có ít hơn 3 chủ thể đóng góp (k-anonymity) sẽ bị ẩn chi tiết trên bảng thịnh hành."
     }
   ]
 }

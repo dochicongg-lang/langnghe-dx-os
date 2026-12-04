@@ -248,6 +248,7 @@ services:
       OCOP_PROFILES_FILE: /app/config/ocop-profiles.json
       KILN_PROFILES_FILE: /app/config/kiln-profiles.json
       SECTORS_FILE: /app/config/sectors.json
+      LEDGER_PROFILES_FILE: /app/config/ledger-profiles.json
       AUDIT_INGEST_KEY: ${AUDIT_INGEST_KEY}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM}
@@ -285,6 +286,7 @@ services:
       - ./config/ocop-profiles.json:/app/config/ocop-profiles.json:ro
       - ./config/kiln-profiles.json:/app/config/kiln-profiles.json:ro
       - ./config/sectors.json:/app/config/sectors.json:ro
+      - ./config/ledger-profiles.json:/app/config/ledger-profiles.json:ro
       - ./config/assistant-faq.json:/app/config/assistant-faq.json:ro
       - ./openapi.yaml:/app/openapi.yaml:ro
     depends_on:

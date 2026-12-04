@@ -254,6 +254,15 @@ test("answerForPersona: Chủ thể sản xuất kiểm tra hồ sơ thiếu gi�
   const rAudit = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Tình trạng nhật ký kiểm toán hiện tại", liveData: prodData });
   assert.equal(rAudit.matched, false);
   assert.match(rAudit.answer, /Quản trị hệ thống/);
+
+  // Chủ thể hỏi sổ thu chi / công nợ riêng tư của chính mình -> trả đúng số liệu + link /thu-nhap
+  const prodWithLedger = { ...prodData, ledgerSummary: { entries: 5, incomeVnd: 15_000_000, expenseVnd: 6_200_000, receivableVnd: 3_000_000 } };
+  const rLedger = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Tình hình thu chi và công nợ xưởng của tôi hiện ra sao?", liveData: prodWithLedger });
+  assert.equal(rLedger.matched, true);
+  assert.equal(rLedger.mode, "live-data");
+  assert.match(rLedger.answer, /15\.000\.000/);
+  assert.match(rLedger.answer, /3\.000\.000/);
+  assert.ok(rLedger.actions.some((a) => a.href === "/thu-nhap"));
 });
 
 test("answerForPersona: Quản trị tổng hợp điều hành, chặn cán bộ HTX xem audit, và hỗ trợ Ollama RAG + fallback", async () => {

@@ -1,0 +1,94 @@
+{
+  "_doc": "Cấu hình Sổ thu chi xưởng & quy tắc tham khảo cho hộ sản xuất làng nghề (TT 152/2025/TT-BTC thay thế TT 88/2021/TT-BTC từ 01/01/2026 & minh chứng OCOP QĐ 26/2026/QĐ-TTg). Đặt ngưỡng trong tệp cấu hình (C29) để thay đổi không cần sửa mã.",
+  "defaultProfile": "vn-hkd-2026",
+  "profiles": {
+    "vn-hkd-2026": {
+      "name": "Hộ sản xuất & cá nhân kinh doanh Việt Nam (từ 2026)",
+      "effectiveFrom": "2026-01-01",
+      "verified": false,
+      "sourceNote": "Tổng hợp theo tiến trình bỏ thuế khoán từ 01/01/2026 (Thông tư 152/2025/TT-BTC) và yêu cầu minh chứng tài chính OCOP (QĐ 26/2026/QĐ-TTg). Mang tính hỗ trợ ghi chép nội bộ; chủ thể cần đối chiếu hướng dẫn của cơ quan thuế địa phương khi lập tờ khai chính thức.",
+      "legalBasis": [
+        "Thông tư 152/2025/TT-BTC hướng dẫn chế độ kế toán hộ kinh doanh, cá nhân kinh doanh (thay thế Thông tư 88/2021/TT-BTC)",
+        "Quyết định 26/2026/QĐ-TTg: Bộ tiêu chí đánh giá, phân hạng sản phẩm OCOP (Phần A và Phần B)"
+      ],
+      "books": [
+        {
+          "key": "S1a-HKD",
+          "label": "Sổ chi tiết doanh thu bán hàng hóa, dịch vụ (S1a-HKD)",
+          "entryType": "income"
+        },
+        {
+          "key": "S3-HKD",
+          "label": "Sổ chi phí sản xuất, kinh doanh (S3-HKD)",
+          "entryType": "expense"
+        }
+      ],
+      "channels": [
+        { "key": "tai-xuong", "label": "Bán tại xưởng / khách du lịch" },
+        { "key": "ban-si", "label": "Bán sỉ / đại lý" },
+        { "key": "san-tmdt", "label": "Sàn TMĐT (Shopee, Postmart...)" },
+        { "key": "livestream", "label": "Livestream / Mạng xã hội" },
+        { "key": "dat-hang-rieng", "label": "Đơn đặt hàng riêng / quà tặng" }
+      ],
+      "paymentMethods": [
+        { "key": "cash", "label": "Tiền mặt" },
+        { "key": "bank_transfer", "label": "Chuyển khoản ngân hàng" },
+        { "key": "other", "label": "Hình thức khác" }
+      ],
+      "thresholds": {
+        "annualRevenueTaxNoticeVnd": 1000000000,
+        "annualRevenueWarnRatio": 0.8,
+        "nonCashExpenseMinVnd": 5000000,
+        "receivableWarnDays": 3
+      },
+      "privacy": {
+        "trendMinProducers": 3
+      }
+    },
+    "hanoi-langnghe-2026": {
+      "name": "Hộ sản xuất & HTX Làng nghề Hà Nội 2026 (OCOP & QR đối soát)",
+      "effectiveFrom": "2026-05-22",
+      "verified": false,
+      "sourceNote": "Cấu hình mẫu mở rộng cho các làng nghề Hà Nội (Bát Tràng, Vạn Phúc...) kết hợp sổ sách hộ kinh doanh từ 2026 và kênh hội chợ/tuần lễ OCOP. Số liệu ngưỡng mang tính tham khảo; đối chiếu văn bản thuế và hướng dẫn Hội đồng OCOP thành phố trước khi dùng chính thức.",
+      "legalBasis": [
+        "Thông tư 152/2025/TT-BTC hướng dẫn chế độ kế toán hộ kinh doanh, cá nhân kinh doanh",
+        "Quyết định 26/2026/QĐ-TTg: Bộ tiêu chí đánh giá, phân hạng sản phẩm OCOP",
+        "Quyết định 3488/QĐ-UBND (Hà Nội): Quy chế Hội đồng OCOP thành phố 2026-2030"
+      ],
+      "books": [
+        {
+          "key": "S1a-HKD",
+          "label": "Sổ chi tiết doanh thu bán hàng hóa, dịch vụ (S1a-HKD)",
+          "entryType": "income"
+        },
+        {
+          "key": "S3-HKD",
+          "label": "Sổ chi phí sản xuất, kinh doanh (S3-HKD)",
+          "entryType": "expense"
+        }
+      ],
+      "channels": [
+        { "key": "tai-xuong", "label": "Bán tại xưởng / du lịch làng nghề" },
+        { "key": "hoi-cho-ocop", "label": "Hội chợ / Triển lãm OCOP & Tuần lễ làng nghề" },
+        { "key": "ban-si", "label": "Bán sỉ / đại lý & nhà hàng" },
+        { "key": "san-tmdt", "label": "Sàn TMĐT (Shopee, Postmart...)" },
+        { "key": "livestream", "label": "Livestream / Mạng xã hội" },
+        { "key": "dat-hang-rieng", "label": "Quà tặng đối ngoại / đặt hàng riêng" }
+      ],
+      "paymentMethods": [
+        { "key": "cash", "label": "Tiền mặt" },
+        { "key": "bank_transfer", "label": "Chuyển khoản / VietQR NAPAS" },
+        { "key": "other", "label": "Hình thức khác" }
+      ],
+      "thresholds": {
+        "annualRevenueTaxNoticeVnd": 1000000000,
+        "annualRevenueWarnRatio": 0.8,
+        "nonCashExpenseMinVnd": 5000000,
+        "receivableWarnDays": 3
+      },
+      "privacy": {
+        "trendMinProducers": 3
+      }
+    }
+  }
+}

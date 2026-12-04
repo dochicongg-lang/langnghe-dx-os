@@ -260,6 +260,58 @@ const DATASETS = {
       return { rows, lineage: [{ source: "postgres:audit_log", rows: rows.length, note: "không xuất đường dẫn và IP; bảng nguồn là chỉ-ghi-thêm có chuỗi băm" }] };
     },
   },
+  market_sales_weekly: {
+    title: "Tổng hợp bán hàng theo tuần (đã ẩn danh chủ thể)",
+    partitionDateField: "week_start",
+    partitionCoopField: "coop",
+    columns: [
+      { name: "week_start", type: "DATE" }, { name: "coop", type: "VARCHAR" }, { name: "sector", type: "VARCHAR" },
+      { name: "product_category", type: "VARCHAR" }, { name: "channel", type: "VARCHAR" },
+      { name: "distinct_producers", type: "INTEGER" }, { name: "units_sold", type: "INTEGER" },
+      { name: "revenue_vnd", type: "BIGINT" }, { name: "expense_vnd", type: "BIGINT" },
+    ],
+    async collect({ pool }) {
+      const { rows } = await pool.query(
+        `SELECT date_trunc('week', l.occurred_on)::date AS week_start,
+                COALESCE(c.code, '_none') AS coop,
+                l.sector,
+                COALESCE(NULLIF(l.product_category, ''), 'Sản phẩm chung') AS product_category,
+                COALESCE(l.channel, 'khac') AS channel,
+                COUNT(DISTINCT l.owner_username)::int AS distinct_producers,
+                COALESCE(SUM(l.quantity) FILTER (WHERE l.entry_type = 'income'), 0)::int AS units_sold,
+                COALESCE(SUM(l.amount_vnd) FILTER (WHERE l.entry_type = 'income'), 0)::bigint AS revenue_vnd,
+                COALESCE(SUM(l.amount_vnd) FILTER (WHERE l.entry_type = 'expense'), 0)::bigint AS expense_vnd
+         FROM ledger_entries l LEFT JOIN cooperatives c ON c.id = l.coop_id
+         WHERE l.voided_at IS NULL
+         GROUP BY 1, 2, 3, 4, 5
+         ORDER BY 1, 2, 3, 4, 5`,
+      );
+      return { rows, lineage: [{ source: "postgres:ledger_entries", rows: rows.length, note: "đã ẩn danh tuyệt đối owner_username; gom theo tuần/HTX/ngành/kênh" }] };
+    },
+  },
+  qr_engagement_weekly: {
+    title: "Lượt quét QR và xem danh bạ theo tuần (ẩn danh)",
+    partitionDateField: "week_start",
+    partitionCoopField: "coop",
+    columns: [
+      { name: "week_start", type: "DATE" }, { name: "coop", type: "VARCHAR" }, { name: "sector", type: "VARCHAR" },
+      { name: "product_category", type: "VARCHAR" }, { name: "event_type", type: "VARCHAR" }, { name: "total_hits", type: "INTEGER" },
+    ],
+    async collect({ pool }) {
+      const { rows } = await pool.query(
+        `SELECT date_trunc('week', q.day)::date AS week_start,
+                COALESCE(c.code, '_none') AS coop,
+                q.sector,
+                COALESCE(NULLIF(q.product_category, ''), 'Sản phẩm chung') AS product_category,
+                q.event_type,
+                SUM(q.hit_count)::int AS total_hits
+         FROM public_engagement_daily q LEFT JOIN cooperatives c ON c.id = q.coop_id
+         GROUP BY 1, 2, 3, 4, 5
+         ORDER BY 1, 2, 3, 4, 5`,
+      );
+      return { rows, lineage: [{ source: "postgres:public_engagement_daily", rows: rows.length, note: "chỉ đếm ẩn danh theo ngày, không lưu IP hay PII" }] };
+    },
+  },
 };
 
 // ---------- Truy vấn phân tích (mẫu cố định) ----------
@@ -273,6 +325,16 @@ const ANALYTICS = {
   "history-by-tier": { dataset: "application_history", title: "Lịch sử xử lý theo tầng lưu trữ", sql: "SELECT tier, action, count(*) AS n FROM {FILE} GROUP BY tier, action ORDER BY tier, n DESC, action" },
   "kiln-by-verdict": { dataset: "kiln_runs", title: "Mẻ nung và mẻ nhuộm theo kết luận", sql: "SELECT coalesce(verdict, 'không rõ') AS verdict, count(*) AS runs, round(avg(peak), 1) AS avg_peak, max(peak) AS max_peak FROM {FILE} GROUP BY 1 ORDER BY runs DESC, verdict" },
   "audit-by-status": { dataset: "audit_events", title: "Yêu cầu API theo nhóm mã trạng thái", sql: "SELECT (status // 100) * 100 AS status_class, count(*) AS n, round(avg(latency_ms), 1) AS avg_latency_ms FROM {FILE} GROUP BY 1 ORDER BY 1" },
+  "market-by-channel": {
+    dataset: "market_sales_weekly",
+    title: "Doanh thu và sản lượng thị trường theo kênh bán (ẩn danh)",
+    sql: "SELECT channel, sum(units_sold) AS units_sold, sum(revenue_vnd) AS revenue_vnd FROM {FILE} WHERE revenue_vnd > 0 GROUP BY channel ORDER BY revenue_vnd DESC",
+  },
+  "qr-engagement-by-sector": {
+    dataset: "qr_engagement_weekly",
+    title: "Lượt quan tâm QR và danh bạ theo ngành",
+    sql: "SELECT sector, event_type, sum(total_hits) AS hits FROM {FILE} GROUP BY sector, event_type ORDER BY hits DESC",
+  },
 };
 
 /**

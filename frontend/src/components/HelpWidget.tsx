@@ -5,10 +5,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ContactList from "./ContactList";
+import FloatingAssistantChat from "./FloatingAssistantChat";
 import Photo from "./Photo";
 import { contactChannels } from "@/lib/contact";
 
-type Panel = "help" | "contact" | null;
+type Panel = "ai" | "help" | "contact" | null;
 
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -55,6 +56,7 @@ export default function HelpWidget() {
 
   return (
     <div ref={box} className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3">
+      <FloatingAssistantChat open={panel === "ai"} onClose={() => setPanel(null)} />
       {panel === "help" && (
         <section id="help-widget" role="dialog" aria-label="Trợ giúp" className={panelCls}>
           <div className="relative">
@@ -92,6 +94,15 @@ export default function HelpWidget() {
         </section>
       )}
       <div className="flex items-center gap-2">
+        <button
+          onClick={() => toggle("ai")}
+          aria-expanded={panel === "ai"}
+          aria-controls="ai-assistant-widget"
+          className={`${btnCls} ${panel === "ai" ? "bg-stone-800 text-white" : "bg-white text-brand-800 ring-1 ring-brand-200 hover:bg-brand-50"}`}
+        >
+          <Icon d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+          {panel === "ai" ? "Đóng AI" : "Trợ lý AI"}
+        </button>
         {hasContact && (
           <button onClick={() => toggle("contact")} aria-expanded={panel === "contact"} aria-controls="contact-widget" className={`${btnCls} ${panel === "contact" ? "bg-stone-800 text-white" : "bg-white text-brand-800 ring-1 ring-brand-200 hover:bg-brand-50"}`}>
             <Icon d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z" />

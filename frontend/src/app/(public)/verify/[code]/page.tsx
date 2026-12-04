@@ -376,10 +376,6 @@ function Verify() {
             </div>
           </div>
 
-          <div className="mt-6">
-            <BuyerAssistant productCode={product.code} productName={product.name} />
-          </div>
-
           <aside className="mt-6 space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-700">
             {product.gs1 && (
               <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
@@ -408,6 +404,7 @@ function Verify() {
           </aside>
         </main>
       )}
+      {product && <BuyerAssistant productCode={product.code} productName={product.name} />}
     </div>
   );
 }

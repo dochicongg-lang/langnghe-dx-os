@@ -368,10 +368,32 @@ function createProductRoutes(ctx) {
     sendText(res, 200, JSON.stringify(doc, null, 2), "application/ld+json; charset=utf-8");
   }
 
+  function recordPublicEngagement(product, eventType) {
+    if (!product?.code) return;
+    const pool = getPool();
+    if (!pool) return;
+    const day = new Date().toISOString().slice(0, 10);
+    const sec = sectors.sectorOf(SECTORS, product.category).key;
+    pool
+      .query(
+        `INSERT INTO public_engagement_daily (day, product_code, product_category, sector, coop_id, event_type, hit_count)
+         SELECT $1::date, p.code, COALESCE(p.category, ''), $2, p.coop_id, $3, 1
+         FROM products p WHERE lower(p.code) = lower($4)
+         ON CONFLICT (day, product_code, event_type)
+         DO UPDATE SET hit_count = public_engagement_daily.hit_count + 1`,
+        [day, sec, eventType, product.code],
+      )
+      .catch(() => {});
+  }
+
   return async function handleProducts(req, res, parts, url, m) {
     // 1. Danh bạ sản phẩm công khai
     if (parts[0] === "public" && parts[1] === "directory" && parts.length === 2 && m === "GET") {
-      send(res, 200, await publicDirectory(url.searchParams));
+      const dir = await publicDirectory(url.searchParams);
+      if (url.searchParams.get("q") || url.searchParams.get("sector")) {
+        for (const item of dir.items.slice(0, 5)) recordPublicEngagement(item, "directory_view");
+      }
+      send(res, 200, dir);
       return true;
     }
 
@@ -381,6 +403,7 @@ function createProductRoutes(ctx) {
       if (!parsed) throw new HttpError(400, "Đường dẫn GS1 Digital Link không hợp lệ (kiểm tra chữ số kiểm tra Mod-10 của GTIN)");
       const code = await resolveGs1Product(parsed);
       const prod = await getProduct(code, { publicView: true });
+      recordPublicEngagement(prod, "verify_scan");
       if (url.searchParams.get("format") === "epcis" || (req.headers.accept ?? "").includes("application/ld+json")) {
         sendEpcis(req, res, prod);
       } else {
@@ -398,7 +421,9 @@ function createProductRoutes(ctx) {
 
     // 4. Tra cứu công khai 1 sản phẩm theo mã (/public/:code) — tránh nuốt /public/applications/...
     if (parts[0] === "public" && parts.length === 2 && parts[1] !== "applications" && m === "GET") {
-      send(res, 200, await getProduct(parts[1], { publicView: true }));
+      const prod = await getProduct(parts[1], { publicView: true });
+      recordPublicEngagement(prod, url.searchParams.get("src") === "dir" ? "directory_view" : "verify_scan");
+      send(res, 200, prod);
       return true;
     }
 

@@ -20,6 +20,9 @@ export interface Sector {
   defaultDevice?: string | null;
   sensorStage?: string | null;
   ocopGroup?: string | null; // nhóm sản phẩm OCOP của ngành
+  costCategories?: { key: string; label: string }[];
+  seasonality?: number[] | null;
+  seasonNote?: string;
   stages: SectorStage[];
 }
 

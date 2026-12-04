@@ -82,6 +82,7 @@ const PAIRS = [
   ["schemas/sectors.schema.json", "config/sectors.json"],
   ["schemas/kiln-profiles.schema.json", "config/kiln-profiles.json"],
   ["schemas/ocop-profiles.schema.json", "config/ocop-profiles.json"],
+  ["schemas/ledger-profiles.schema.json", "config/ledger-profiles.json"],
 ];
 
 function auditSchemas(root = ROOT) {
@@ -97,7 +98,18 @@ function auditSchemas(root = ROOT) {
     const oa = fs.readFileSync(openapiPath, "utf8");
     if (!/^openapi:\s*3\.1\.0\b/m.test(oa)) errors.push("openapi.yaml: phải khai báo openapi: 3.1.0");
     if (!oa.includes("/api/trace/v1")) errors.push("openapi.yaml: thiếu server đường dẫn /api/trace/v1");
-    for (const mustPath of ["/products:", "/iot/readings:", "/applications/{code}/council/scores:", "/applications/{code}/minutes.pdf:", "/alerts/proposals:", "/lake/analytics/{name}:"]) {
+    for (const mustPath of [
+      "/products:",
+      "/iot/readings:",
+      "/applications/{code}/council/scores:",
+      "/applications/{code}/minutes.pdf:",
+      "/alerts/proposals:",
+      "/lake/analytics/{name}:",
+      "/ledger/entries:",
+      "/ledger/import/preview:",
+      "/ledger/vietqr:",
+      "/intelligence/trends:",
+    ]) {
       if (!oa.includes(mustPath)) errors.push(`openapi.yaml: thiếu mô tả tuyến ${mustPath}`);
     }
   }
