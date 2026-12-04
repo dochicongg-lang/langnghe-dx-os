@@ -152,7 +152,9 @@ const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers
   const pub = JSON.parse(pubText);
   ok(pub.ocop?.official?.stars === 4 && pub.ocop.official.valid_until === "2029-08-16" && pub.ocop.official.active === true && /UBND/.test(pub.ocop.official.authority), "công khai: kết quả OCOP chính thức (4 sao, hiệu lực đến 2029-08-16, còn hiệu lực)");
   ok(pub.ocop?.platform?.confirmed_at && /chưa phải giấy chứng nhận/.test(pub.ocop.platform.note), "công khai: xác nhận của nền tảng, ghi rõ chưa phải giấy chứng nhận OCOP");
-  ok(!/"owner"|"actor"|created_by|OCOP-\d{8}|:"gom"|:"htx"|:"ocop"/.test(pubText), "công khai không lộ tên người dùng hay mã hồ sơ nội bộ");
+  const { sector, ...publicDetails } = pub;
+  ok(sector === "gom", "công khai: gom là mã ngành gốm của sản phẩm");
+  ok(!/"owner"|"actor"|owner_username|created_by|OCOP-\d{8}|:"gom"|:"htx"|:"ocop"/.test(JSON.stringify(publicDetails)), "công khai không lộ tên người dùng hay mã hồ sơ nội bộ");
 
   // Flowable thật sự chạy hết quy trình (xác nhận từ phía Flowable, không chỉ từ cơ sở dữ liệu của ta)
   const fl = await flowableGet(tester, `history/historic-process-instances?businessKey=${code}`);
