@@ -16,6 +16,7 @@ volumes:
   clamav-db:
   caddy-data:
   caddy-config:
+  ollama-data:
 
 services:
   # ---- Data: SQL ----
@@ -275,6 +276,8 @@ services:
       # admin của Flowable và chỉ làm được ba thao tác của quy trình OCOP (xem apisix/flowable-internal.lua).
       FLOWABLE_URL: http://apisix:9081/flowable-internal
       FLOWABLE_PROXY_KEY: ${FLOWABLE_PROXY_KEY}
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
     volumes:
       - ./config/iot-devices.json:/app/config/iot-devices.json:ro
       - ./config/access.json:/app/config/access.json:ro
@@ -396,5 +399,17 @@ services:
     depends_on:
       frontend:
         condition: service_healthy
+    networks:
+      - dxos-net
+
+  # ---- Trợ lý AI cục bộ (tùy chọn, bật bằng: docker compose --profile ai up -d) ----
+  ollama:
+    image: ollama/ollama:0.5.7
+    container_name: dxos-ollama
+    restart: unless-stopped
+    profiles: ["ai"]
+    mem_limit: 4g
+    volumes:
+      - ollama-data:/root/.ollama
     networks:
       - dxos-net

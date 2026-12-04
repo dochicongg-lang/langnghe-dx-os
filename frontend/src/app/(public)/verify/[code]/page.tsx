@@ -13,6 +13,7 @@ import SupplyChainGraph from "@/components/SupplyChainGraph";
 import { SkeletonDetail, SkeletonLine } from "@/components/Skeleton";
 import { flagText, fmtDuration, fmtTime } from "@/components/KilnEvidence";
 import KilnInsightPanel, { VerdictBadge } from "@/components/KilnInsight";
+import BuyerAssistant from "@/components/BuyerAssistant";
 import { fmtDate, stageLabels, stageOrder, type ProductDetail, type TraceEvent } from "@/lib/trace";
 import Tip from "@/components/Tip";
 
@@ -373,6 +374,10 @@ function Verify() {
                 </section>
               ))}
             </div>
+          </div>
+
+          <div className="mt-6">
+            <BuyerAssistant productCode={product.code} productName={product.name} />
           </div>
 
           <aside className="mt-6 space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-700">

@@ -427,6 +427,28 @@ paths:
       responses:
         "200":
           description: Số liệu tổng hợp
+  /assistant/meta:
+    get:
+      tags: [System]
+      summary: Thông tin nhân vật trợ lý AI (Chủ thể sản xuất hoặc Quản trị/Cán bộ) và câu hỏi gợi ý theo quyền
+      responses:
+        "200":
+          description: Cấu hình trợ lý theo nhân vật
+  /assistant/ask:
+    post:
+      tags: [System]
+      summary: Hỏi trợ lý AI Hybrid Zero-Trust RAG (tự phân tách ngữ cảnh theo quyền JWT)
+      responses:
+        "200":
+          description: Câu trả lời kèm chỉ số, hành động gợi ý và nguồn trích dẫn
+  /public/assistant/ask:
+    post:
+      tags: [Traceability]
+      summary: Trợ lý Người mua công khai tại trang quét QR (chỉ đọc dữ liệu công khai của mã sản phẩm)
+      security: []
+      responses:
+        "200":
+          description: Giải đáp minh bạch nguồn gốc, cảm biến nhiệt và chứng nhận OCOP
   /audit:
     get:
       tags: [Audit]

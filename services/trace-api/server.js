@@ -28,6 +28,7 @@ const scan = require("./scan");
 const reminders = require("./reminders");
 const lake = require("./lake");
 const assistant = require("./assistant");
+const { createAssistantContext } = require("./assistant-context");
 const alerting = require("./alerting");
 const pdf = require("./pdf");
 const gs1 = require("./gs1");
@@ -117,18 +118,19 @@ const kcAdmin = process.env.KC_MEMBERS_SECRET
   ? createKeycloakAdmin({ baseUrl: process.env.KEYCLOAK_INTERNAL_URL ?? "http://keycloak:8080", realm: process.env.KEYCLOAK_REALM ?? "dxos", clientId: process.env.KC_MEMBERS_CLIENT ?? "dxos-members", clientSecret: process.env.KC_MEMBERS_SECRET })
   : null;
 
-const ASSISTANT = assistant.buildIndex(
-  assistant.buildKnowledge({
-    profile: ocop.getProfile(OCOP),
-    kilnCfg: KILN,
-    accessCfg: ACCESS,
-    faq: assistant.loadFaq(process.env.ASSISTANT_FAQ_FILE ?? "/app/config/assistant-faq.json"),
-  }),
-);
+const ASSISTANT_CHUNKS = assistant.buildKnowledge({
+  profile: ocop.getProfile(OCOP),
+  kilnCfg: KILN,
+  accessCfg: ACCESS,
+  faq: assistant.loadFaq(process.env.ASSISTANT_FAQ_FILE ?? "/app/config/assistant-faq.json"),
+});
+const ASSISTANT = assistant.buildIndex(ASSISTANT_CHUNKS);
+const ASSISTANT_INDEXES = assistant.buildRoleIndexes(ASSISTANT_CHUNKS);
 
 let pool;
 const getPool = () => pool;
 const { requirePermission, needScope } = makeAuthHelpers(access, ACCESS);
+const assistantContext = createAssistantContext({ getPool, access, ACCESS, ocop, OCOP, kiln, KILN, sectors, SECTORS, overview });
 
 async function ensureDatabase() {
   const admin = new Client({ ...pgBase, database: "postgres" });
@@ -283,7 +285,7 @@ const { handleAudit, runArchive } = createAuditRoutes({
 });
 
 const routers = [
-  createConfigRoutes({ access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, kiln, KILN }),
+  createConfigRoutes({ access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, ASSISTANT_INDEXES, assistantContext, kiln, KILN }),
   createIotRoutes({ access, ACCESS, devices, devicesForUser, SECTORS, KILN, kiln, s3, readLatestReadings, iotDayCache }),
   createProductRoutes({ getPool, access, ACCESS, requirePermission, sectors, SECTORS, kiln, KILN, ocop, OCOP, overview, devices, s3, IotError, parseWindow, buildEvidence, gs1, getScanAlerts: () => scanAlerts }),
   createOcopRoutes({ getPool, access, ACCESS, requirePermission, ocop, OCOP, flowable, docsS3, attachments, scanner, scanRequired: SCAN_REQUIRED, pdf }),

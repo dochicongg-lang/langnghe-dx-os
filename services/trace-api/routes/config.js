@@ -106,9 +106,9 @@ function sandboxScenario(scenario) {
   return { iot: makeIot(baseCurve, 1152), opts: { peerCurves: [], checkSynthetic: true } };
 }
 
-/** Tuyến hệ thống, cấu hình ngành, OpenAPI/Scalar docs, hồ sơ bản thân và hỏi đáp trợ lý. */
+/** Tuyến hệ thống, cấu hình ngành, OpenAPI/Scalar docs, hồ sơ bản thân và trợ lý AI theo vai trò. */
 function createConfigRoutes(ctx) {
-  const { access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, kiln, KILN } = ctx;
+  const { access, ACCESS, SECTORS, sectors, assistant, ASSISTANT, ASSISTANT_INDEXES, assistantContext, kiln, KILN } = ctx;
 
   return async function handleConfig(req, res, parts, _url, m) {
     if (m === "GET" && parts[0] === "healthz") {
@@ -164,11 +164,59 @@ function createConfigRoutes(ctx) {
       return true;
     }
 
+    if (parts[0] === "assistant" && parts[1] === "meta" && parts.length === 2 && m === "GET") {
+      const user = getUser(req);
+      if (!access.canApi(ACCESS, user.roles)) throw new HttpError(403, "Vai trò của bạn không dùng được API này");
+      const { persona, roleLabel } = assistant.resolvePersona(access, ACCESS, user);
+      const canAudit = Boolean(access.scopeFor(ACCESS, user.roles, "audit.read"));
+      send(res, 200, assistant.personaMeta(persona, roleLabel, { llmEnabled: Boolean(process.env.OLLAMA_URL), canAudit }));
+      return true;
+    }
+
     if (parts[0] === "assistant" && parts[1] === "ask" && parts.length === 2 && m === "POST") {
       const user = getUser(req);
       if (!access.canApi(ACCESS, user.roles)) throw new HttpError(403, "Vai trò của bạn không dùng được API này");
       const body = await readJson(req);
-      const reply = await assistant.askWithLlm(ASSISTANT, body?.question, {
+      const { persona, roleLabel } = assistant.resolvePersona(access, ACCESS, user);
+      let liveData = null;
+      if (assistantContext) {
+        try {
+          liveData = persona === "admin"
+            ? await assistantContext.loadAdminContext(user)
+            : await assistantContext.loadProducerContext(user);
+        } catch (e) {
+          console.error("[trace-api] lỗi nạp ngữ cảnh trợ lý:", e.message);
+        }
+      }
+      const reply = await assistant.answerForPersona({
+        indexes: ASSISTANT_INDEXES ?? { all: ASSISTANT },
+        persona,
+        roleLabel,
+        question: body?.question,
+        liveData,
+        ollamaUrl: process.env.OLLAMA_URL,
+        ollamaModel: process.env.OLLAMA_MODEL,
+      });
+      send(res, 200, reply);
+      return true;
+    }
+
+    if (parts[0] === "public" && parts[1] === "assistant" && parts[2] === "ask" && parts.length === 3 && m === "POST") {
+      const body = await readJson(req);
+      let liveData = { product: null };
+      if (assistantContext && body?.productCode) {
+        try {
+          liveData = await assistantContext.loadBuyerContext(body.productCode);
+        } catch (e) {
+          console.error("[trace-api] lỗi nạp ngữ cảnh người mua:", e.message);
+        }
+      }
+      const reply = await assistant.answerForPersona({
+        indexes: ASSISTANT_INDEXES ?? { all: ASSISTANT },
+        persona: "buyer",
+        roleLabel: "Người mua",
+        question: body?.question,
+        liveData,
         ollamaUrl: process.env.OLLAMA_URL,
         ollamaModel: process.env.OLLAMA_MODEL,
       });

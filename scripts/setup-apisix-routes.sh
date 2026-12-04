@@ -300,6 +300,26 @@ curl -fsS -X PUT "$ADMIN/routes/trace-public" -H "X-API-KEY: $APISIX_ADMIN_KEY" 
   "upstream": { "type": "roundrobin", "nodes": { "trace-api:3000": 1 } }
 }
 JSON
+curl -fsS -X PUT "$ADMIN/routes/assistant-public" -H "X-API-KEY: $APISIX_ADMIN_KEY" -d @- <<JSON >/dev/null
+{
+  "name": "assistant-public",
+  "uri": "/api/public/trace/assistant/ask",
+  "priority": 50,
+  "methods": ["POST", "OPTIONS"],
+  "plugins": {
+    ${AUDIT_LOGGER},
+    "cors": {
+      "allow_origins": "${CORS_ORIGIN}",
+      "allow_methods": "POST,OPTIONS",
+      "allow_headers": "Content-Type",
+      "max_age": 3600
+    },
+    "limit-req": { "rate": 2, "burst": 5, "key_type": "var", "key": "remote_addr", "rejected_code": 429 },
+    "proxy-rewrite": { "regex_uri": ["^/api/public/trace/(.*)", "/public/\$1"] }
+  },
+  "upstream": { "type": "roundrobin", "nodes": { "trace-api:3000": 1 } }
+}
+JSON
 # Nhận lời mời thành viên (công khai, không JWT vì người được mời chưa có tài khoản): xem thông tin lời mời và đặt mật khẩu.
 # Giới hạn tần suất chặt hơn route tra cứu; mã mời dài 256 bit nên không dò được.
 curl -fsS -X PUT "$ADMIN/routes/invite-public" -H "X-API-KEY: $APISIX_ADMIN_KEY" -d @- <<JSON >/dev/null
