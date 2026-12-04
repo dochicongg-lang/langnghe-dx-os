@@ -163,7 +163,7 @@ node scripts/check-ledger-trends.js               # Sổ thu chi xưởng, Zero-
 
 ### Lưu ý quan trọng cho đơn vị triển khai & ban giám khảo
 
-- **Dữ liệu cấu hình tham khảo (`"verified": false`):** Các bộ quy tắc trong [`config/ocop-profiles.json`](config/ocop-profiles.json) và ngưỡng nhiệt/nhuộm trong [`config/kiln-profiles.json`](config/kiln-profiles.json) là số liệu minh họa theo tài liệu mở để kiểm chứng cơ chế cấu hình động; đơn vị vận hành cần đối chiếu văn bản quy phạm và ý kiến nghệ nhân thực tế trước khi dùng cho hồ sơ chính thức.
+- **Dữ liệu cấu hình tham khảo (`"verified": false`):** Các bộ quy tắc trong [`config/ocop-profiles.json`](config/ocop-profiles.json), [`config/kiln-profiles.json`](config/kiln-profiles.json) và [`config/ledger-profiles.json`](config/ledger-profiles.json) là số liệu minh họa theo tài liệu mở để kiểm chứng cơ chế cấu hình động; đơn vị vận hành cần đối chiếu văn bản quy phạm và ý kiến nghệ nhân thực tế trước khi dùng cho hồ sơ chính thức.
 - **Ranh giới pháp lý:** Hệ thống **hỗ trợ lập, sơ duyệt, chấm điểm Hội đồng và theo dõi hồ sơ OCOP**, không thay thế giấy chứng nhận OCOP của cơ quan nhà nước có thẩm quyền. Trang công khai luôn tách bạch rõ kết quả OCOP chính thức và xác nhận dữ liệu của nền tảng.
 - **Triển khai Internet thật:** Đổi toàn bộ mật khẩu mặc định, tắt/xóa tài khoản thử, bật MinIO Object Lock chế độ `COMPLIANCE`, bật `CLAMAV_REQUIRED=true` (`--profile full`), chạy HTTPS qua Caddy (`--profile prod` hoặc `--profile full`) và vượt qua kiểm tra `node scripts/prod-check.js`. Xem thêm [`docs/TRIEN-KHAI-INTERNET.md`](docs/TRIEN-KHAI-INTERNET.md) và [`docs/HUONG-DAN-CHAY.md`](docs/HUONG-DAN-CHAY.md).
 
