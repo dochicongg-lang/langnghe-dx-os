@@ -138,7 +138,7 @@ npm run dev
 ## 7. Xem kết quả trên trình duyệt
 
 1. Mở http://localhost:3000. Người chưa đăng nhập được đưa tới **trang giới thiệu** trước; bấm **Đăng nhập** (hoặc "Đăng nhập để bắt đầu") thì chuyển sang màn hình đăng nhập của Keycloak, đăng nhập xong vào thẳng ứng dụng. Người đã có phiên đăng nhập vào thẳng trang chủ ứng dụng. Mở thẳng một đường dẫn bên trong (ví dụ một hồ sơ) khi chưa đăng nhập thì chuyển ngay sang đăng nhập rồi quay lại đúng trang đó. Đăng xuất xong quay về trang giới thiệu.
-2. Đăng nhập bằng tài khoản thử: **tester** / **tester**.
+2. Đăng nhập bằng tài khoản thử **`admin`** (mật khẩu sinh ngẫu nhiên trong `.env` tại `DXOS_DEMO_ADMIN_PASSWORD` khi chạy `bash scripts/setup-demo-users.sh`).
 3. Bạn quay lại giao diện Làng Nghề Số. Bấm **Phân tích** ở thanh bên trái.
 
 **Kết quả đúng trên trang Phân tích:**
@@ -209,7 +209,7 @@ Dịch vụ `trace-api` chạy trong Docker, lưu dữ liệu ở PostgreSQL (da
 ### 11a. Xem phía nhân viên (cần đăng nhập)
 
 1. Bật hệ thống và frontend như các bước 3–6 ở trên (nhớ `docker compose up -d --build` lần đầu để dựng `trace-api`, và chạy `bash scripts/setup-apisix-routes.sh`).
-2. Mở http://localhost:3000, đăng nhập `tester` / `tester`, bấm **Truy xuất nguồn gốc** (mục "Nghiệp vụ · Tầng 3" ở thanh bên trái).
+2. Mở http://localhost:3000, đăng nhập bằng tài khoản **`admin`** (mật khẩu trong `.env` tại `DXOS_DEMO_ADMIN_PASSWORD`), bấm **Truy xuất nguồn gốc** (mục "Nghiệp vụ · Tầng 3" ở thanh bên trái).
 
 **Kết quả đúng:** bảng có 2 sản phẩm mẫu `GOM-BT-0001` (Bình gốm men rạn Bát Tràng) và `LUA-VP-0007` (Khăn lụa tơ tằm).
 
@@ -231,18 +231,18 @@ Hệ thống có **vai trò nghiệp vụ** và **sở hữu**: mỗi người t
 | Chưa đăng nhập | Không (401), chỉ `/verify/...` | Không | Không |
 | `readonly` (`viewer`) | Tất cả | Không (403) | Không (403) |
 | `ocop-officer` (`ocop`): cán bộ đơn vị đầu mối OCOP | Tất cả | Không | Không |
-| `producer` (`hoa`): chủ thể sản xuất (hộ, doanh nghiệp, HTX, nghệ nhân) | Sản phẩm **cùng HTX** | Có, cho HTX của mình | Chỉ sản phẩm **do mình tạo** |
-| `coop-officer` (`tuan`): cán bộ HTX | Sản phẩm cùng HTX | Có, cho HTX của mình | Mọi sản phẩm **cùng HTX** |
-| `admin` (hoặc `editor` cũ, như `tester`) | Tất cả | Có | Có |
+| `producer` (`gom`): chủ thể sản xuất (hộ, doanh nghiệp, HTX, nghệ nhân) | Sản phẩm **cùng HTX** | Có, cho HTX của mình | Chỉ sản phẩm **do mình tạo** |
+| `coop-officer` (`htx`): cán bộ HTX | Sản phẩm cùng HTX | Có, cho HTX của mình | Mọi sản phẩm **cùng HTX** |
+| `admin` (`admin`, hoặc `editor` cũ) | Tất cả | Có | Có |
 | Thiết bị IoT (`iot-writer`, client `dxos-iot`) | Không (403) | Không (403) | Không (403) |
 
 Sản phẩm mà bạn không được xem sẽ hiện như "không tìm thấy" (không báo là có tồn tại). Người dùng chưa thuộc HTX nào sẽ không thấy sản phẩm của HTX nào và không tạo được sản phẩm.
 
-Tài khoản thử (cho **môi trường phát triển**, mật khẩu = tên đăng nhập; đổi hoặc xóa trước khi triển khai thật), cùng HTX mẫu `htx-demo`:
-`hoa` (producer, làng gốm), `lua` (producer, làng lụa), `tuan` (coop-officer, HTX gốm), `htxlua` (coop-officer, HTX lụa), `ocop` (ocop-officer), `tester` (editor = admin), `viewer` (readonly). `tuan` và `htxlua` bắt buộc cài OTP lần đầu đăng nhập trình duyệt.
+Tài khoản thử (cho **môi trường phát triển**, mật khẩu ngẫu nhiên được tạo trong `.env` qua `bash scripts/setup-demo-users.sh`, thêm `--full` nếu cần `viewer` và `htxlua`; đổi hoặc xóa trước khi triển khai thật), cùng HTX mẫu `htx-demo`:
+`gom` (producer, làng gốm), `lua` (producer, làng lụa), `htx` (coop-officer, HTX gốm), `htxlua` (coop-officer, HTX lụa), `ocop` (ocop-officer), `admin` (editor = admin), `viewer` (readonly). `htx` và `htxlua` bắt buộc cài OTP lần đầu đăng nhập trình duyệt.
 Trang **Tài khoản** của giao diện hiện tài khoản, hợp tác xã, vai trò (kèm mô tả một câu) và danh sách "Bạn có thể làm gì" bằng tiếng Việt thường. Mã quyền và tên policy chỉ hiện trong mục "Chi tiết kỹ thuật" dành cho quản trị.
 
-**Xác thực hai yếu tố (OTP) cho cán bộ HTX.** Tài khoản có vai trò `coop-officer` (như `tuan`) bị bắt dùng mã OTP khi đăng nhập trên trình duyệt: lần đầu Keycloak hiện màn hình "Cài đặt ứng dụng xác thực" để cài ứng dụng (Google Authenticator, FreeOTP...); các lần sau hỏi mã 6 số. Muốn thử mà không có điện thoại: ở màn hình cài OTP bấm **"Không quét được?"** để lấy khóa chữ, rồi chạy `node scripts/totp.js <khóa>` (có thể dán cả khoảng trắng) để lấy mã. Muốn bật OTP cho vai trò khác: thêm `"mfa": true` vào vai trò đó trong `config/access.json` rồi chạy `bash scripts/upgrade.sh` (hiện chỉ hỗ trợ một vai trò). Đăng nhập bằng mật khẩu trực tiếp qua API (dùng trong các script kiểm tra) chỉ không bị đòi OTP **chừng nào người đó chưa cài OTP**; sau khi `tuan` đã cài OTP, Keycloak cũng đòi mã OTP ở kiểu đăng nhập này nên các script đăng nhập bằng `tuan/tuan` (`check-iot-permissions.sh`, `check-ocop-flow.js`...) báo lỗi như "Không lấy được token persona". Khi đó chạy `bash scripts/reset-otp.sh` để xóa OTP của `tuan` (mặc định; có thể truyền tên người dùng khác), chạy lại script kiểm tra, rồi cài OTP lại ở lần đăng nhập trình duyệt kế tiếp. Cách thủ công: Keycloak → Users → Credentials → xóa OTP.
+**Xác thực hai yếu tố (OTP) cho cán bộ HTX.** Tài khoản có vai trò `coop-officer` (như `htx`) bị bắt dùng mã OTP khi đăng nhập trên trình duyệt: lần đầu Keycloak hiện màn hình "Cài đặt ứng dụng xác thực" để cài ứng dụng (Google Authenticator, FreeOTP...); các lần sau hỏi mã 6 số. Muốn thử mà không có điện thoại: ở màn hình cài OTP bấm **"Không quét được?"** để lấy khóa chữ, rồi chạy `node scripts/totp.js <khóa>` (có thể dán cả khoảng trắng) để lấy mã. Muốn bật OTP cho vai trò khác: thêm `"mfa": true` vào vai trò đó trong `config/access.json` rồi chạy `bash scripts/upgrade.sh` (hiện chỉ hỗ trợ một vai trò). Đăng nhập bằng mật khẩu trực tiếp qua API (dùng trong các script kiểm tra) chỉ không bị đòi OTP **chừng nào người đó chưa cài OTP**; sau khi `htx` đã cài OTP, Keycloak cũng đòi mã OTP ở kiểu đăng nhập này nên các script đăng nhập bằng `htx` (`check-iot-permissions.sh`, `check-ocop-flow.js`...) báo lỗi như "Không lấy được token persona". Khi đó chạy `bash scripts/reset-otp.sh` để xóa OTP của `htx` (mặc định; có thể truyền tên người dùng khác), chạy lại script kiểm tra, rồi cài OTP lại ở lần đăng nhập trình duyệt kế tiếp. Cách thủ công: Keycloak → Users → Credentials → xóa OTP.
 
 **Muốn đổi quyền:** sửa duy nhất tệp `config/access.json` (ma trận vai trò × hành động × phạm vi `all`/`coop`/`own`/`self`), rồi chạy `bash scripts/upgrade.sh`.
 Từ tệp đó hệ thống tự sinh: kiểm tra quyền trong `trace-api`, đoạn kiểm tra ở cổng gác, policy MinIO và danh sách vai trò Keycloak, nên không phải sửa nhiều nơi.
@@ -360,9 +360,9 @@ Hệ thống chỉ **hỗ trợ và theo dõi** việc lập hồ sơ OCOP. Kế
 
 **Chuẩn bị:** chạy `bash scripts/upgrade.sh` (bước 4b nạp quy trình vào Flowable), rồi `cd frontend && npm run dev`.
 
-**Kịch bản trình diễn (mỗi bước đổi tài khoản; mật khẩu = tên đăng nhập):**
-1. `hoa` (nghệ nhân): vào mục **Hồ sơ OCOP**, tạo hồ sơ (nhóm sản phẩm được gắn sẵn, tự chấm A/B/C, tích giấy tờ và bấm Chọn tệp để đính kèm ngay; muốn lập nhiều mẫu giống nhau thì dùng nút Tạo và lập tiếp hồ sơ cho mẫu khác), mở hồ sơ rồi bấm **Nộp hồ sơ**. Nếu thiếu giấy tờ bắt buộc, hệ thống từ chối và nói rõ.
-2. `tuan` (cán bộ HTX): lần đầu đăng nhập bằng trình duyệt sẽ bị bắt cài OTP (xem mục về OTP; mã tính bằng `node scripts/totp.js <khóa>`; cần cài lại thì `bash scripts/reset-otp.sh`). Mở hồ sơ, chọn **Sơ duyệt: Đạt**, **Yêu cầu bổ sung** hoặc **Không đạt** (hai trường hợp sau bắt buộc ghi lý do). Nếu yêu cầu bổ sung, `hoa` nộp lại.
+**Kịch bản trình diễn (mỗi bước đổi tài khoản; mật khẩu `DXOS_DEMO_*_PASSWORD` trong `.env`):**
+1. `gom` (nghệ nhân): vào mục **Hồ sơ OCOP**, tạo hồ sơ (nhóm sản phẩm được gắn sẵn, tự chấm A/B/C, tích giấy tờ và bấm Chọn tệp để đính kèm ngay; muốn lập nhiều mẫu giống nhau thì dùng nút Tạo và lập tiếp hồ sơ cho mẫu khác), mở hồ sơ rồi bấm **Nộp hồ sơ**. Nếu thiếu giấy tờ bắt buộc, hệ thống từ chối và nói rõ.
+2. `htx` (cán bộ HTX): lần đầu đăng nhập bằng trình duyệt sẽ bị bắt cài OTP (xem mục về OTP; mã tính bằng `node scripts/totp.js <khóa>`; cần cài lại thì `bash scripts/reset-otp.sh`). Mở hồ sơ, chọn **Sơ duyệt: Đạt**, **Yêu cầu bổ sung** hoặc **Không đạt** (hai trường hợp sau bắt buộc ghi lý do). Nếu yêu cầu bổ sung, `gom` nộp lại.
 3. `ocop` (cán bộ đơn vị đầu mối): với hồ sơ đã sơ duyệt đạt, nhập điểm chính thức, số quyết định, ngày quyết định. Hạng sao và ngày hết hạn (36 tháng) do hệ thống tính từ cấu hình.
 
 Trang chi tiết hiển thị bước hiện tại của quy trình, lịch sử xử lý (chỉ ghi thêm) và kết quả chính thức. Tự kiểm tra toàn bộ quy trình thật qua cổng gác, Keycloak và Flowable: `node scripts/check-ocop-flow.js` (mỗi lần chạy tạo vài hồ sơ thử).
