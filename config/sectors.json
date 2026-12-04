@@ -46,7 +46,17 @@
           "label": "Phân phối"
         }
       ],
-      "ocopGroup": "thu-cong-my-nghe"
+      "ocopGroup": "thu-cong-my-nghe",
+      "costCategories": [
+        { "key": "dat-set", "label": "Đất sét & phối liệu" },
+        { "key": "men-mau", "label": "Men & màu vẽ gốm" },
+        { "key": "nhien-lieu-nung", "label": "Gas / củi / điện nung lò" },
+        { "key": "nhan-cong", "label": "Công vuốt, tạo hình & vẽ" },
+        { "key": "bao-bi-van-chuyen", "label": "Bao bì chống sốc & vận chuyển" },
+        { "key": "chi-phi-khac", "label": "Chi phí xưởng khác" }
+      ],
+      "seasonality": [1.35, 1.25, 0.9, 0.85, 0.85, 0.8, 0.85, 0.9, 0.95, 1.05, 1.1, 1.2],
+      "seasonNote": "Tham khảo mùa vụ gốm mỹ nghệ: cao điểm cuối năm, cận Tết và đầu xuân (quà tặng, đồ thờ, du lịch)."
     },
     {
       "key": "lua",
@@ -95,7 +105,17 @@
           "label": "Phân phối"
         }
       ],
-      "ocopGroup": "thu-cong-my-nghe"
+      "ocopGroup": "thu-cong-my-nghe",
+      "costCategories": [
+        { "key": "to-nguyen-lieu", "label": "Tơ tằm & sợi nhập" },
+        { "key": "thuoc-nhuom", "label": "Thuốc nhuộm & phụ trợ" },
+        { "key": "nhan-cong-det", "label": "Công dệt & nhuộm" },
+        { "key": "hoan-tat", "label": "May, vẽ tay & hoàn tất" },
+        { "key": "bao-bi-van-chuyen", "label": "Hộp quà, bao bì & vận chuyển" },
+        { "key": "chi-phi-khac", "label": "Chi phí xưởng khác" }
+      ],
+      "seasonality": [1.25, 1.15, 0.9, 0.85, 0.85, 0.8, 0.85, 0.95, 1.1, 1.15, 1.15, 1.0],
+      "seasonNote": "Tham khảo mùa vụ lụa dệt: cao điểm mùa cưới/lễ hội (tháng 9–11) và cận Tết (tháng 1–2)."
     }
   ]
 }

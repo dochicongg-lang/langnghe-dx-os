@@ -34,6 +34,10 @@ tags:
     description: Nhật ký kiểm toán nối chuỗi băm, neo Object Lock và lưu trữ vòng đời
   - name: Members
     description: Mời và quản lý thành viên theo HTX
+  - name: Ledger
+    description: Sổ thu chi xưởng riêng tư theo chủ thể (tham khảo Thông tư 152/2025/TT-BTC)
+  - name: Intelligence
+    description: Phân tích xu hướng, thịnh hành thị trường làng nghề (ẩn danh k-anonymity)
 paths:
   /healthz:
     get:
@@ -470,6 +474,130 @@ paths:
       responses:
         "200":
           description: Danh sách thành viên
+  /ledger/config:
+    get:
+      tags: [Ledger]
+      summary: Cấu hình sổ thu chi xưởng (kênh bán, hình thức thanh toán, chi phí theo ngành)
+      responses:
+        "200":
+          description: Cấu hình sổ thu chi và danh mục chi phí theo ngành
+        "403":
+          description: Chỉ chủ thể sản xuất hoặc quản trị được truy cập
+  /ledger/entries:
+    get:
+      tags: [Ledger]
+      summary: Danh sách bút toán thu chi của chính chủ thể (Zero-Trust scope own)
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: type
+          in: query
+          schema: { type: string, enum: [income, expense] }
+        - name: receivable_only
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Danh sách bút toán thuộc phạm vi chủ thể
+    post:
+      tags: [Ledger]
+      summary: Ghi nhận bút toán thu hoặc chi mới (tự suy S1a-HKD / S3-HKD)
+      responses:
+        "201":
+          description: Đã lưu bút toán
+  /ledger/entries/{id}:
+    patch:
+      tags: [Ledger]
+      summary: Cập nhật thu công nợ, ghi chú hoặc đánh dấu hủy bút toán (chỉ chủ sở hữu)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Đã cập nhật bút toán
+        "404":
+          description: Không tìm thấy hoặc ngoài phạm vi sở hữu
+  /ledger/summary:
+    get:
+      tags: [Ledger]
+      summary: Tổng hợp lãi/lỗ, công nợ, giá vốn thực sau hao hụt (gắn kết quả IoT) và ngưỡng doanh thu năm
+      responses:
+        "200":
+          description: Bảng tổng hợp tài chính của chủ thể
+  /ledger/export:
+    get:
+      tags: [Ledger]
+      summary: Xuất sổ S1a-HKD hoặc S3-HKD dạng CSV (UTF-8 BOM) hoặc PDF kèm mã băm SHA-256
+      parameters:
+        - name: book
+          in: query
+          schema: { type: string, enum: [S1a-HKD, S3-HKD] }
+        - name: format
+          in: query
+          schema: { type: string, enum: [csv, pdf] }
+      responses:
+        "200":
+          description: Tệp sổ CSV hoặc PDF có tiêu đề X-SHA256
+  /ledger/attach-ocop:
+    post:
+      tags: [Ledger]
+      summary: Xuất PDF tóm tắt doanh thu và đính kèm trực tiếp vào hồ sơ OCOP của chính chủ thể
+      responses:
+        "201":
+          description: Đã đính kèm tệp minh chứng vào hồ sơ OCOP
+  /ledger/import/preview:
+    post:
+      tags: [Ledger]
+      summary: Bóc tách xem trước XML hóa đơn điện tử QĐ 1450, QR hóa đơn hoặc CSV sao kê (kèm đối soát công nợ tự động)
+      responses:
+        "200":
+          description: Danh sách dòng xem trước chưa lưu vào CSDL
+  /ledger/import/commit:
+    post:
+      tags: [Ledger]
+      summary: Lưu các dòng chứng từ/sao kê đã duyệt vào sổ thu chi hoặc tự gạch công nợ
+      responses:
+        "200":
+          description: Số dòng đã thêm mới, tự gạch nợ và bỏ qua trùng lặp
+  /ledger/vietqr:
+    post:
+      tags: [Ledger]
+      summary: Sinh mã VietQR chuẩn NAPAS EMVCo kèm mã đối soát để nhận tiền tại xưởng
+      responses:
+        "200":
+          description: Chuỗi payload VietQR và mã đối soát
+  /ledger/dispatch-sale:
+    post:
+      tags: [Ledger]
+      summary: Xuất hàng theo mã QR lô hàng (1 chạm ghi công đoạn phân phối + tạo bút toán thu/công nợ đại lý)
+      responses:
+        "201":
+          description: Đã ghi nhận công đoạn và bút toán kèm mã đối soát
+  /intelligence/trends:
+    get:
+      tags: [Intelligence]
+      summary: Phân tích xu hướng & thịnh hành thị trường (Time-Decayed Trend Score + MAD + khử mùa vụ, bảo vệ k-anonymity)
+      parameters:
+        - name: sector
+          in: query
+          schema: { type: string }
+        - name: coop
+          in: query
+          schema: { type: string }
+        - name: window_weeks
+          in: query
+          schema: { type: integer, minimum: 4, maximum: 52 }
+      responses:
+        "200":
+          description: Kết quả xếp hạng xu hướng thịnh hành và kênh bán hiệu quả
+        "403":
+          description: Bị từ chối nếu không có quyền trends.read hoặc truy vấn chéo HTX
 components:
   securitySchemes:
     keycloakBearer:

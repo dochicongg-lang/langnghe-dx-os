@@ -114,4 +114,90 @@ function computeReminders(now, apps, profile) {
   return out;
 }
 
-module.exports = { DEFAULTS, workingDaysBetween, daysBetween, computeReminders };
+/**
+ * Nhắc việc riêng tư cho chủ thể sản xuất (`for_user = owner`):
+ * - Công nợ đại lý/khách sỉ sắp đến hạn (trong `receivableWarnDays`) hoặc đã quá hạn.
+ * - Doanh thu lũy kế năm chạm ngưỡng cảnh báo (80%) hoặc đạt mốc 1 tỷ tham khảo kê khai.
+ */
+function computeLedgerReminders(now, { receivables = [], annualRevenues = [] } = {}, profile = {}) {
+  const thresholds = profile?.thresholds ?? {};
+  const warnDays = Number(thresholds.receivableWarnDays ?? 3);
+  const taxThreshold = Number(thresholds.annualRevenueTaxNoticeVnd ?? 1_000_000_000);
+  const warnRatio = Number(thresholds.annualRevenueWarnRatio ?? 0.8);
+  const todayStr = isoDay(now);
+  const todayUtc = new Date(`${todayStr}T00:00:00Z`);
+  const year = todayStr.slice(0, 4);
+  const out = [];
+
+  for (const r of receivables) {
+    const owed = Math.max(0, Number(r.amount_vnd ?? 0) - Number(r.paid_amount_vnd ?? 0));
+    if (owed <= 0 || !r.due_date || !r.owner_username) continue;
+    const dueStr = r.due_date instanceof Date ? isoDay(r.due_date) : String(r.due_date).slice(0, 10);
+    const dueUtc = new Date(`${dueStr}T00:00:00Z`);
+    if (Number.isNaN(dueUtc.getTime())) continue;
+    const diffDays = Math.round((dueUtc.getTime() - todayUtc.getTime()) / DAY);
+    const money = `${Math.round(owed).toLocaleString("en-US")} đ`;
+    const who = r.counterparty_name ? `từ "${r.counterparty_name}"` : "từ khách hàng";
+    if (diffDays < 0) {
+      out.push({
+        dedupe_key: `ledger_receivable_overdue:${r.id}:${dueStr}`,
+        kind: "ledger_receivable_overdue",
+        level: "alert",
+        title: `Công nợ quá hạn ${Math.abs(diffDays)} ngày`,
+        body: `Khoản phải thu ${money} ${who} (hẹn trả ${dueStr}) đã quá hạn.`,
+        link: "/thu-nhap",
+        for_user: r.owner_username,
+        for_role: null,
+        for_coop: null,
+      });
+    } else if (diffDays <= warnDays) {
+      out.push({
+        dedupe_key: `ledger_receivable_due:${r.id}:${dueStr}`,
+        kind: "ledger_receivable_due",
+        level: "warn",
+        title: diffDays === 0 ? "Công nợ đến hạn hôm nay" : `Công nợ sắp đến hạn (${diffDays} ngày)`,
+        body: `Khoản phải thu ${money} ${who} đến hạn ngày ${dueStr}.`,
+        link: "/thu-nhap",
+        for_user: r.owner_username,
+        for_role: null,
+        for_coop: null,
+      });
+    }
+  }
+
+  for (const a of annualRevenues) {
+    if (!a.owner_username) continue;
+    const total = Number(a.revenue_vnd ?? 0);
+    const ratio = taxThreshold > 0 ? total / taxThreshold : 0;
+    const money = `${Math.round(total).toLocaleString("en-US")} đ`;
+    const limitMoney = `${Math.round(taxThreshold).toLocaleString("en-US")} đ`;
+    if (ratio >= 1) {
+      out.push({
+        dedupe_key: `ledger_tax_reached:${a.owner_username}:${year}`,
+        kind: "ledger_tax_reached",
+        level: "alert",
+        title: `Doanh thu năm ${year} đã chạm mốc tham khảo kê khai`,
+        body: `Doanh thu ghi sổ đạt ${money} (ngưỡng tham khảo ${limitMoney}). Hãy xuất sổ S1a-HKD/S3-HKD và kiểm tra nghĩa vụ hóa đơn/kê khai.`,
+        link: "/thu-nhap",
+        for_user: a.owner_username,
+        for_role: null,
+        for_coop: null,
+      });
+    } else if (ratio >= warnRatio) {
+      out.push({
+        dedupe_key: `ledger_tax_approaching:${a.owner_username}:${year}`,
+        kind: "ledger_tax_approaching",
+        level: "warn",
+        title: `Doanh thu năm ${year} đạt ${Math.round(ratio * 100)}% mốc tham khảo`,
+        body: `Doanh thu ghi sổ đạt ${money} / ${limitMoney}. Chuẩn bị đầy đủ chứng từ mua bán theo Thông tư 152/2025/TT-BTC.`,
+        link: "/thu-nhap",
+        for_user: a.owner_username,
+        for_role: null,
+        for_coop: null,
+      });
+    }
+  }
+  return out;
+}
+
+module.exports = { DEFAULTS, workingDaysBetween, daysBetween, computeReminders, computeLedgerReminders };

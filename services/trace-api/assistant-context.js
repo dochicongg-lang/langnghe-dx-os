@@ -165,7 +165,30 @@ function createAssistantContext(deps) {
       });
     }
 
-    return { username: user.name, coop: user.coop || null, applications, products, kilnRuns };
+    let ledgerSummary = null;
+    if (access.scopeFor(ACCESS, user.roles, "ledger.read") === "own") {
+      const lRows = (
+        await pool.query(
+          `SELECT entry_type, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd
+           FROM ledger_entries WHERE voided_at IS NULL AND owner_username = $1`,
+          [user.name],
+        )
+      ).rows;
+      let incomeVnd = 0;
+      let expenseVnd = 0;
+      let receivableVnd = 0;
+      for (const r of lRows) {
+        if (r.entry_type === "income") {
+          incomeVnd += Number(r.amount_vnd);
+          receivableVnd += Math.max(0, Number(r.amount_vnd) - Number(r.paid_amount_vnd));
+        } else {
+          expenseVnd += Number(r.amount_vnd);
+        }
+      }
+      ledgerSummary = { entries: lRows.length, incomeVnd, expenseVnd, receivableVnd };
+    }
+
+    return { username: user.name, coop: user.coop || null, applications, products, kilnRuns, ledgerSummary };
   }
 
   /** Ngữ cảnh điều hành của Quản trị / Cán bộ HTX / Cán bộ OCOP, lọc chặt theo từng quyền. */

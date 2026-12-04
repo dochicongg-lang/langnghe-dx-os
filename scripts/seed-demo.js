@@ -257,15 +257,144 @@ const SAMPLES = [
   // Sản phẩm mẫu thuộc về nghệ nhân của từng làng (do tester tạo nên mặc định thuộc tester): nhờ vậy hoa và lua tự thêm công đoạn,
   // in mã QR được trên chính sản phẩm của mình khi thử bằng tài khoản nghệ nhân (nghệ nhân chỉ sửa được sản phẩm của chính mình).
   try {
-    sql("UPDATE products SET owner_username = 'hoa' WHERE code LIKE 'GOM-BT-%' AND owner_username = 'tester'");
-    sql("UPDATE products SET owner_username = 'lua' WHERE code LIKE 'LUA-VP-%' AND owner_username = 'tester'");
+    sql("UPDATE products SET owner_username = 'hoa' WHERE code LIKE 'GOM-BT-%' AND (owner_username = 'tester' OR owner_username IS NULL)");
+    sql("UPDATE products SET owner_username = 'lua' WHERE code LIKE 'LUA-VP-%' AND (owner_username = 'tester' OR owner_username IS NULL)");
   } catch (e) {
     log(`  (không gán được chủ sở hữu sản phẩm mẫu: ${String(e.message).slice(0, 80)})`);
   }
 
+  // ---- Sản phẩm & Hồ sơ OCOP mẫu cho tính năng Sổ thu chi không nhập tay (GOM-BT-2026) ----
+  let demoProd = await api(hoa, "GET", "/api/trace/products/GOM-BT-2026");
+  if (demoProd.status === 404) {
+    must(
+      await api(hoa, "POST", "/api/trace/products", {
+        code: "GOM-BT-2026",
+        name: "Bộ trà men lam vẽ tay Bát Tràng (Mẫu Sổ xưởng)",
+        category: "Gốm sứ",
+        village: "Làng gốm Bát Tràng, Hà Nội",
+        artisan: "Chị Hoa (nghệ nhân gốm Bát Tràng)",
+      }),
+      "tạo sản phẩm mẫu GOM-BT-2026",
+    );
+    const stages2026 = [
+      ["nguyen-lieu", "Đất sét trắng và cao lanh tinh luyện", "Kho nguyên liệu xưởng Hoa"],
+      ["so-che", "Lọc, khử sắt và ủ đất 21 ngày", "Xưởng sơ chế"],
+      ["tao-hinh", "Vuốt tay và vẽ hoa văn men lam cổ", "Xưởng tạo hình"],
+      ["nung-hoan-thien", "Nung lò gas 1.180 °C giữ men trong và bóng", "Lò nung số 1"],
+      ["kiem-dinh", "Kiểm định độ khít nắp ấm và độ đồng đều màu men", "Tổ kiểm định"],
+      ["dong-goi", "Đóng hộp gỗ lót lụa, dán tem QR truy xuất", "Khu đóng gói"],
+    ];
+    for (const [stage, note, location] of stages2026) {
+      must(await api(hoa, "POST", "/api/trace/products/GOM-BT-2026/events", { stage, note, location }), `công đoạn ${stage} GOM-BT-2026`);
+    }
+    log("+ tạo sản phẩm mẫu GOM-BT-2026 cho Sổ thu chi xưởng");
+  } else {
+    log("= GOM-BT-2026: đã có, bỏ qua");
+  }
+
+  const hoaEntries = must(await api(hoa, "GET", "/api/trace/v1/ledger/entries?product_code=GOM-BT-2026"), "đọc sổ GOM-BT-2026").entries;
+  if (hoaEntries.length === 0) {
+    // 1. Cách 4: Nạp hóa đơn điện tử XML QĐ 1450
+    const xmlPrev = must(await api(hoa, "POST", "/api/trace/v1/ledger/import/preview", { mode: "einvoice_xml", sector: "gom", sample: true }), "preview XML mẫu");
+    const xmlRows = xmlPrev.rows.map((r) => ({ ...r, product_code: "GOM-BT-2026", product_category: "Gốm sứ" }));
+    must(await api(hoa, "POST", "/api/trace/v1/ledger/import/commit", { source_kind: "einvoice_xml", rows: xmlRows }), "commit XML mẫu");
+
+    // 2. Cách 5: Quét/chọn QR lô hàng giao đại lý (ghi công đoạn phân phối + công nợ kèm reconcile_code)
+    const disp = must(
+      await api(hoa, "POST", "/api/trace/v1/ledger/dispatch-sale", {
+        product_code: "GOM-BT-2026",
+        quantity: 6,
+        amount_vnd: 9_000_000,
+        paid_amount_vnd: 4_000_000,
+        counterparty_name: "Đại lý Gốm Việt Hà Nội",
+        due_date: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+        location: "Xuất kho Bát Tràng",
+      }),
+      "dispatch-sale GOM-BT-2026",
+    );
+
+    // 3. Cách 4: Nạp sao kê CSV (tự gạch nợ đại lý theo reconcile_code + tách phí sàn Shopee)
+    const csvPrev = must(await api(hoa, "POST", "/api/trace/v1/ledger/import/preview", { mode: "bank_csv", sector: "gom", sample: true }), "preview CSV mẫu");
+    must(await api(hoa, "POST", "/api/trace/v1/ledger/import/commit", { source_kind: "bank_csv", rows: csvPrev.rows }), "commit CSV mẫu");
+
+    // 4. Cách 2: Tạo VietQR & ghi thu kênh Hội chợ OCOP (profile hanoi-langnghe-2026)
+    const vqr = must(
+      await api(hoa, "POST", "/api/trace/v1/ledger/vietqr", {
+        bank_bin: "970436",
+        account_no: "1012345678",
+        amount_vnd: 2_800_000,
+        product_code: "GOM-BT-2026",
+        note: "Hoi cho OCOP Ha Noi",
+      }),
+      "vietqr GOM-BT-2026",
+    );
+    must(
+      await api(hoa, "POST", "/api/trace/v1/ledger/entries", {
+        profile: "hanoi-langnghe-2026",
+        entry_type: "income",
+        product_code: "GOM-BT-2026",
+        channel: "hoi-cho-ocop",
+        quantity: 2,
+        unit_price_vnd: 1_400_000,
+        amount_vnd: 2_800_000,
+        paid_amount_vnd: 2_800_000,
+        payment_method: "bank_transfer",
+        note: `VietQR ${vqr.reconcile_code} tại Hội chợ OCOP Hà Nội`,
+      }),
+      "ghi thu VietQR hoi-cho-ocop",
+    );
+    log(`+ đã nạp 4 nguồn sổ tự động cho GOM-BT-2026 (mã đối soát ${disp.reconcile_code})`);
+  } else {
+    log("= dữ liệu sổ mẫu GOM-BT-2026 đã có, bỏ qua");
+  }
+
+  const hoaApps = must(await api(hoa, "GET", "/api/trace/applications"), "đọc hồ sơ của hoa").applications;
+  if (!hoaApps.some((a) => a.product_code === "GOM-BT-2026")) {
+    const DOCS_DRAFT = ["phieu-dang-ky", "bao-cao-tu-danh-gia", "giay-phep-kinh-doanh", "anh-san-pham", "san-pham-mau"];
+    const draftApp = must(
+      await api(hoa, "POST", "/api/trace/applications", {
+        product_name: "Bộ trà men lam vẽ tay Bát Tràng (Mẫu Sổ xưởng)",
+        product_group: "thu-cong-my-nghe",
+        product_code: "GOM-BT-2026",
+        description: "Hồ sơ mẫu đã đính kèm sẵn PDF tổng hợp doanh thu S1a-HKD (có SHA-256) xuất từ Sổ thu chi xưởng để người dùng thử nghiệm quy trình nộp & sơ duyệt.",
+        self_score: { A: 32, B: 21, C: 26 },
+        documents: DOCS_DRAFT,
+      }),
+      "tạo hồ sơ OCOP nháp mẫu GOM-BT-2026",
+    );
+    const imgUp = await fetch(`${GW}/api/trace/applications/${draftApp.code}/attachments?doc=anh-san-pham&name=${encodeURIComponent("anh-bo-tra-men-lam.png")}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${hoa}`, "content-type": "image/png" },
+      body: png(480, 360, [36, 92, 138]),
+    });
+    if (imgUp.status !== 201) throw new Error(`tải ảnh mẫu GOM-BT-2026 thất bại (HTTP ${imgUp.status})`);
+    const attOcop = must(
+      await api(hoa, "POST", "/api/trace/v1/ledger/attach-ocop", {
+        application_code: draftApp.code,
+        doc_key: "minh-chung-khac",
+        hide_counterparties: true,
+      }),
+      "đính kèm PDF doanh thu vào hồ sơ mẫu GOM-BT-2026",
+    );
+    log(`+ hồ sơ OCOP nháp mẫu ${draftApp.code} (GOM-BT-2026) đã đính kèm sẵn PDF doanh thu SHA-256 (${String(attOcop.sha256).slice(0, 12)}…)`);
+  } else {
+    log("= hồ sơ OCOP mẫu GOM-BT-2026 đã có, bỏ qua");
+  }
+
+  // Kiểm tra sổ thu chi xưởng & kích hoạt xuất Lakehouse (kể cả 2 dataset xu hướng ẩn danh)
+  const hoaLedger = await api(hoa, "GET", "/api/trace/ledger/summary");
+  if (hoaLedger.status === 200) {
+    log(`= sổ thu chi mẫu của hoa: ${hoaLedger.json.summary.entries_count} bút toán, doanh thu ${hoaLedger.json.summary.total_income_vnd.toLocaleString("en-US")} đ`);
+  }
+  const lakeExp = await api(tester, "POST", "/api/trace/lake/export");
+  if (lakeExp.status === 200) {
+    log(`+ đã xuất Lakehouse Parquet (${lakeExp.json.exported?.length ?? 0} bộ dữ liệu, gồm market_sales_weekly & qr_engagement_weekly)`);
+  }
+
   log("\nXONG. Xem thử:");
   log("  Trang công khai (quét QR): http://localhost:3000/verify/GOM-BT-0001");
-  log("  Trang Intelligence (quản trị tester): http://localhost:3000/intelligence");
+  log("  Sổ thu chi xưởng (tài khoản hoa): http://localhost:3000/thu-nhap");
+  log("  Trang Intelligence (xu hướng & lò nung): http://localhost:3000/intelligence");
 })().catch((e) => {
   console.error("LỖI:", e.message);
   process.exit(1);

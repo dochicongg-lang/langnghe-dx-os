@@ -35,6 +35,10 @@
     "application.update": { "admin": "all", "coop-officer": "coop", "producer": "own" },
     "application.review": { "admin": "all", "coop-officer": "coop" },
     "application.decide": { "admin": "all", "ocop-officer": "all" },
+    "ledger.read": { "admin": "all", "producer": "own" },
+    "ledger.create": { "admin": "all", "producer": "self" },
+    "ledger.update": { "admin": "all", "producer": "own" },
+    "trends.read": { "admin": "all", "ocop-officer": "all", "readonly": "all", "coop-officer": "coop", "producer": "coop" },
     "archive.manage": { "admin": "all" },
     "audit.read": { "admin": "all" }
   }

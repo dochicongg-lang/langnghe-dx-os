@@ -2,7 +2,7 @@
 // Copyright 2026 The Làng Nghề Số contributors
 // Mục điều hướng, đặt tên theo VIỆC người dùng làm (không dùng thuật ngữ kỹ thuật).
 // "main" là việc hằng ngày; "more" là phần quản lý/nền tảng (H-P-D-I) chỉ hiện với vai trò được phép.
-export type IconName = "gauge" | "home" | "box" | "file" | "user" | "flow" | "database" | "chart" | "help" | "layers";
+export type IconName = "gauge" | "home" | "box" | "file" | "wallet" | "user" | "flow" | "database" | "chart" | "help" | "layers";
 
 /** Quyền hiệu lực của người dùng ({ hành động: phạm vi }), để chú thích đổi theo việc người đó làm. */
 export type NavUser = { permissions: Record<string, string> };
@@ -20,6 +20,7 @@ export const homeNav: NavItem = { href: "/", icon: "home", title: "Tổng quan" 
 export const businessNav: NavItem[] = [
   { href: "/trace", icon: "box", title: "Sản phẩm & Truy xuất" },
   { href: "/ocop", icon: "file", title: "Hồ sơ OCOP" },
+  { href: "/thu-nhap", icon: "wallet", title: "Sổ thu chi xưởng" },
 ];
 
 export const helpNav: NavItem = { href: "/help", icon: "help", title: "Tài liệu & Hỗ trợ" };
@@ -37,6 +38,7 @@ const PATHS: Record<IconName, string> = {
   home: "M3 11l9-8 9 8M5 10v10h14V10",
   box: "M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8",
   file: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  wallet: "M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM16 12h5M18 12h.01",
   user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
   flow: "M5 4h5v5H5zM14 15h5v5h-5zM7.5 9v3a3 3 0 003 3H14",
   database: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",

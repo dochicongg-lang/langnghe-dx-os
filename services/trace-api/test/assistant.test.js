@@ -254,6 +254,15 @@ test("answerForPersona: Chủ thể sản xuất kiểm tra hồ sơ thiếu gi�
   const rAudit = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Tình trạng nhật ký kiểm toán hiện tại", liveData: prodData });
   assert.equal(rAudit.matched, false);
   assert.match(rAudit.answer, /Quản trị hệ thống/);
+
+  // Chủ thể hỏi sổ thu chi / công nợ riêng tư của chính mình -> trả đúng số liệu + link /thu-nhap
+  const prodWithLedger = { ...prodData, ledgerSummary: { entries: 5, incomeVnd: 15_000_000, expenseVnd: 6_200_000, receivableVnd: 3_000_000 } };
+  const rLedger = await assistant.answerForPersona({ indexes: roleIndexes, persona: "producer", roleLabel: "Chủ thể sản xuất", question: "Tình hình thu chi và công nợ xưởng của tôi hiện ra sao?", liveData: prodWithLedger });
+  assert.equal(rLedger.matched, true);
+  assert.equal(rLedger.mode, "live-data");
+  assert.match(rLedger.answer, /15\.000\.000/);
+  assert.match(rLedger.answer, /3\.000\.000/);
+  assert.ok(rLedger.actions.some((a) => a.href === "/thu-nhap"));
 });
 
 test("answerForPersona: Quản trị tổng hợp điều hành, chặn cán bộ HTX xem audit, và hỗ trợ Ollama RAG + fallback", async () => {
@@ -512,4 +521,136 @@ test("Zero-Leakage Privacy Guard: phân loại URL nội bộ/bên ngoài, khử
   assert.equal(rBuyerFallback.matched, true);
   assert.equal(rBuyerFallback.mode, "live-data");
   assert.equal(rBuyerFallback.privacyMode, "local-only");
+});
+
+test("Hỏi đúng trọng tâm (giá bán, chất liệu/kích thước, chào hỏi) & Ollama /api/chat với nhật ký công đoạn", async () => {
+  const richBuyerData = {
+    product: {
+      code: "GOM-BT-0001",
+      name: "Bình gốm men rạn Bát Tràng",
+      category: "Gốm sứ",
+      sector_label: "Gốm sứ",
+      village: "Làng gốm Bát Tràng, Hà Nội",
+      artisan: "Nghệ nhân Nguyễn Văn Hà",
+      gs1: { gtin: "08930000000014" },
+      stages: [
+        { key: "nguyen-lieu", label: "Khai thác nguyên liệu" },
+        { key: "tao-hinh", label: "Tạo hình" },
+        { key: "nung-hoan-thien", label: "Nung lò" },
+      ],
+      ocop: {
+        platform: { confirmed_at: "2026-11-10T00:00:00Z" },
+        official: { stars: 4, authority: "UBND TP Hà Nội", decision_no: "123/QĐ", decided_at: "2026-11-12", valid_until: "2029-11-12", active: true },
+      },
+      events: [
+        { stage: "nguyen-lieu", location: "Yên Bái", note: "Đất sét trắng khai thác tại Yên Bái, ủ 14 ngày" },
+        { stage: "tao-hinh", location: "Bát Tràng", note: "Vuốt tay trên bàn xoay, cao 38 cm" },
+        { stage: "nung-hoan-thien", location: "Lò gas", note: "Nung 1.150 °C trong 14 giờ", iot: { deviceId: "kiln-01", max: 1151.5, avg: 950, min: 45, unit: "°C", samples: 120, quality: { flags: [] } }, insight: { verdict: "ok" } },
+      ],
+    },
+  };
+
+  // 1a. Hỏi giá bán độc lập
+  const rPriceSingle = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Bình này hàng bao nhiêu tiền",
+    liveData: richBuyerData,
+  });
+  assert.equal(rPriceSingle.matched, true);
+  assert.doesNotMatch(rPriceSingle.answer, /Tóm tắt kiểm chứng/);
+  assert.match(rPriceSingle.answer, /Nghệ nhân Nguyễn Văn Hà/);
+  assert.match(rPriceSingle.answer, /không niêm yết giá bán lẻ/i);
+
+  // 1b. Hỏi giá bán ngay sau lượt hỏi "Tóm tắt độ tin cậy sản phẩm này" (chặn lỗi ghép câu hỏi cũ)
+  const rPriceAfterSummary = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Bình này hàng bao nhiêu tiền",
+    history: [{ question: "Tóm tắt độ tin cậy sản phẩm này", answer: "Tóm tắt kiểm chứng..." }],
+    liveData: richBuyerData,
+  });
+  assert.equal(rPriceAfterSummary.matched, true);
+  assert.doesNotMatch(rPriceAfterSummary.answer, /Tóm tắt kiểm chứng/);
+  assert.match(rPriceAfterSummary.answer, /Nghệ nhân Nguyễn Văn Hà/);
+
+  // 2. Hỏi chất liệu & kích thước từ nhật ký công đoạn
+  const rSpecs = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Bình này cao bao nhiêu cm và làm từ đất ở đâu?",
+    liveData: richBuyerData,
+  });
+  assert.equal(rSpecs.matched, true);
+  assert.match(rSpecs.answer, /38 cm/);
+  assert.match(rSpecs.answer, /Yên Bái/);
+
+  // 3. Chào hỏi tự nhiên cho cả 3 vai trò
+  const greetBuyer = await assistant.answerForPersona({ indexes: roleIndexes, persona: "buyer", roleLabel: "Người mua", question: "Xin chào", liveData: richBuyerData });
+  assert.equal(greetBuyer.matched, true);
+  assert.match(greetBuyer.answer, /Bình gốm men rạn Bát Tràng/);
+
+  const greetProd = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "Xin chào bạn giúp được gì?",
+    liveData: { username: "hoa", coop: "htx-demo", applications: [], products: [], kilnRuns: [] },
+  });
+  assert.equal(greetProd.matched, true);
+  assert.match(greetProd.answer, /hoa/);
+
+  const greetAdmin = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "admin",
+    roleLabel: "Quản trị hệ thống",
+    question: "Hello",
+    liveData: {
+      scope: "all",
+      coop: null,
+      canAudit: true,
+      overview: { totalApps: 3, funnel: { draft: 0, in_review: 1, needs_revision: 0, awaiting_result: 1, rejected: 0, recognized: 1, not_recognized: 0 }, waiting: [], quality: { days: 90, total: 1, byVerdict: { ok: 1, warn: 0, alert: 0, insufficient: 0 } }, renewals: [], limits: { renewalWindowDays: 180 } },
+      pendingProposals: [],
+    },
+  });
+  assert.equal(greetAdmin.matched, true);
+  assert.match(greetAdmin.answer, /Quản trị/);
+
+  // 4. Chi tiết không có trong hồ sơ khi chạy offline (không LLM) -> nói rõ chưa có, KHÔNG rơi vào tóm tắt chung
+  const rGiftOffline = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Sản phẩm có hộp gỗ tặng kèm riêng không?",
+    liveData: richBuyerData,
+  });
+  assert.equal(rGiftOffline.matched, false);
+  assert.doesNotMatch(rGiftOffline.answer, /Tóm tắt kiểm chứng/);
+  assert.match(rGiftOffline.answer, /chưa ghi nhận/);
+
+  // 5. Ollama /api/chat mock: kiểm tra endpoint /api/chat và system prompt chứa đầy đủ ghi chú công đoạn
+  let capturedUrl = "";
+  let capturedBody = null;
+  const rChat = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "buyer",
+    roleLabel: "Người mua",
+    question: "Bình này cao bao nhiêu và làm bằng đất gì?",
+    liveData: richBuyerData,
+    ollamaUrl: "http://ollama:11434",
+    ollamaModel: "qwen2.5:1.5b",
+    fetchImpl: async (url, opts) => {
+      capturedUrl = url;
+      capturedBody = JSON.parse(opts.body);
+      return { ok: true, json: async () => ({ message: { content: "Bình cao 38 cm và làm từ đất sét trắng Yên Bái." } }) };
+    },
+  });
+  assert.equal(capturedUrl, "http://ollama:11434/api/chat");
+  assert.equal(rChat.mode, "llm-rag");
+  assert.equal(rChat.privacyMode, "local-llm");
+  assert.match(capturedBody.messages[0].content, /Đất sét trắng khai thác tại Yên Bái/);
+  assert.match(capturedBody.messages[0].content, /cao 38 cm/);
 });

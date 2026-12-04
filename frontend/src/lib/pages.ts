@@ -13,6 +13,8 @@ export function canSee(user: Pick<UserInfo, "permissions" | "pages">, pathname: 
       return Boolean(user.permissions["product.read"]);
     case "/ocop":
       return Boolean(user.permissions["application.read"]);
+    case "/thu-nhap":
+      return Boolean(user.permissions["ledger.read"]);
     case "/process":
     case "/data":
     case "/intelligence":

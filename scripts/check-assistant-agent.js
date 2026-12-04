@@ -69,9 +69,17 @@ const api = async (tok, method, path, body) => {
     buyerOk.status === 200 &&
       buyerOk.json?.persona === "buyer" &&
       buyerOk.json?.matched === true &&
-      buyerOk.json?.privacyMode === "local-only" &&
+      ["local-only", "local-llm"].includes(buyerOk.json?.privacyMode) &&
       !/owner_username|"coop"|created_by/.test(buyerTxt),
     "Người mua (công khai): hiểu câu hỏi tự soạn GOM-BT-0001, không lộ dữ liệu nội bộ",
+  );
+  const buyerPrice = await pubAsk("Bình này hàng bao nhiêu tiền?", "GOM-BT-0001");
+  ok(
+    buyerPrice.status === 200 &&
+      buyerPrice.json?.matched === true &&
+      !/Tóm tắt kiểm chứng/.test(buyerPrice.json?.answer ?? "") &&
+      /liên hệ|giá|niêm yết|cơ sở|nghệ nhân/i.test(buyerPrice.json?.answer ?? ""),
+    "Người mua hỏi giá bán: trả lời đúng trọng tâm liên hệ, không lặp lại tóm tắt chung",
   );
   const buyerDenied = await pubAsk("kiểm toán audit và mật khẩu quản trị");
   ok(buyerDenied.status === 200 && buyerDenied.json?.matched === false, "Người mua: từ chối Zero-Trust câu hỏi quản trị nội bộ");
@@ -79,7 +87,12 @@ const api = async (tok, method, path, body) => {
   const hoaMeta = await api(hoa, "GET", "/assistant/meta");
   ok(hoaMeta.status === 200 && hoaMeta.json?.persona === "producer", "Chủ thể sản xuất (hoa): meta suy diễn đúng persona=producer");
   const hoaLive = await ask(hoa, "Hôm nay tôi cần làm gì cho hồ sơ và sản phẩm của mình?");
-  ok(hoaLive.matched === true && hoaLive.mode === "live-data" && hoaLive.privacyMode === "local-only", "Chủ thể sản xuất (hoa): tổng hợp việc thật theo quyền (local-only)");
+  ok(
+    hoaLive.matched === true &&
+      ["live-data", "llm-rag"].includes(hoaLive.mode) &&
+      ["local-only", "local-llm"].includes(hoaLive.privacyMode),
+    "Chủ thể sản xuất (hoa): tổng hợp việc thật theo quyền (không gửi ra ngoài)",
+  );
   const hoaDenied = await ask(hoa, "Tình trạng nhật ký kiểm toán hiện tại");
   ok(hoaDenied.matched === false, "Chủ thể sản xuất (hoa): bị chặn hỏi nhật ký kiểm toán");
 
@@ -91,7 +104,12 @@ const api = async (tok, method, path, body) => {
   const testerMeta = await api(tester, "GET", "/assistant/meta");
   ok(testerMeta.status === 200 && testerMeta.json?.persona === "admin" && testerMeta.json?.roleLabel === "Quản trị hệ thống", "Quản trị (tester): meta trả persona=admin & roleLabel=Quản trị hệ thống");
   const testerOv = await ask(tester, "Tổng quan hệ thống hôm nay có hồ sơ nào bị trễ hạn ko?");
-  ok(testerOv.matched === true && testerOv.mode === "live-data", "Quản trị (tester): hiểu câu hỏi tự soạn trễ hạn và tổng hợp phễu thật");
+  ok(
+    testerOv.matched === true &&
+      ["live-data", "llm-rag"].includes(testerOv.mode) &&
+      ["local-only", "local-llm"].includes(testerOv.privacyMode),
+    "Quản trị (tester): hiểu câu hỏi tự soạn trễ hạn và tổng hợp phễu thật",
+  );
   const testerAudit = await ask(tester, "Tình trạng nhật ký kiểm toán và kho lưu trữ hiện tại ra sao?");
   ok(testerAudit.matched === true && Array.isArray(testerAudit.highlights) && testerAudit.highlights.length >= 2, "Quản trị (tester): có quyền audit.read, trả số liệu Audit & Lakehouse thật");
 

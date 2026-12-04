@@ -109,8 +109,11 @@ function buildMinutesPdf({ application, profile, councilSummary, scores = [], re
   lines.push({ size: 10, text: "" });
   lines.push({ size: 9, text: `Xuat bien ban luc: ${generatedAt}` });
   lines.push({ size: 10, text: "Chu ky thu ky Hoi dong: ______________________    Chu tich Hoi dong: ______________________" });
+  return renderPdf(lines);
+}
 
-  // Dựng nhiều trang A4 nếu dài
+/** Dựng tệp PDF 1.4 nhiều trang từ danh sách dòng `{ text, size, bold }`; trả `{ buffer, sha256 }`. */
+function renderPdf(lines) {
   const pages = [];
   let curOps = [];
   let y = 790;
@@ -166,4 +169,4 @@ function buildMinutesPdf({ application, profile, councilSummary, scores = [], re
   return { buffer, sha256 };
 }
 
-module.exports = { toAscii, buildMinutesPdf };
+module.exports = { toAscii, wrapLine, renderPdf, buildMinutesPdf };

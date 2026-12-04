@@ -72,6 +72,9 @@ function publicView(cfg) {
       defaultDevice: s.defaultDevice ?? null,
       sensorStage: s.sensorStage ?? null,
       ocopGroup: s.ocopGroup ?? null,
+      costCategories: Array.isArray(s.costCategories) ? s.costCategories : [],
+      seasonality: Array.isArray(s.seasonality) ? s.seasonality : null,
+      seasonNote: s.seasonNote ?? "",
       stages: s.stages,
     })),
   };
