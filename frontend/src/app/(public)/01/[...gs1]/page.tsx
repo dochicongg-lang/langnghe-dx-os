@@ -43,7 +43,7 @@ function Gs1ResolverInner() {
         ) : (
           <>
             <p className="mt-3 text-sm font-medium text-red-700">{error}</p>
-            <Link href="/danh-ba" className="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700">
+            <Link href="/san-pham" className="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700">
               Mở danh bạ sản phẩm công khai
             </Link>
           </>

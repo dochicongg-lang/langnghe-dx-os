@@ -387,7 +387,7 @@ function Verify() {
                   <a href={product.gs1.epcis_url} target="_blank" rel="noreferrer" className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-stone-800 hover:bg-stone-100">
                     Tải hồ sơ sự kiện EPCIS 2.0 (JSON-LD)
                   </a>
-                  <Link href="/danh-ba" className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-stone-700 hover:bg-stone-100">
+                  <Link href="/san-pham" className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-stone-700 hover:bg-stone-100">
                     ← Danh bạ sản phẩm làng nghề
                   </Link>
                 </div>

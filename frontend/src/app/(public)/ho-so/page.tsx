@@ -90,8 +90,7 @@ function ReceiptLookupInner() {
   return (
     <main className="page-enter mx-auto w-full max-w-6xl px-4 py-10">
       <div className="mb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Dịch vụ công trực tuyến</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-[0.015em] text-stone-900 sm:text-4xl">Tra cứu tiến độ hồ sơ OCOP</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">Tra cứu hồ sơ</h1>
         <p className="mt-2 max-w-2xl text-sm text-stone-600">
           Nhập <strong>Mã biên nhận</strong> (<code>BN-...</code>) hoặc <strong>Mã hồ sơ</strong> (<code>OCOP-...</code>) để xem tiến độ.
         </p>
@@ -194,7 +193,7 @@ function ReceiptLookupInner() {
 export default function ReceiptLookupPage() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-stone-800">
-      <PublicHeader active="tra-cuu-ho-so" />
+      <PublicHeader active="ho-so" />
       <div className="flex-1">
         <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-10"><SkeletonList rows={4} /></div>}>
           <ReceiptLookupInner />

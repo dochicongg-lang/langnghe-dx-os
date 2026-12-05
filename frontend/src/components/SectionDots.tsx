@@ -5,7 +5,6 @@
 import { useEffect, useState } from "react";
 
 const SECTIONS: { id: string; label: string }[] = [
-  { id: "tra-cuu", label: "Tra cứu tem" },
   { id: "gia-tri", label: "Giá trị" },
   { id: "cach-hoat-dong", label: "Quy trình" },
   { id: "nghe", label: "Làng nghề" },
@@ -15,7 +14,7 @@ const SECTIONS: { id: string; label: string }[] = [
 
 /** Dãy chấm điều hướng nhỏ gọn cố định bên trái trang Giới thiệu. */
 export default function SectionDots() {
-  const [active, setActive] = useState("tra-cuu");
+  const [active, setActive] = useState("gia-tri");
 
   useEffect(() => {
     const seen = new Map<string, boolean>();

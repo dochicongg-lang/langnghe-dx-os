@@ -4,12 +4,12 @@ import Link from "next/link";
 import LoginButton from "@/components/LoginButton";
 import Logo from "@/components/Logo";
 
-type PublicRoute = "gioi-thieu" | "danh-ba" | "tra-cuu-ho-so" | "sandbox";
+type PublicRoute = "gioi-thieu" | "san-pham" | "ho-so" | "sandbox";
 
 const NAV_ITEMS: { key: PublicRoute; href: string; label: string }[] = [
   { key: "gioi-thieu", href: "/gioi-thieu", label: "Giới thiệu" },
-  { key: "danh-ba", href: "/danh-ba", label: "Danh bạ" },
-  { key: "tra-cuu-ho-so", href: "/tra-cuu-ho-so", label: "Tra cứu OCOP" },
+  { key: "san-pham", href: "/san-pham", label: "Tra cứu sản phẩm" },
+  { key: "ho-so", href: "/ho-so", label: "Tra cứu hồ sơ" },
 ];
 
 /** Thanh đầu trang dùng chung cho các trang công khai để giữ bố cục, phông chữ và vị trí nút đồng nhất. */

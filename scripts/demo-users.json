@@ -1,5 +1,5 @@
 [
-  { "username": "admin", "legacyUsernames": ["tester", "quantri-demo", "quantri"], "role": "editor" },
+  { "username": "admin", "legacyUsernames": ["tester", "quantri-demo", "quantri"], "role": "admin" },
   { "username": "gom", "legacyUsernames": ["hoa", "nghenhan-gom", "nghenhangom"], "role": "producer", "coop": "htx-demo" },
   { "username": "htx", "legacyUsernames": ["tuan", "canbo-htx-gom", "canbohtx"], "role": "coop-officer", "coop": "htx-demo" },
   { "username": "ocop", "legacyUsernames": ["canbo-ocop", "canboocop"], "role": "ocop-officer" },

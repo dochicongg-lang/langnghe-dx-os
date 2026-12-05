@@ -21,8 +21,8 @@ export default function LoginButton({
     if (pending) return;
     setPending(true);
     try {
-      const homeUrl = `${window.location.origin}/`;
-      await initKeycloak("login-required", homeUrl);
+      const enterUrl = `${window.location.origin}/vao`;
+      await initKeycloak("login-required", enterUrl);
       const kc = getKeycloak();
       if (kc.authenticated) {
         document.cookie = `dxos_session=1; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
@@ -30,7 +30,7 @@ export default function LoginButton({
         return;
       }
       document.cookie = "dxos_session=; path=/; max-age=0; SameSite=Lax";
-      await kc.login({ redirectUri: homeUrl });
+      await kc.login({ redirectUri: enterUrl });
     } catch {
       router.push("/vao");
     } finally {
