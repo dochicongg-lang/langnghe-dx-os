@@ -12,6 +12,7 @@ import Pager, { usePaged } from "@/components/Pager";
 import SuggestInput, { uniqueSuggestions } from "@/components/SuggestInput";
 import Photo from "@/components/Photo";
 import ProductImage from "@/components/ProductImage";
+import SearchInput from "@/components/SearchInput";
 import { SkeletonList } from "@/components/Skeleton";
 import { useSectors } from "@/lib/sectors";
 import { fmtDate, type ProductSummary } from "@/lib/trace";
@@ -289,7 +290,7 @@ export default function OcopPage() {
                 <div className={step === 3 ? "space-y-3" : "hidden"}>
                             <fieldset className="border-t border-stone-200 pt-3">
                               <legend className="px-1 text-sm text-stone-600">Giấy tờ đã có</legend>
-                              <p className="mb-2 text-xs text-stone-500">Tích những giấy tờ bạn đang có. Với giấy tờ đã tích, bấm «Chọn tệp» để đính kèm ngay (tệp được gắn vào mọi hồ sơ tạo trong lần này, tiện cho giấy phép dùng chung); hoặc tải sau ở trang hồ sơ.</p>
+                              <p className="mb-2 text-xs text-stone-500">Tích những giấy tờ bạn đang có hoặc tải lên sau.</p>
                               <div className="space-y-3">
                                 {checklist.map((c) => (
                                   <div key={c.key}>
@@ -377,7 +378,14 @@ export default function OcopPage() {
                     </button>
                   ))}
                 </div>
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên hoặc mã" aria-label="Tìm hồ sơ" className={`${inputCls} max-w-xs`} />
+                <SearchInput
+                  value={q}
+                  onChange={setQ}
+                  placeholder="Tìm hồ sơ..."
+                  ariaLabel="Tìm hồ sơ"
+                  className="w-full max-w-xs"
+                  inputClassName={inputCls}
+                />
               </div>
               {shown.length === 0 ? (
                 <p className="py-6 text-center text-sm text-stone-500">Không có hồ sơ nào khớp. Thử bỏ bớt bộ lọc.</p>

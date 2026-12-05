@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
+import SearchInput from "@/components/SearchInput";
 import { SkeletonList } from "@/components/Skeleton";
 import { fmtDate } from "@/lib/trace";
 
@@ -103,12 +104,13 @@ function ReceiptLookupInner() {
         }}
         className="mt-6 flex flex-col gap-2 sm:flex-row"
       >
-        <input
+        <SearchInput
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Nhập mã biên nhận (BN-...) hoặc mã hồ sơ (OCOP-...)"
-          aria-label="Mã biên nhận hồ sơ"
-          className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 outline-none focus:border-brand-500"
+          onChange={setInput}
+          placeholder="Nhập mã biên nhận hoặc hồ sơ..."
+          ariaLabel="Mã biên nhận hồ sơ"
+          className="min-w-0 flex-1"
+          inputClassName="rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 outline-none focus:border-brand-500"
         />
         <button
           type="submit"

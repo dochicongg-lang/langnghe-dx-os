@@ -328,8 +328,8 @@ function personaMeta(persona, roleLabel, { llmEnabled = false, canAudit = false,
     return {
       ...common,
       personaLabel: "Trợ lý Quản trị & Điều hành",
-      subtitle: "Tổng hợp phễu hồ sơ OCOP quá hạn, đề xuất cảnh báo chờ duyệt, chất lượng mẻ nung 90 ngày và trạng thái kiểm toán theo quyền.",
-      capabilities: ["Tổng quan điều hành theo phạm vi", "Theo dõi hồ sơ trễ/sắp hạn 15 ngày", "Bảo vệ dữ liệu nội bộ (Zero-Leakage)"],
+      subtitle: "Tổng hợp hồ sơ OCOP, cảnh báo cần duyệt và tình hình vận hành.",
+      capabilities: ["Tổng quan điều hành", "Theo dõi hồ sơ sắp hạn", "Bảo mật dữ liệu nội bộ"],
       suggestions: [
         "Tổng quan hệ thống hôm nay cần xử lý gì?",
         "Có hồ sơ nào sắp hoặc quá hạn sơ duyệt không?",
@@ -343,8 +343,8 @@ function personaMeta(persona, roleLabel, { llmEnabled = false, canAudit = false,
   return {
     ...common,
     personaLabel: "Trợ lý Chủ thể sản xuất",
-    subtitle: "Theo dõi hồ sơ OCOP, sổ thu chi & công nợ riêng tư của bạn, bằng chứng IoT lò nung và giải đáp quy định.",
-    capabilities: ["Kiểm tra giấy tờ thiếu trong hồ sơ", "Tóm tắt sổ thu chi & công nợ riêng tư", "Bảo vệ dữ liệu nội bộ (Zero-Leakage)"],
+    subtitle: "Hỗ trợ tra cứu hồ sơ OCOP, thu chi xưởng và tiến độ sản xuất.",
+    capabilities: ["Kiểm tra giấy tờ hồ sơ", "Tóm tắt thu chi xưởng", "Bảo mật dữ liệu nội bộ"],
     suggestions: [
       "Hôm nay tôi cần làm gì cho hồ sơ và sản phẩm của mình?",
       "Tình hình thu chi và công nợ xưởng của tôi hiện ra sao?",

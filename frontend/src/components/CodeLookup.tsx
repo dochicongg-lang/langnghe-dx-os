@@ -4,6 +4,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import SearchInput from "./SearchInput";
 
 /** Ô nhập mã in trên tem hoặc dưới mã QR; kiểm tra tồn tại trước khi chuyển trang để không đẩy sang /verify khi sai mã. */
 export default function CodeLookup({ dark = false }: { dark?: boolean }) {
@@ -38,15 +39,16 @@ export default function CodeLookup({ dark = false }: { dark?: boolean }) {
   return (
     <div className="w-full max-w-xl">
       <form role="search" onSubmit={(e) => void handleSubmit(e)} className="flex w-full gap-2">
-        <input
+        <SearchInput
           value={code}
-          onChange={(e) => {
-            setCode(e.target.value);
+          onChange={(val) => {
+            setCode(val);
             if (error) setError(null);
           }}
-          aria-label="Mã sản phẩm"
-          placeholder="Nhập mã in trên tem"
-          className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 placeholder:text-stone-400"
+          ariaLabel="Mã sản phẩm"
+          placeholder="Nhập mã tem..."
+          className="min-w-0 flex-1"
+          inputClassName="rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 placeholder:text-stone-400"
         />
         <button
           disabled={pending}

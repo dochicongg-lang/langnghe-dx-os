@@ -39,32 +39,32 @@ interface ChatMessage {
 
 const DEFAULT_PRODUCER: PersonaMeta = {
   persona: "producer",
-  personaLabel: "Trợ lý Chủ thể sản xuất",
+  personaLabel: "Trợ lý xưởng nghề",
   roleLabel: "Chủ thể sản xuất",
   suggestions: [
     "Hôm nay tôi cần làm gì?",
     "Hồ sơ của tôi thiếu giấy tờ gì?",
-    "Mẻ nung có đạt chuẩn không?",
+    "Mẻ nung vừa rồi có đạt chuẩn không?",
   ],
   llmEnabled: false,
 };
 
 const DEFAULT_ADMIN: PersonaMeta = {
   persona: "admin",
-  personaLabel: "Trợ lý Quản trị & Điều hành",
+  personaLabel: "Trợ lý điều hành",
   roleLabel: "Quản trị / Cán bộ",
   suggestions: [
-    "Tổng quan hôm nay cần xử lý gì?",
-    "Có hồ sơ nào quá hạn không?",
-    "Đề xuất cảnh báo chờ duyệt?",
+    "Hôm nay có việc gì cần xử lý?",
+    "Có hồ sơ nào sắp quá hạn không?",
+    "Có cảnh báo nào cần duyệt không?",
   ],
   llmEnabled: false,
 };
 
 const PRIVACY_SHORT: Record<PrivacyMode, string> = {
-  "local-only": "Nội bộ 100%",
-  "local-llm": "AI cục bộ",
-  "external-public-only": "Chỉ công khai",
+  "local-only": "Dữ liệu nội bộ",
+  "local-llm": "Xử lý nội bộ",
+  "external-public-only": "Thông tin công khai",
 };
 
 /** Cửa sổ chat AI nổi nhỏ gọn theo đúng vai trò sau đăng nhập (Chủ thể sản xuất / Quản trị & Cán bộ). */
@@ -142,7 +142,7 @@ export default function FloatingAssistantChat({ open, onClose }: { open: boolean
       role="dialog"
       aria-label={meta.personaLabel}
       aria-hidden={!open}
-      className={`${open ? "flex" : "hidden"} h-[min(34rem,calc(100vh-6.5rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl`}
+      className={`${open ? "pop-in flex" : "hidden"} h-[min(32rem,calc(100vh-6.5rem))] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl`}
     >
       <header className={`flex items-center justify-between gap-2 px-4 py-3 text-white ${headerCls}`}>
         <div className="min-w-0">
@@ -196,7 +196,7 @@ export default function FloatingAssistantChat({ open, onClose }: { open: boolean
       <div className="flex-1 space-y-3 overflow-y-auto bg-stone-50/80 p-3">
         <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-800 shadow-xs">
           <p className="leading-relaxed">
-            Chào <strong className="font-semibold text-stone-900">{user.name || meta.roleLabel}</strong>! Tôi tra cứu trực tiếp dữ liệu trong phạm vi quyền của bạn và quy định OCOP.
+            Chào <strong className="font-semibold text-stone-900">{user.name || meta.roleLabel}</strong>! Bạn cần tra cứu thông tin sản phẩm, tiến độ hồ sơ OCOP hay quy định nào, cứ hỏi tôi nhé.
           </p>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {meta.suggestions.slice(0, 4).map((s) => (

@@ -354,7 +354,7 @@ export default function AutoLedgerTools({
   const vqrSvg = useMemo(() => (vqrResult?.payload ? buildQrSvgPath(vqrResult.payload) : null), [vqrResult]);
 
   return (
-    <Card title="Ghi sổ không cần gõ tay">
+    <Card title="Ghi sổ tự động">
       <div className="mb-4 flex flex-wrap gap-2">
         {(
           [
@@ -635,7 +635,7 @@ export default function AutoLedgerTools({
                 Tạo mã thu tiền
               </button>
               <p className="text-[11px] text-stone-500">
-                Chỉ quét mã chưa chuyển khoản sẽ không làm tăng doanh thu. Tiền chỉ vào sổ khi ngân hàng gửi callback hoặc bạn bấm xác nhận.
+                Tiền chỉ ghi vào sổ sau khi giao dịch được xác nhận.
               </p>
             </form>
 

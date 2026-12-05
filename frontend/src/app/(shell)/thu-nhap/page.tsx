@@ -48,31 +48,13 @@ export default function WorkshopLedgerPage() {
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [apps, setApps] = useState<OcopSummary[]>([]);
 
-  const [masked, setMasked] = useState(false);
+  const [masked, setMasked] = useState(true);
   const [tab, setTab] = useState<"entries" | "lots" | "export">("entries");
-  const [formMode, setFormMode] = useState<"income" | "expense" | null>(null);
   const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense" | "receivable">("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  // State biểu mẫu nhập nhanh 15 giây
-  const [fProductCode, setFProductCode] = useState("");
-  const [fSector, setFSector] = useState("gom");
-  const [fChannel, setFChannel] = useState("tai-xuong");
-  const [fCategoryKey, setFCategoryKey] = useState("nhien-lieu-nung");
-  const [fPartner, setFPartner] = useState("");
-  const [fQty, setFQty] = useState("1");
-  const [fDefective, setFDefective] = useState("0");
-  const [fUnitPrice, setFUnitPrice] = useState("");
-  const [fAmount, setFAmount] = useState("");
-  const [fPaid, setFPaid] = useState("");
-  const [fPayment, setFPayment] = useState<"cash" | "bank_transfer" | "other">("cash");
-  const [fDueDate, setFDueDate] = useState("");
-  const [fOccurred, setFOccurred] = useState(() => new Date().toISOString().slice(0, 10));
-  const [fNote, setFNote] = useState("");
 
   // State đính kèm OCOP
   const [attachCode, setAttachCode] = useState("");
@@ -130,90 +112,6 @@ export default function WorkshopLedgerPage() {
     const t = setTimeout(() => void loadAll(), 0);
     return () => clearTimeout(t);
   }, [loadAll]);
-
-  const activeSector = sectors.find((s) => s.key === fSector) ?? sectors[0];
-  const costCategories = activeSector?.costCategories ?? [];
-
-  function openForm(mode: "income" | "expense") {
-    setFormMode(mode);
-    setNotice(null);
-    setError(null);
-    if (mode === "expense" && costCategories[0]) setFCategoryKey(costCategories[0].key);
-  }
-
-  function onPickProduct(code: string) {
-    setFProductCode(code);
-    const hit = products.find((p) => p.code === code);
-    if (hit?.sector) {
-      setFSector(hit.sector);
-      const sec = sectors.find((s) => s.key === hit.sector);
-      if (sec?.costCategories?.[0]) setFCategoryKey(sec.costCategories[0].key);
-    }
-  }
-
-  const computedAmount = (() => {
-    if (fAmount.trim() !== "") return Number(fAmount) || 0;
-    const q = Number(fQty) || 0;
-    const p = Number(fUnitPrice) || 0;
-    return q > 0 && p > 0 ? q * p : 0;
-  })();
-  const showNonCashHint =
-    formMode === "expense" &&
-    fPayment === "cash" &&
-    computedAmount >= (profile?.thresholds.nonCashExpenseMinVnd ?? 5_000_000);
-
-  async function onCreateEntry(e: React.FormEvent) {
-    e.preventDefault();
-    if (!formMode) return;
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const payload = {
-        profile: profileKey,
-        entry_type: formMode,
-        sector: fSector,
-        product_code: fProductCode || undefined,
-        channel: formMode === "income" ? fChannel : undefined,
-        category_key: formMode === "expense" ? fCategoryKey : "ban-hang",
-        counterparty_name: fPartner,
-        quantity: Number(fQty) || 0,
-        defective_qty: formMode === "expense" ? Number(fDefective) || 0 : 0,
-        unit_price_vnd: Number(fUnitPrice) || 0,
-        amount_vnd: fAmount.trim() !== "" ? Number(fAmount) : undefined,
-        paid_amount_vnd: fPaid.trim() !== "" ? Number(fPaid) : undefined,
-        payment_method: fPayment,
-        due_date: formMode === "income" && fDueDate ? fDueDate : undefined,
-        occurred_on: fOccurred,
-        note: fNote,
-      };
-      const res = await apiFetch("/api/trace/ledger/entries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? `Lỗi ${res.status}`);
-      setFormMode(null);
-      setFPartner("");
-      setFUnitPrice("");
-      setFAmount("");
-      setFPaid("");
-      setFDueDate("");
-      setFNote("");
-      setFDefective("0");
-      setNotice(
-        j.entry?.non_cash_warning
-          ? "Đã lưu bút toán. Lưu ý: khoản chi tiền mặt từ 5 triệu đồng trở lên nên kèm chứng từ chuyển khoản để đủ điều kiện chi phí hợp lệ."
-          : "Đã ghi sổ thu chi thành công.",
-      );
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không lưu được bút toán");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function markFullyPaid(entry: LedgerEntry) {
     setError(null);
@@ -311,11 +209,7 @@ export default function WorkshopLedgerPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle
-          flush
-          title="Sổ thu chi xưởng"
-          desc="Ghi thu chi, theo dõi công nợ và xuất chứng từ nộp OCOP."
-        />
+        <PageTitle flush title="Sổ thu chi xưởng" />
         <div className="flex flex-wrap items-center gap-2">
           {availableProfiles.length > 1 && (
             <select
@@ -334,159 +228,15 @@ export default function WorkshopLedgerPage() {
           <button
             type="button"
             onClick={() => setMasked((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            className="inline-flex w-28 items-center justify-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
           >
             {masked ? "Hiện số tiền" : "Ẩn số tiền"}
           </button>
-          {canWrite && (
-            <>
-              <button
-                type="button"
-                onClick={() => openForm("income")}
-                className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-              >
-                + Ghi thu
-              </button>
-              <button
-                type="button"
-                onClick={() => openForm("expense")}
-                className="inline-flex items-center rounded-lg border border-brand-600 bg-white px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
-              >
-                + Ghi chi
-              </button>
-            </>
-          )}
         </div>
       </div>
 
       {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
-
-      {formMode && canWrite && (
-        <Card title={formMode === "income" ? "Ghi doanh thu bán hàng" : "Ghi chi phí sản xuất"}>
-          <form onSubmit={onCreateEntry} className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Gắn lô sản phẩm (tùy chọn)</span>
-                <select value={fProductCode} onChange={(e) => onPickProduct(e.target.value)} className={inputCls}>
-                  <option value="">-- Chung toàn xưởng --</option>
-                  {products.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.code} · {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Ngành nghề</span>
-                <select value={fSector} onChange={(e) => setFSector(e.target.value)} className={inputCls}>
-                  {sectors.map((s) => (
-                    <option key={s.key} value={s.key}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {formMode === "income" ? (
-                <label className="block text-sm">
-                  <span className="mb-1 block text-stone-600">Kênh bán</span>
-                  <select value={fChannel} onChange={(e) => setFChannel(e.target.value)} className={inputCls}>
-                    {(profile?.channels ?? []).map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <label className="block text-sm">
-                  <span className="mb-1 block text-stone-600">Nhóm chi phí</span>
-                  <select value={fCategoryKey} onChange={(e) => setFCategoryKey(e.target.value)} className={inputCls}>
-                    {costCategories.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Ngày ghi sổ *</span>
-                <input type="date" value={fOccurred} onChange={(e) => setFOccurred(e.target.value)} required className={inputCls} />
-              </label>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Số lượng sản phẩm</span>
-                <input type="number" min={0} value={fQty} onChange={(e) => setFQty(e.target.value)} className={inputCls} />
-              </label>
-              {formMode === "expense" && (
-                <label className="block text-sm">
-                  <span className="mb-1 block text-stone-600">Số lượng hỏng/vỡ</span>
-                  <input type="number" min={0} value={fDefective} onChange={(e) => setFDefective(e.target.value)} className={inputCls} />
-                </label>
-              )}
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Đơn giá (đ)</span>
-                <input type="number" min={0} value={fUnitPrice} onChange={(e) => setFUnitPrice(e.target.value)} className={inputCls} />
-              </label>
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Tổng tiền (đ)</span>
-                <input type="number" min={1} value={fAmount} onChange={(e) => setFAmount(e.target.value)} placeholder={computedAmount ? String(computedAmount) : undefined} className={inputCls} />
-              </label>
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">Hình thức thanh toán</span>
-                <select value={fPayment} onChange={(e) => setFPayment(e.target.value as "cash" | "bank_transfer" | "other")} className={inputCls}>
-                  {(profile?.paymentMethods ?? []).map((pm) => (
-                    <option key={pm.key} value={pm.key}>
-                      {pm.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {formMode === "income" && (
-                <label className="block text-sm">
-                  <span className="mb-1 block text-stone-600">Đã thu (đ)</span>
-                  <input type="number" min={0} value={fPaid} onChange={(e) => setFPaid(e.target.value)} className={inputCls} />
-                </label>
-              )}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block text-sm">
-                <span className="mb-1 block text-stone-600">{formMode === "income" ? "Khách hàng / Đại lý" : "Nhà cung cấp"}</span>
-                <input value={fPartner} onChange={(e) => setFPartner(e.target.value)} maxLength={160} className={inputCls} />
-              </label>
-              {formMode === "income" && (
-                <label className="block text-sm">
-                  <span className="mb-1 block text-stone-600">Hạn trả công nợ</span>
-                  <input type="date" value={fDueDate} onChange={(e) => setFDueDate(e.target.value)} className={inputCls} />
-                </label>
-              )}
-              <label className="block text-sm sm:col-span-1">
-                <span className="mb-1 block text-stone-600">Ghi chú</span>
-                <input value={fNote} onChange={(e) => setFNote(e.target.value)} maxLength={500} className={inputCls} />
-              </label>
-            </div>
-
-            {showNonCashHint && (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Khoản chi từ 5.000.000 đ trở lên nên chuyển khoản để có chứng từ hợp lệ.
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={saving} className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
-                {saving ? "Đang lưu..." : "Lưu"}
-              </button>
-              <button type="button" onClick={() => setFormMode(null)} className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm text-stone-700 hover:bg-stone-50">
-                Đóng
-              </button>
-            </div>
-          </form>
-        </Card>
-      )}
 
       {summary && (
         <>
@@ -616,7 +366,7 @@ export default function WorkshopLedgerPage() {
           </div>
 
           {!shownEntries.length ? (
-            <EmptyState title="Chưa có khoản nào" hint="Bấm Ghi thu hoặc Ghi chi ở góc trên." />
+            <EmptyState title="Chưa có khoản nào" hint="Dùng công cụ nhập tự động hoặc tạo mã VietQR phía trên." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">

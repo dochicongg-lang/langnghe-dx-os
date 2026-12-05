@@ -25,34 +25,37 @@ export default function ShellFrame({ children }: { children: React.ReactNode }) 
       <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenu={() => setNavOpen(true)} />
-        <main id="noi-dung" tabIndex={-1} className="flex-1 p-4 outline-none md:p-5">
+        <main id="noi-dung" tabIndex={-1} className="page-enter flex-1 p-4 outline-none md:p-5">
           {allowed ? (
             children
           ) : (
             <div className="mx-auto mt-10 max-w-md rounded-2xl border border-stone-200 bg-surface p-8 text-center">
               <p className="text-lg font-semibold text-stone-900">Trang này không thuộc vai trò của bạn</p>
               <p className="mt-2 text-sm text-stone-600">Tài khoản hiện tại chưa được cấp quyền truy cập mục này.</p>
-              <Link href="/" className="mt-5 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
-                Về trang chủ
+              <Link href="/trace" className="mt-5 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+                Về trang chính
               </Link>
             </div>
           )}
         </main>
-        <footer className="border-t border-stone-200 px-4 pb-24 pt-4 text-xs sm:pb-4 sm:pr-32 text-stone-500 md:px-6 md:pr-36">
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-            <div className="max-w-2xl space-y-0.5">
-              <p className="font-medium text-stone-600">Làng Nghề Số</p>
-              <p>Hỗ trợ lập hồ sơ OCOP và truy xuất nguồn gốc làng nghề.</p>
-              <p>Kết quả OCOP chính thức do cơ quan có thẩm quyền quyết định.</p>
-            </div>
-            <nav aria-label="Liên kết chân trang" className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Link href="/help" className="whitespace-nowrap font-medium text-brand-700 hover:underline">
-                Trợ giúp và liên hệ
+        <footer className="border-t border-stone-200 bg-white/60 px-4 py-4 text-center text-xs text-stone-500">
+          <div className="mx-auto flex max-w-5xl flex-col items-center gap-1">
+            <p className="text-stone-600">
+              <span className="font-semibold text-stone-800">Làng Nghề Số</span>
+              <span className="mx-2 text-stone-300" aria-hidden="true">·</span>
+              <span>Hỗ trợ lập hồ sơ OCOP và truy xuất nguồn gốc làng nghề</span>
+            </p>
+            <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-stone-400">
+              <span>Kết quả OCOP chính thức do cơ quan có thẩm quyền quyết định</span>
+              <span aria-hidden="true">·</span>
+              <Link href="/help" className="font-medium text-brand-700 hover:underline">
+                Trợ giúp
               </Link>
-              <Link href="/gioi-thieu" className="whitespace-nowrap font-medium text-brand-700 hover:underline">
+              <span aria-hidden="true">·</span>
+              <Link href="/gioi-thieu" className="font-medium text-brand-700 hover:underline">
                 Giới thiệu
               </Link>
-            </nav>
+            </p>
           </div>
         </footer>
       </div>

@@ -37,6 +37,11 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Tránh con trỏ nháy xuất hiện nhầm trên chữ tĩnh, nút bấm hoặc vùng không nhập liệu */
+*:not(input):not(textarea):not([contenteditable="true"]) {
+  caret-color: transparent;
+}
+
 /* Số liệu, bảng biểu, mốc thời gian và mã định danh luôn dùng tabular-nums để thẳng cột */
 table,
 th,
@@ -78,6 +83,36 @@ html {
 }
 .page-enter {
   animation: page-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.pop-in {
+  animation: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Chuyển động mượt nhẹ cho nút, liên kết và thẻ nội dung toàn trang */
+a,
+button {
+  transition-property: color, background-color, border-color, transform, box-shadow, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:not(:disabled),
+[role="button"],
+a[href],
+summary,
+select {
+  cursor: pointer;
 }
 
 /* Đường cong nung tự vẽ khi hiện ra; người chọn giảm chuyển động thì hiện sẵn */
@@ -208,6 +243,35 @@ html,
 body {
   text-wrap: pretty;
   scrollbar-width: thin;
+  scrollbar-color: #c9bcb0 transparent;
+}
+
+/* Thanh cuộn mảnh, bo tròn theo tông ấm của giao diện */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cfc2b6;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a8998a;
+  background-clip: content-box;
+}
+aside ::-webkit-scrollbar-thumb {
+  background: #44403c;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+aside ::-webkit-scrollbar-thumb:hover {
+  background: #78716c;
+  background-clip: content-box;
 }
 h1,
 h2,

@@ -8,11 +8,13 @@ import { useAuth } from "./AuthProvider";
 import { fmtDate } from "@/lib/trace";
 
 interface Lineage {
-  source: string;
+  source?: string;
   rows?: number;
   sha256?: string;
   note?: string;
   tier?: string;
+  format?: string;
+  partitions?: number;
 }
 interface Dataset {
   dataset: string;
@@ -31,7 +33,15 @@ interface Result {
 }
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-const sourceLabel = (s: string) => (s.startsWith("postgres:") ? `bảng ${s.slice(9)} (kho đang dùng)` : s.startsWith("minio:") ? `tệp lưu trữ ${s.slice(6).split("/").pop()}` : s.startsWith("config:") ? `cấu hình ${s.slice(7)}` : s);
+const lineageLabel = (l: Lineage) => {
+  if (l.source) {
+    const s = l.source;
+    const base = s.startsWith("postgres:") ? `bảng ${s.slice(9)} (kho đang dùng)` : s.startsWith("minio:") ? `tệp lưu trữ ${s.slice(6).split("/").pop()}` : s.startsWith("config:") ? `cấu hình ${s.slice(7)}` : s;
+    return l.rows !== undefined ? `${base} (${l.rows} dòng)` : base;
+  }
+  if (l.format) return `định dạng ${l.format}${l.partitions !== undefined ? ` (${l.partitions} phân vùng)` : ""}`;
+  return "";
+};
 
 /** Hồ dữ liệu phân tích (chỉ quản trị): xuất bản sao dạng cột (Parquet), xem nguồn gốc dữ liệu, chạy các phân tích mẫu. */
 export default function LakePanel() {
@@ -137,12 +147,14 @@ export default function LakePanel() {
                     )}
                   </td>
                   <td className="py-2 text-xs text-stone-600">
-                    {d.latest?.lineage.map((l, i) => (
-                      <span key={i} className="block">
-                        {sourceLabel(l.source)}
-                        {l.rows !== undefined ? ` (${l.rows} dòng)` : ""}
-                      </span>
-                    )) ?? "—"}
+                    {d.latest?.lineage?.map((l, i) => {
+                      const text = lineageLabel(l);
+                      return text ? (
+                        <span key={i} className="block">
+                          {text}
+                        </span>
+                      ) : null;
+                    }) ?? "—"}
                   </td>
                 </tr>
               ))}

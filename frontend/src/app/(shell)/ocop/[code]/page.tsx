@@ -210,7 +210,7 @@ function Application() {
               )}
               {app.actions.includes("result") && (
                 <form onSubmit={onResult} className="space-y-2">
-                  <p className="text-xs text-stone-500">Nhập theo quyết định của cơ quan có thẩm quyền. Hạng sao và hiệu lực tính từ cấu hình.</p>
+                  <p className="text-xs text-stone-500">Nhập theo quyết định của cơ quan có thẩm quyền.</p>
                   <input name="score" type="number" min={0} max={100} step="0.01" required placeholder="Điểm chính thức" className={inputCls} />
                   <input name="decision_no" required maxLength={100} placeholder="Số quyết định" className={inputCls} />
                   <input name="decided_at" type="date" required className={inputCls} />

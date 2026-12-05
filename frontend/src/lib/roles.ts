@@ -16,8 +16,15 @@ export function visibleRoles(roles: string[]): string[] {
   return [...new Set(roles.filter((r) => roleLabels[r]).map((r) => roleLabels[r]))];
 }
 
+export function cleanDisplayName(name: string, fallback = ""): string {
+  const cleaned = name.replace(/(^|\s)-+(\s|$)/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned || fallback;
+}
+
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = cleanDisplayName(name)
+    .split(/\s+/)
+    .filter((p) => /[\p{L}\p{N}]/u.test(p));
   if (!parts.length) return "?";
   return ((parts[0][0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1][0] ?? "") : "")).toUpperCase();
 }

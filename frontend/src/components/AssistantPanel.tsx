@@ -51,8 +51,8 @@ const DEFAULT_PRODUCER: PersonaMeta = {
   persona: "producer",
   personaLabel: "Trợ lý Chủ thể sản xuất",
   roleLabel: "Chủ thể sản xuất",
-  subtitle: "Theo dõi hồ sơ OCOP của riêng bạn, kiểm tra giấy tờ còn thiếu và trạng thái bằng chứng IoT lò nung.",
-  capabilities: ["Kiểm tra giấy tờ thiếu trong hồ sơ", "Theo dõi mẻ nung & sản phẩm", "Tra cứu quy định OCOP"],
+  subtitle: "Hỗ trợ tra cứu hồ sơ OCOP, thu chi xưởng và tiến độ sản xuất.",
+  capabilities: ["Kiểm tra giấy tờ hồ sơ", "Tóm tắt thu chi xưởng", "Bảo mật dữ liệu nội bộ"],
   suggestions: [
     "Hôm nay tôi cần làm gì cho hồ sơ và sản phẩm của mình?",
     "Hồ sơ của tôi hiện đang thiếu giấy tờ gì?",
@@ -66,8 +66,8 @@ const DEFAULT_ADMIN: PersonaMeta = {
   persona: "admin",
   personaLabel: "Trợ lý Quản trị & Điều hành",
   roleLabel: "Quản trị / Cán bộ",
-  subtitle: "Tổng hợp phễu hồ sơ OCOP quá hạn, đề xuất cảnh báo chờ duyệt, chất lượng mẻ nung 90 ngày và kiểm toán theo quyền.",
-  capabilities: ["Tổng quan điều hành theo phạm vi", "Hồ sơ sắp/quá hạn 15 ngày", "Đề xuất cảnh báo & kiểm toán"],
+  subtitle: "Tổng hợp hồ sơ OCOP, cảnh báo cần duyệt và tình hình vận hành.",
+  capabilities: ["Tổng quan điều hành", "Theo dõi hồ sơ sắp hạn", "Bảo mật dữ liệu nội bộ"],
   suggestions: [
     "Tổng quan hệ thống hôm nay cần xử lý gì?",
     "Có hồ sơ nào sắp hoặc quá hạn sơ duyệt không?",
@@ -78,16 +78,16 @@ const DEFAULT_ADMIN: PersonaMeta = {
 };
 
 const MODE_BADGE: Record<NonNullable<Answer["mode"]>, { text: string; cls: string }> = {
-  "live-data": { text: "Dữ liệu thật theo quyền", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  "llm-rag": { text: "AI LLM RAG", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-  bm25: { text: "Trích từ quy định", cls: "bg-brand-50 text-brand-700 border-brand-200" },
-  "bm25-fallback": { text: "Trích từ quy định (dự phòng)", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+  "live-data": { text: "Dữ liệu thực tế", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  "llm-rag": { text: "Trợ lý AI", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  bm25: { text: "Theo quy định", cls: "bg-brand-50 text-brand-700 border-brand-200" },
+  "bm25-fallback": { text: "Theo quy định", cls: "bg-amber-50 text-amber-800 border-amber-200" },
 };
 
 const PRIVACY_BADGE: Record<PrivacyMode, string> = {
-  "local-only": "Xử lý nội bộ 100% (không gửi ra ngoài)",
-  "local-llm": "LLM cục bộ nội mạng (không rời máy chủ)",
-  "external-public-only": "Bảo vệ nội bộ: chỉ gửi dữ liệu công khai · Không lưu",
+  "local-only": "Xử lý nội bộ",
+  "local-llm": "Xử lý nội bộ",
+  "external-public-only": "Chỉ dùng thông tin công khai",
 };
 
 /** Chỉ đường khi trợ lý không biết: hỏi đúng người theo việc của họ. */

@@ -13,6 +13,7 @@ import Pager, { usePaged } from "@/components/Pager";
 import SuggestInput, { uniqueSuggestions } from "@/components/SuggestInput";
 import { MiniProgress } from "@/components/ProcessProgress";
 import ProductImage from "@/components/ProductImage";
+import SearchInput from "@/components/SearchInput";
 import { SkeletonGrid } from "@/components/Skeleton";
 import StageIcon from "@/components/StageIcon";
 import { useSectors, stageLabelOf } from "@/lib/sectors";
@@ -125,7 +126,7 @@ export default function TracePage() {
                                   if (s) setCatInput(s.label);
                                 }}
                               >
-                                <option value="">— Chọn nhanh ngành nghề —</option>
+                                <option value="">— Chọn ngành nghề —</option>
                                 {(sectors ?? []).map((s) => (
                                   <option key={s.key} value={s.key}>
                                     {s.label}
@@ -183,7 +184,14 @@ export default function TracePage() {
                   </button>
                 ))}
               </div>
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, mã, làng nghề hoặc nghệ nhân" aria-label="Tìm sản phẩm" className={`${inputCls} max-w-md`} />
+              <SearchInput
+                value={q}
+                onChange={setQ}
+                placeholder="Tìm sản phẩm..."
+                ariaLabel="Tìm sản phẩm"
+                className="w-full max-w-xs"
+                inputClassName={inputCls}
+              />
             </div>
             {shown.length === 0 && <p className="py-6 text-center text-sm text-stone-500">Không có sản phẩm nào khớp.</p>}
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

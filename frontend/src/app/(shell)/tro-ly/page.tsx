@@ -19,12 +19,7 @@ export default function AssistantPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageTitle
-        title={isOfficerOrAdmin ? "Trợ lý Quản trị & Điều hành" : "Trợ lý Chủ thể sản xuất"}
-        desc={
-          isOfficerOrAdmin
-            ? "Tổng hợp hồ sơ quá hạn, đề xuất cảnh báo và dữ liệu vận hành trong phạm vi được phân quyền."
-            : "Tra cứu hồ sơ OCOP của riêng bạn, trạng thái mẻ nung và hướng dẫn thủ tục kèm nguồn."
-        }
+        title={isOfficerOrAdmin ? "Trợ lý điều hành" : "Trợ lý xưởng nghề"}
       />
       <AssistantPanel />
     </div>

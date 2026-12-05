@@ -182,7 +182,7 @@ function Product() {
                 </div>
               ))}
             </dl>
-            <p className="mt-4 text-xs text-stone-500">Trang tra cứu công khai cho người mua (không cần đăng nhập):</p>
+            <p className="mt-4 text-xs text-stone-500">Trang tra cứu công khai:</p>
             <Link href={publicPath} target="_blank" className="break-all text-sm text-brand-600 hover:underline">
               {publicPath}
             </Link>
@@ -193,7 +193,7 @@ function Product() {
               {origin ? (
                 <>
                   <QrCode url={`${origin}${publicPath}`} filename={`qr-${product.code}`} />
-                  <p className="mt-3 text-xs text-stone-500">Người mua quét mã này để xem hành trình, không cần đăng nhập.</p>
+                  <p className="mt-3 text-xs text-stone-500">Quét mã QR để xem thông tin sản phẩm.</p>
                 </>
               ) : (
                 <p className="text-sm text-stone-500">Đang tạo mã…</p>
@@ -203,7 +203,7 @@ function Product() {
 
           <Card title="Thêm công đoạn">
             {!canWrite ? (
-              <p className="text-sm text-stone-500">Bạn không có quyền thêm công đoạn cho sản phẩm này (chỉ chủ sản phẩm, cán bộ cùng HTX hoặc quản trị).</p>
+              <p className="text-sm text-stone-500">Bạn không có quyền thêm công đoạn cho sản phẩm này.</p>
             ) : (
               <form id="them-cong-doan" onSubmit={onAddEvent} className="space-y-3">
                 <label className="block text-sm">

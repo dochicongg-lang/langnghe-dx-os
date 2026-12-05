@@ -114,15 +114,15 @@ export default function IntelligencePage() {
         </div>
       )}
 
-      <div className="mb-6">
+      <div id="cam-bien" className="mb-6 scroll-mt-4">
         <KilnInsights />
       </div>
 
-      <div className="mb-6">
+      <div id="xu-huong" className="mb-6 scroll-mt-4">
         <TrendsPanel />
       </div>
 
-      <div className="mb-6 space-y-6">
+      <div id="de-xuat" className="mb-6 scroll-mt-4 space-y-6">
         <ProposalsPanel />
       </div>
 

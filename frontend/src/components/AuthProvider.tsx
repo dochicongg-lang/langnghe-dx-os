@@ -14,6 +14,7 @@ import {
 } from "react";
 import { config } from "@/lib/config";
 import { getKeycloak, initKeycloak } from "@/lib/keycloak";
+import { cleanDisplayName } from "@/lib/roles";
 import Logo from "@/components/Logo";
 
 export interface UserInfo {
@@ -96,9 +97,10 @@ export default function AuthProvider({
           kc.updateToken(30).catch(() => setExpired(true));
         };
         kc.onAuthRefreshError = () => setExpired(true);
+        const username = String(t.preferred_username ?? "");
         const base: UserInfo = {
-          username: String(t.preferred_username ?? ""),
-          name: String(t.name ?? t.preferred_username ?? ""),
+          username,
+          name: cleanDisplayName(String(t.name ?? ""), username),
           email: String(t.email ?? ""),
           roles: ((t.policy as string[] | undefined) ?? []).slice(),
           coop: String(t.coop ?? ""),

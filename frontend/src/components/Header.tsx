@@ -23,9 +23,8 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
           </svg>
         </button>
       </div>
-      <div className="flex min-w-0 items-center gap-3">
-        <NotificationBell />
-        <Link href="/human" title="Tài khoản của tôi" className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-0.5 hover:bg-stone-100">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Link href="/human" title="Tài khoản của tôi" className="flex min-w-0 items-center gap-3 rounded-lg px-1.5 py-0.5 hover:bg-stone-100">
           <span
             aria-hidden="true"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800"
@@ -37,8 +36,18 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
             <p className="max-w-[12rem] truncate text-xs text-stone-500">{roles.join(" · ") || user.email || user.username}</p>
           </div>
         </Link>
-        <button onClick={logout} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-100">
-          Đăng xuất
+        <NotificationBell />
+        <button
+          onClick={logout}
+          title="Đăng xuất"
+          aria-label="Đăng xuất"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 active:scale-95"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+            <path d="M16 17l5-5-5-5" />
+            <path d="M21 12H9" />
+          </svg>
         </button>
       </div>
     </header>

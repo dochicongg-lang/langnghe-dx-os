@@ -7,30 +7,54 @@ export type IconName = "gauge" | "home" | "box" | "file" | "wallet" | "user" | "
 /** Quyền hiệu lực của người dùng ({ hành động: phạm vi }), để chú thích đổi theo việc người đó làm. */
 export type NavUser = { permissions: Record<string, string> };
 
+export interface NavSubItem {
+  href: string;
+  title: string;
+}
+
 export interface NavItem {
   href: string;
   icon: IconName;
   title: string;
   /** Chú thích ngắn dưới tên mục (dưới 6 từ); có thể đổi theo người dùng; bỏ trống thì không hiện. */
   desc?: string | ((user: NavUser) => string);
+  children?: NavSubItem[];
 }
 
 export const homeNav: NavItem = { href: "/", icon: "home", title: "Tổng quan" };
 
 export const businessNav: NavItem[] = [
-  { href: "/trace", icon: "box", title: "Sản phẩm & Truy xuất" },
+  { href: "/trace", icon: "box", title: "Sản phẩm" },
   { href: "/ocop", icon: "file", title: "Hồ sơ OCOP" },
-  { href: "/thu-nhap", icon: "wallet", title: "Sổ thu chi xưởng" },
+  { href: "/thu-nhap", icon: "wallet", title: "Sổ thu chi" },
 ];
 
-export const helpNav: NavItem = { href: "/help", icon: "help", title: "Tài liệu & Hỗ trợ" };
+export const helpNav: NavItem = { href: "/help", icon: "help", title: "Hỗ trợ" };
 
 export const platformNav: NavItem[] = [
-  { href: "/nen-tang", icon: "layers", title: "Kiến trúc đa ngành" },
-  { href: "/thanh-vien", icon: "user", title: "Nhân sự & Phân quyền" },
-  { href: "/process", icon: "flow", title: "Điều phối quy trình" },
-  { href: "/data", icon: "database", title: "Lưu trữ & Đối soát" },
-  { href: "/intelligence", icon: "chart", title: "Giám sát & Phân tích" },
+  { href: "/nen-tang", icon: "layers", title: "Kiến trúc" },
+  { href: "/thanh-vien", icon: "user", title: "Thành viên" },
+  { href: "/process", icon: "flow", title: "Quy trình" },
+  {
+    href: "/data",
+    icon: "database",
+    title: "Dữ liệu",
+    children: [
+      { href: "/data#tiers", title: "Kho lưu trữ" },
+      { href: "/data#luu-tru", title: "Lưu hồ sơ cũ" },
+      { href: "/data#lakehouse", title: "Tổng hợp số liệu" },
+    ],
+  },
+  {
+    href: "/intelligence",
+    icon: "chart",
+    title: "Giám sát",
+    children: [
+      { href: "/intelligence#cam-bien", title: "Theo dõi lò nung" },
+      { href: "/intelligence#xu-huong", title: "Xu hướng thị trường" },
+      { href: "/intelligence#de-xuat", title: "Cảnh báo cần xử lý" },
+    ],
+  },
 ];
 
 const PATHS: Record<IconName, string> = {

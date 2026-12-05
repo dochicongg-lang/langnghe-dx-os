@@ -108,19 +108,19 @@ export default function DataPage() {
         </h2>
         <ol className="grid gap-3 md:grid-cols-3">
           <Tier label="Đang dùng" tone="bg-orange-50 text-orange-700" title="Kho đang dùng">
-            Dữ liệu xử lý hằng ngày: sản phẩm, hồ sơ và lịch sử gần đây. Mở ra rất nhanh.
+            Sản phẩm, hồ sơ và lịch sử gần đây.
           </Tier>
           <Tier label="Lưu trữ" tone="bg-sky-50 text-sky-700" title="Kho lưu trữ lâu dài">
-            Lịch sử của hồ sơ đã kết thúc và quá hạn được nén gọn, gắn mã kiểm tra nguyên vẹn rồi chuyển khỏi kho đang dùng, để hệ thống luôn nhanh mà vẫn tra cứu lại được.
+            Hồ sơ đã hoàn tất được nén gọn và lưu dài hạn.
           </Tier>
           <Tier label="Khóa" tone="bg-emerald-50 text-emerald-700" title="Kho khóa chống sửa">
-            Số liệu cảm biến chỉ ghi được một lần và bị khóa trong thời hạn giữ. Nếu có ai ghi đè hay xóa, hệ thống phát hiện và báo ngay.
+            Số liệu cảm biến được khóa chống sửa xóa.
           </Tier>
         </ol>
       </section>
 
       {canManage && (
-        <div className="mt-6">
+        <div id="luu-tru" className="mt-6 scroll-mt-4">
           <Card title="Chuyển dữ liệu cũ sang kho lưu trữ">
             {error && (
               <p className="mb-3 text-sm text-red-600" role="alert">
@@ -130,7 +130,7 @@ export default function DataPage() {
             {overview && (
               <>
                 <p className="text-sm text-stone-600">
-                  Quy định hiện tại: lịch sử của hồ sơ đã kết thúc được giữ <strong>{overview.policy.keep_days} ngày</strong> ở kho đang dùng, sau đó mới chuyển đi. {overview.policy.interval_hours > 0 ? `Hệ thống tự kiểm tra mỗi ${overview.policy.interval_hours} giờ.` : "Hệ thống chỉ chuyển khi bạn bấm nút."}
+                  Hồ sơ đã hoàn tất được giữ tối đa <strong>{overview.policy.keep_days} ngày</strong> ở kho đang dùng trước khi chuyển lưu trữ.
                 </p>
                 <div className="mt-3 flex flex-wrap items-end gap-3">
                   <label className="text-xs text-stone-500">
@@ -199,7 +199,7 @@ export default function DataPage() {
         </div>
       )}
       {canManage && (
-        <div className="mt-6">
+        <div id="lakehouse" className="mt-6 scroll-mt-4">
           <LakePanel />
         </div>
       )}

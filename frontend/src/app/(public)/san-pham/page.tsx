@@ -8,6 +8,7 @@ import CodeLookup from "@/components/CodeLookup";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 import ProductImage from "@/components/ProductImage";
+import SearchInput from "@/components/SearchInput";
 import { SkeletonGrid } from "@/components/Skeleton";
 
 interface DirectoryItem {
@@ -89,15 +90,17 @@ export default function PublicDirectoryPage() {
         </section>
 
         <section aria-label="Bộ lọc danh bạ" className="mb-8 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-xs font-medium text-stone-600">
-            Tên sản phẩm hoặc nghệ nhân
-            <input
+          <div className="block text-xs font-medium text-stone-600">
+            <span className="block">Tìm kiếm</span>
+            <SearchInput
               value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm theo tên sản phẩm, nghệ nhân…"
-              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-brand-500"
+              onChange={setQ}
+              placeholder="Tìm sản phẩm..."
+              ariaLabel="Tìm sản phẩm"
+              className="mt-1"
+              inputClassName="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 outline-none focus:border-brand-500"
             />
-          </label>
+          </div>
           <label className="block text-xs font-medium text-stone-600">
             Ngành nghề
             <select
