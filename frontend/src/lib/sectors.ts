@@ -50,6 +50,29 @@ export function useSectors(): Sector[] | null {
   return sectors;
 }
 
+/** Giới hạn ngành nghề theo hợp tác xã/tài khoản (gốm chỉ thao tác gốm, lụa chỉ thao tác lụa; quản trị/OCOP thấy tất cả). */
+export function sectorsForUser(
+  sectors: Sector[] | null,
+  user?: { username?: string | null; coop?: string | null; roles?: string[] } | null,
+): Sector[] | null {
+  if (!sectors) return null;
+  if (!user || user.roles?.includes("admin") || user.roles?.includes("ocop-officer")) {
+    return sectors;
+  }
+  const coop = (user.coop ?? "").toLowerCase();
+  const uname = (user.username ?? "").toLowerCase();
+  if (coop.includes("lua") || uname.includes("lua")) {
+    const lua = sectors.filter((s) => s.key === "lua");
+    if (lua.length > 0) return lua;
+  }
+  if (coop.includes("gom") || coop === "htx-demo" || uname.includes("gom")) {
+    const gom = sectors.filter((s) => s.key === "gom");
+    if (gom.length > 0) return gom;
+  }
+  const matched = sectors.filter((s) => coop && coop.includes(s.key.toLowerCase()));
+  return matched.length > 0 ? matched : sectors;
+}
+
 /** Tên công đoạn theo ngành; chưa tải được cấu hình thì dùng tên chung. */
 export function stageLabelOf(sectors: Sector[] | null, sector: string | undefined, stage: string): string {
   const hit = sectors?.find((s) => s.key === sector)?.stages.find((st) => st.key === stage);

@@ -16,7 +16,7 @@ import ProductImage from "@/components/ProductImage";
 import SearchInput from "@/components/SearchInput";
 import { SkeletonGrid } from "@/components/Skeleton";
 import StageIcon from "@/components/StageIcon";
-import { useSectors, stageLabelOf } from "@/lib/sectors";
+import { useSectors, sectorsForUser, stageLabelOf } from "@/lib/sectors";
 import { fmtDate, type ProductSummary } from "@/lib/trace";
 
 const inputCls =
@@ -34,7 +34,8 @@ export default function TracePage() {
   const [q, setQ] = useState("");
   const [sectorFilter, setSectorFilter] = useState("all");
   const [catInput, setCatInput] = useState("");
-  const sectors = useSectors();
+  const allSectors = useSectors();
+  const sectors = sectorsForUser(allSectors, user);
 
   // Từ trang chủ hoặc trang Cấu trúc nền tảng vào thẳng một ngành (?sector=lua)
   useEffect(() => {
@@ -120,13 +121,13 @@ export default function TracePage() {
                               <span className="mb-1 block text-stone-600">Ngành nghề</span>
                               <select
                                 className={inputCls}
-                                defaultValue=""
+                                defaultValue={sectors?.length === 1 ? sectors[0].key : ""}
                                 onChange={(e) => {
                                   const s = (sectors ?? []).find((x) => x.key === e.target.value);
                                   if (s) setCatInput(s.label);
                                 }}
                               >
-                                <option value="">— Chọn ngành nghề —</option>
+                                {sectors && sectors.length > 1 && <option value="">— Chọn ngành nghề —</option>}
                                 {(sectors ?? []).map((s) => (
                                   <option key={s.key} value={s.key}>
                                     {s.label}
@@ -178,7 +179,10 @@ export default function TracePage() {
           <>
             <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
               <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc theo ngành nghề">
-                {[{ key: "all", label: "Tất cả ngành" }, ...(sectors ?? []).map((s) => ({ key: s.key, label: s.label }))].map((s) => (
+                {(sectors && sectors.length === 1
+                  ? sectors.map((s) => ({ key: s.key, label: s.label }))
+                  : [{ key: "all", label: "Tất cả ngành" }, ...(sectors ?? []).map((s) => ({ key: s.key, label: s.label }))]
+                ).map((s) => (
                   <button key={s.key} role="tab" aria-selected={sectorFilter === s.key} onClick={() => setSectorFilter(s.key)} className={`rounded-full px-3.5 py-1.5 text-sm transition ${sectorFilter === s.key ? "bg-brand-600 font-semibold text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>
                     {s.label} <span className="opacity-70">{countOf(s.key)}</span>
                   </button>

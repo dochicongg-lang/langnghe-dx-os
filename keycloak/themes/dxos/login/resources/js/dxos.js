@@ -32,13 +32,114 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bg); else bg();
 })();
 
-// Chữ gợi ý (placeholder) trong ô tên đăng nhập và mật khẩu; nhãn phía trên giữ nguyên.
+// Chữ gợi ý (placeholder) trong ô tên đăng nhập, mật khẩu và tách ô nhập OTP thành 6 ô riêng biệt.
 (function () {
+  function setupOtpBoxes(el) {
+    if (!el || el.getAttribute("data-otp-boxes")) return;
+    el.setAttribute("data-otp-boxes", "1");
+    el.setAttribute("maxlength", "6");
+    el.setAttribute("inputmode", "numeric");
+    el.setAttribute("autocomplete", "one-time-code");
+
+    var wrap = el.closest(".pf-v5-c-form-control") || el;
+    wrap.classList.add("dx-otp-hidden-wrap");
+
+    var container = document.createElement("div");
+    container.className = "dx-otp-boxes";
+    if (el.getAttribute("aria-invalid") === "true") container.classList.add("is-invalid");
+    container.setAttribute("role", "group");
+    container.setAttribute("aria-label", "Mã xác thực 6 chữ số");
+
+    var boxes = [];
+    var initDigits = (el.value || "").replace(/\D/g, "").slice(0, 6);
+
+    function sync() {
+      el.value = boxes.map(function (b) { return b.value; }).join("");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function fillFrom(startIdx, text) {
+      var digits = (text || "").replace(/\D/g, "");
+      if (!digits) return;
+      for (var k = 0; k < digits.length && startIdx + k < 6; k++) {
+        boxes[startIdx + k].value = digits[k];
+      }
+      var nextIdx = Math.min(startIdx + digits.length, 5);
+      boxes[nextIdx].focus();
+      boxes[nextIdx].select();
+      sync();
+    }
+
+    for (var i = 0; i < 6; i++) {
+      (function (idx) {
+        var box = document.createElement("input");
+        box.type = "text";
+        box.inputMode = "numeric";
+        box.maxLength = 6;
+        box.autocomplete = idx === 0 ? "one-time-code" : "off";
+        box.className = "dx-otp-box";
+        box.setAttribute("aria-label", "Chữ số " + (idx + 1));
+        if (initDigits[idx]) box.value = initDigits[idx];
+
+        box.addEventListener("focus", function () { box.select(); });
+        box.addEventListener("input", function () {
+          var digits = box.value.replace(/\D/g, "");
+          if (digits.length > 1) {
+            fillFrom(idx, digits);
+            return;
+          }
+          box.value = digits;
+          sync();
+          if (digits && idx < 5) boxes[idx + 1].focus();
+        });
+        box.addEventListener("keydown", function (e) {
+          if (e.key === "Backspace" && !box.value && idx > 0) {
+            e.preventDefault();
+            boxes[idx - 1].value = "";
+            boxes[idx - 1].focus();
+            sync();
+          } else if (e.key === "ArrowLeft" && idx > 0) {
+            e.preventDefault();
+            boxes[idx - 1].focus();
+          } else if (e.key === "ArrowRight" && idx < 5) {
+            e.preventDefault();
+            boxes[idx + 1].focus();
+          }
+        });
+        box.addEventListener("paste", function (e) {
+          var clip = (e.clipboardData || window.clipboardData).getData("text");
+          var digits = (clip || "").replace(/\D/g, "").slice(0, 6);
+          if (!digits) return;
+          e.preventDefault();
+          fillFrom(digits.length >= 6 ? 0 : idx, digits);
+        });
+
+        boxes.push(box);
+        container.appendChild(box);
+      })(i);
+    }
+
+    wrap.parentNode.insertBefore(container, wrap.nextSibling);
+
+    var lbl = document.querySelector('label[for="' + el.id + '"]');
+    if (lbl) {
+      lbl.addEventListener("click", function (e) {
+        e.preventDefault();
+        var firstEmpty = boxes.find(function (b) { return !b.value; }) || boxes[0];
+        firstEmpty.focus();
+      });
+    }
+  }
+
   function ph() {
     var u = document.getElementById("username");
     if (u && !u.getAttribute("placeholder")) u.setAttribute("placeholder", "Nhập tên đăng nhập");
     var p = document.getElementById("password");
     if (p && !p.getAttribute("placeholder")) p.setAttribute("placeholder", "Nhập mật khẩu");
+    ["totp", "otp"].forEach(function (id) {
+      setupOtpBoxes(document.getElementById(id));
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ph); else ph();
 })();
@@ -69,7 +170,7 @@
 // Di chuyển lỗi đăng nhập chung ([id^=input-error]) xuống dưới cùng biểu mẫu cho gọn mắt.
 (function () {
   function relocateError() {
-    var form = document.getElementById("kc-form-login");
+    var form = document.getElementById("kc-form-login") || document.getElementById("kc-totp-settings-form") || document.getElementById("kc-otp-login-form");
     var err = document.querySelector("[id^=input-error]");
     var user = document.getElementById("username");
     if (!form || !err) return;

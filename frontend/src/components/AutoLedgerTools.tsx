@@ -6,6 +6,7 @@ import { create as createQr } from "qrcode";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import Card from "./Card";
+import DatePartInput, { isoToParts, partsToIso } from "./DatePartInput";
 import QrScannerButton from "./QrScannerButton";
 import {
   fmtVnd,
@@ -18,7 +19,7 @@ import {
   type VietQrResult,
 } from "@/lib/ledger";
 import type { Sector } from "@/lib/sectors";
-import type { ProductSummary } from "@/lib/trace";
+import { fmtDay, type ProductSummary } from "@/lib/trace";
 
 const inputCls =
   "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500";
@@ -59,6 +60,7 @@ export default function AutoLedgerTools({
   // ---- Cách 4: Nhập chứng từ XML / QR HĐĐT / Sao kê CSV ----
   const [, setImportMode] = useState<"einvoice_xml" | "bank_csv" | "einvoice_qr">("einvoice_xml");
   const [importSector, setImportSector] = useState(() => sectors[0]?.key ?? "gom");
+  const effectiveImportSector = sectors.some((s) => s.key === importSector) ? importSector : (sectors[0]?.key ?? "gom");
   const [qrInput, setQrInput] = useState("");
   const [preview, setPreview] = useState<ImportPreviewResult | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -90,7 +92,7 @@ export default function AutoLedgerTools({
     return t;
   }
 
-  const activeSector = sectors.find((s) => s.key === importSector) ?? sectors[0];
+  const activeSector = sectors.find((s) => s.key === effectiveImportSector) ?? sectors[0];
 
   async function runPreview(mode: "einvoice_xml" | "bank_csv" | "einvoice_qr", opts: { content?: string; sample?: boolean }) {
     setBusy(true);
@@ -102,7 +104,7 @@ export default function AutoLedgerTools({
         body: JSON.stringify({
           mode,
           profile: profileKey,
-          sector: importSector || sectors[0]?.key || "gom",
+          sector: effectiveImportSector,
           content: opts.content ?? "",
           sample: opts.sample === true,
         }),
@@ -334,23 +336,6 @@ export default function AutoLedgerTools({
     }
   }
 
-  function downloadSampleFile(kind: "xml" | "csv") {
-    const today = new Date().toISOString().slice(0, 10);
-    const d1 = new Date(Date.now() - 86_400_000).toLocaleDateString("en-GB");
-    const d2 = new Date().toLocaleDateString("en-GB");
-    const content =
-      kind === "xml"
-        ? `<?xml version="1.0" encoding="UTF-8"?>\n<HDon><DLHDon Id="DLHDon"><TTChung><KHMSHDon>1</KHMSHDon><KHHDon>C26TBT</KHHDon><SHDon>00001842</SHDon><NLap>${today}</NLap><HTTToan>Chuyển khoản</HTTToan></TTChung><NDHDon><NBan><Ten>Công ty Khí đốt Bát Tràng</Ten><MST>0108889991</MST></NBan><DSHHDVu><HHDVu><THHDVu>Khí gas công nghiệp nung lò gốm</THHDVu><SLuong>5</SLuong><ThTien>5750000</ThTien></HHDVu></DSHHDVu><TToan><TgTTTBSo>6210000</TgTTTBSo></TToan></NDHDon></DLHDon><MCCQT>0026C26TBT00001842</MCCQT></HDon>`
-        : `SAO KE TAI KHOAN & SAN TMDT\nNgay giao dich,Ghi co,Ghi no,Phi san,Noi dung giao dich\n${d1},"3.500.000",0,0,"Khach quet VietQR DXOS-GOM-BT-2026 mua binh gom"\n${d2},"1.850.000",0,"148.000","Shopee Pay doi soat don hang gom trang tri"\n${d2},0,"950.000",0,"Thanh toan cuoc van chuyen dong goi thung carton"\n`;
-    const blob = new Blob([content], { type: kind === "xml" ? "application/xml" : "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = kind === "xml" ? "mau-hoa-don-qd1450.xml" : "mau-sao-ke-san-tmdt.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   const vqrSvg = useMemo(() => (vqrResult?.payload ? buildQrSvgPath(vqrResult.payload) : null), [vqrResult]);
 
   return (
@@ -358,9 +343,9 @@ export default function AutoLedgerTools({
       <div className="mb-4 flex flex-wrap gap-2">
         {(
           [
-            ["import", "Nạp hóa đơn & sao kê"],
-            ["vietqr", "Tạo mã thu tiền"],
-            ["dispatch", "Giao hàng đại lý"],
+            ["import", "Nhập từ hóa đơn & ngân hàng"],
+            ["vietqr", "Tạo mã nhận tiền"],
+            ["dispatch", "Ghi đơn giao đại lý"],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -382,11 +367,11 @@ export default function AutoLedgerTools({
       {err && <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</p>}
 
       {toolTab === "import" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="grid gap-3 md:grid-cols-3">
             <label className="block text-xs">
-              <span className="mb-1 block font-medium text-stone-600">Ngành xưởng</span>
-              <select value={importSector} onChange={(e) => setImportSector(e.target.value)} className={inputCls}>
+              <span className="mb-1 block font-medium text-stone-600">Ngành nghề</span>
+              <select value={effectiveImportSector} onChange={(e) => setImportSector(e.target.value)} className={inputCls}>
                 {sectors.map((s) => (
                   <option key={s.key} value={s.key}>
                     {s.label}
@@ -396,7 +381,7 @@ export default function AutoLedgerTools({
             </label>
 
             <label className="block text-xs">
-              <span className="mb-1 block font-medium text-stone-600">Chọn tệp hóa đơn hoặc sao kê</span>
+              <span className="mb-1 block font-medium text-stone-600">Tải tệp hóa đơn / sao kê</span>
               <input
                 type="file"
                 accept=".xml,.csv,.txt"
@@ -405,74 +390,36 @@ export default function AutoLedgerTools({
               />
             </label>
 
-            <div className="flex flex-col justify-end gap-1.5">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setImportMode("einvoice_xml");
-                    void runPreview("einvoice_xml", { sample: true });
+            <div className="block text-xs">
+              <span className="mb-1 block font-medium text-stone-600">Hoặc quét / dán mã QR hóa đơn</span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  value={qrInput}
+                  onChange={(e) => setQrInput(e.target.value)}
+                  placeholder="Dán mã QR..."
+                  className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900"
+                />
+                <QrScannerButton
+                  label="Quét QR"
+                  onScan={(raw) => {
+                    setQrInput(raw);
+                    setImportMode("einvoice_qr");
+                    void runPreview("einvoice_qr", { content: raw });
                   }}
-                  className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                >
-                  Thử mẫu hóa đơn
-                </button>
+                />
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !qrInput.trim()}
                   onClick={() => {
-                    setImportMode("bank_csv");
-                    void runPreview("bank_csv", { sample: true });
+                    setImportMode("einvoice_qr");
+                    void runPreview("einvoice_qr", { content: qrInput });
                   }}
-                  className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                  className="rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
                 >
-                  Thử mẫu sao kê
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadSampleFile("xml")}
-                  className="rounded-lg px-2 py-1.5 text-[11px] text-brand-700 hover:underline"
-                >
-                  Tải hóa đơn mẫu
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadSampleFile("csv")}
-                  className="rounded-lg px-2 py-1.5 text-[11px] text-brand-700 hover:underline"
-                >
-                  Tải sao kê mẫu
+                  Đọc
                 </button>
               </div>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              value={qrInput}
-              onChange={(e) => setQrInput(e.target.value)}
-              placeholder="Hoặc dán mã QR trên hóa đơn"
-              className="min-w-[240px] flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900"
-            />
-            <QrScannerButton
-              label="Quét QR hóa đơn"
-              onScan={(raw) => {
-                setQrInput(raw);
-                setImportMode("einvoice_qr");
-                void runPreview("einvoice_qr", { content: raw });
-              }}
-            />
-            <button
-              type="button"
-              disabled={busy || !qrInput.trim()}
-              onClick={() => {
-                setImportMode("einvoice_qr");
-                void runPreview("einvoice_qr", { content: qrInput });
-              }}
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              Đọc mã QR
-            </button>
           </div>
 
           {preview && (
@@ -527,7 +474,7 @@ export default function AutoLedgerTools({
                           />
                         </td>
                         <td className="py-2.5 pr-2 whitespace-nowrap">
-                          <div className="font-medium text-stone-900">{r.occurred_on}</div>
+                          <div className="font-medium text-stone-900">{fmtDay(r.occurred_on)}</div>
                           <div className="text-stone-500">{r.entry_type === "income" ? "Thu" : "Chi"}</div>
                         </td>
                         <td className="py-2.5 pr-2">
@@ -632,11 +579,8 @@ export default function AutoLedgerTools({
                 </label>
               </div>
               <button type="submit" disabled={busy} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-                Tạo mã thu tiền
+                Tạo mã nhận tiền
               </button>
-              <p className="text-[11px] text-stone-500">
-                Tiền chỉ ghi vào sổ sau khi giao dịch được xác nhận.
-              </p>
             </form>
 
             <div className="flex flex-col items-center justify-center rounded-xl border border-stone-200 bg-stone-50 p-4 text-center">
@@ -667,7 +611,7 @@ export default function AutoLedgerTools({
                   </svg>
                   <div className="text-xs">
                     <p className="font-bold text-stone-900">{fmtVnd(vqrResult.amount_vnd)}</p>
-                    <p className="text-stone-600">Nội dung CK: <code className="font-mono font-semibold text-brand-700">{vqrResult.add_info}</code></p>
+                    <p className="text-stone-600">Nội dung chuyển khoản: <code className="font-mono font-semibold text-brand-700">{vqrResult.add_info}</code></p>
                   </div>
                   {(vqrResult.status === "pending" || vqrResult.status === "partial" || vqrResult.status === "expired" || !vqrResult.status) && (
                     <div className="flex flex-wrap justify-center gap-2">
@@ -769,7 +713,7 @@ export default function AutoLedgerTools({
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block text-xs">
-              <span className="mb-1 block text-stone-600">Mã lô hàng *</span>
+              <span className="mb-1 block text-stone-600">Sản phẩm / Lô hàng *</span>
               <select value={dProduct || products[0]?.code || ""} onChange={(e) => setDProduct(e.target.value)} className={inputCls}>
                 {products.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -779,29 +723,34 @@ export default function AutoLedgerTools({
               </select>
             </label>
             <label className="block text-xs">
-              <span className="mb-1 block text-stone-600">Số lượng giao</span>
+              <span className="mb-1 block text-stone-600">Số lượng</span>
               <input type="number" min={1} value={dQty} onChange={(e) => setDQty(e.target.value)} className={inputCls} />
             </label>
             <label className="block text-xs">
-              <span className="mb-1 block text-stone-600">Giá trị thỏa thuận (đ) *</span>
+              <span className="mb-1 block text-stone-600">Tổng tiền *</span>
               <input type="number" min={1000} value={dAmount} onChange={(e) => setDAmount(e.target.value)} required className={inputCls} />
             </label>
             <label className="block text-xs">
-              <span className="mb-1 block text-stone-600">Đại lý đã trả trước (đ)</span>
-              <input type="number" min={0} value={dPaid} onChange={(e) => setDPaid(e.target.value)} placeholder="Để trống nếu trả đủ" className={inputCls} />
+              <span className="mb-1 block text-stone-600">Đã trả trước</span>
+              <input type="number" min={0} value={dPaid} onChange={(e) => setDPaid(e.target.value)} placeholder="0" className={inputCls} />
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block text-xs">
-              <span className="mb-1 block text-stone-600">Tên đại lý / Khách sỉ</span>
+              <span className="mb-1 block text-stone-600">Đại lý / Khách sỉ</span>
               <input value={dPartner} onChange={(e) => setDPartner(e.target.value)} className={inputCls} />
             </label>
             <label className="block text-xs">
-              <span className="mb-1 block text-stone-600">Hạn thanh toán phần còn lại</span>
-              <input type="date" value={dDue} onChange={(e) => setDDue(e.target.value)} className={inputCls} />
+              <span className="mb-1 block text-stone-600">Hạn thanh toán</span>
+              <DatePartInput
+                label="Hạn thanh toán"
+                value={isoToParts(dDue)}
+                onChange={(p) => setDDue(partsToIso(p))}
+                className="w-full py-2"
+              />
             </label>
             <label className="block text-xs">
-              <span className="mb-1 block text-stone-600">Địa điểm xuất giao</span>
+              <span className="mb-1 block text-stone-600">Nơi giao</span>
               <input value={dLocation} onChange={(e) => setDLocation(e.target.value)} className={inputCls} />
             </label>
           </div>

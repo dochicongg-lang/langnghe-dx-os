@@ -632,10 +632,11 @@ h3,
   border-radius: 999px;
 }
 
-/* ===== Tối ưu màn hình cài đặt ứng dụng xác thực (OTP) vừa gọn 1 màn hình, hạn chế cuộn ===== */
+/* ===== Tối ưu màn hình cài đặt ứng dụng xác thực (OTP) ===== */
 .pf-v5-c-login__main:has(#kc-totp-settings) {
-  max-width: 480px !important;
-  width: 100%;
+  max-width: 100% !important;
+  width: 100% !important;
+  margin-inline: auto !important;
 }
 .pf-v5-c-login__main:has(#kc-totp-settings) .pf-v5-c-login__main-header {
   padding-top: 2.25rem !important;
@@ -815,6 +816,13 @@ body::-webkit-scrollbar,
   width: 100% !important;
 }
 
+#kc-otp-login-form {
+  gap: 1.15rem !important;
+}
+#kc-otp-login-form #kc-form-buttons {
+  margin-top: 0.35rem !important;
+}
+
 .pf-v5-c-button.pf-m-primary.pf-m-block {
   display: flex !important;
   align-items: center !important;
@@ -907,4 +915,313 @@ body::-webkit-scrollbar,
 
 .pf-v5-c-button.pf-m-primary.pf-m-block:active {
   transform: translateY(0);
+}
+
+/* Trang cài đặt ứng dụng xác thực (TOTP): căn giữa, QR lớn bên trái (200px), hướng dẫn + ô nhập + nút Xác nhận bên phải, vừa 1 màn hình */
+.pf-v5-c-login:has(#kc-totp-settings) {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.pf-v5-c-login__container:has(#kc-totp-settings) {
+  max-width: 580px !important;
+  width: min(94vw, 580px) !important;
+  margin-inline: auto !important;
+  padding-top: 0.25rem !important;
+  padding-bottom: 0.25rem !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) .pf-v5-c-login__header {
+  height: 4rem !important;
+  margin-bottom: -2rem !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) #kc-header-wrapper {
+  height: 4rem !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) #kc-header-wrapper::before {
+  width: 4rem !important;
+  height: 4rem !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) .pf-v5-c-login__main {
+  padding-top: 2.15rem !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) .pf-v5-c-login__main-header {
+  padding: 0 2rem 0.35rem !important;
+  text-align: center !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) #kc-page-title {
+  font-size: 1.45rem !important;
+  line-height: 1.2 !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) .pf-v5-c-login__main-body {
+  display: grid !important;
+  grid-template-columns: 215px 1fr !important;
+  grid-template-rows: auto auto auto auto auto !important;
+  gap: 0.45rem 1.25rem !important;
+  align-items: start !important;
+  padding: 0 1.4rem 1.15rem !important;
+  counter-reset: totp-step !important;
+}
+.pf-v5-c-login:has(#kc-totp-settings) .pf-v5-c-alert {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  margin-bottom: 0 !important;
+  padding: 0.4rem 0.85rem !important;
+  font-size: 0.84rem !important;
+}
+#kc-totp-settings {
+  display: contents !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+#kc-totp-settings > li {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 0.86rem !important;
+  line-height: 1.4 !important;
+  color: var(--dx-ink) !important;
+  list-style: none !important;
+}
+#kc-totp-settings > li > p:first-child {
+  display: inline !important;
+  margin: 0 !important;
+}
+#kc-totp-settings > li:nth-child(1) {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  gap: 0.25rem 0.9rem !important;
+}
+#kc-totp-settings > li:nth-child(1)::before {
+  content: "1. ";
+  font-weight: 700;
+  margin-right: -0.6rem;
+}
+#kc-totp-settings > li:nth-child(2) {
+  grid-column: 1 !important;
+  grid-row: 3 / span 3 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  background: #faf8f5 !important;
+  border: 1px solid #e7e5e4 !important;
+  border-radius: 1rem !important;
+  padding: 0.7rem 0.75rem !important;
+  min-height: 236px !important;
+  align-self: stretch !important;
+}
+#kc-totp-settings > li:nth-child(2) > p:first-child {
+  font-weight: 600 !important;
+  color: var(--dx-ink) !important;
+}
+#kc-totp-settings > li:nth-child(2) > p:first-child::before {
+  content: "2. ";
+  font-weight: 700;
+}
+#kc-totp-settings > li:nth-child(2) > p:not(:first-child) {
+  text-align: center !important;
+  margin: 0.35rem 0 0 !important;
+}
+#kc-totp-settings > li:nth-child(3) {
+  grid-column: 2 !important;
+  grid-row: 3 !important;
+}
+#kc-totp-settings > li:nth-child(3)::before {
+  content: "3. ";
+  font-weight: 700;
+}
+#kc-totp-settings > li:nth-child(4) {
+  grid-column: 2 !important;
+  grid-row: 4 !important;
+}
+#kc-totp-settings > li:nth-child(4)::before {
+  content: "4. ";
+  font-weight: 700;
+}
+#kc-totp-secret-key {
+  display: block !important;
+  text-align: center !important;
+  margin: 0.6rem 0 0.35rem !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  word-break: break-word !important;
+}
+#kc-totp-settings > li:nth-child(3),
+#kc-totp-settings > li:nth-child(4) {
+  text-wrap: balance !important;
+}
+#kc-totp-settings > li:nth-child(3) ul {
+  margin: 0.3rem 0 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  align-items: baseline !important;
+  gap: 0.25rem 1.25rem !important;
+}
+#kc-totp-settings > li:nth-child(3) ul > li {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.4 !important;
+}
+#kc-totp-secret-qr-code {
+  width: 164px !important;
+  height: 164px !important;
+  display: block !important;
+  margin: 0.35rem auto 0.15rem !important;
+  padding: 0.25rem !important;
+  background: #fff !important;
+  border: 1px solid #e7e5e4 !important;
+  border-radius: 0.75rem !important;
+}
+#kc-totp-supported-apps {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  gap: 0.25rem 1rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  font-weight: 600 !important;
+  color: var(--dx-brand-700) !important;
+}
+#kc-totp-supported-apps > li {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.35 !important;
+}
+#kc-totp-settings-form {
+  grid-column: 2 !important;
+  grid-row: 5 !important;
+  align-self: start !important;
+  margin-top: 0.2rem !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.5rem !important;
+  overflow: visible !important;
+}
+#kc-totp-settings-form > .pf-v5-c-form__group {
+  margin: 0 !important;
+  overflow: visible !important;
+}
+#kc-totp-settings-form > .pf-v5-c-form__group:has(#userLabel) {
+  display: none !important;
+}
+#kc-totp-settings-form .pf-v5-c-form-control {
+  height: 2.5rem !important;
+  min-height: 2.5rem !important;
+}
+#kc-totp-settings-form > .pf-v5-c-form__group:has(#logout-sessions),
+#kc-totp-settings-form > .pf-v5-c-form__group:has([name="logout-sessions"]) {
+  align-self: flex-start !important;
+}
+#kc-totp-settings-form > .dx-login-error {
+  margin-top: 0.15rem !important;
+}
+#kc-totp-settings-form .pf-v5-c-check__label {
+  white-space: nowrap !important;
+}
+#kc-totp-settings-form > .pf-v5-c-form__group:has(#saveTOTPBtn),
+#kc-totp-settings-form > #kc-form-buttons,
+#kc-totp-settings-form > .form-group:last-child {
+  display: flex !important;
+  gap: 0.65rem !important;
+  margin: 0.1rem 0 0 !important;
+  overflow: visible !important;
+}
+#kc-totp-settings-form #saveTOTPBtn {
+  width: 100% !important;
+  max-width: 252px !important;
+  height: 2.55rem !important;
+  border: none !important;
+  border-radius: 999px !important;
+  padding: 0 1.5rem !important;
+  appearance: none !important;
+}
+@media (max-width: 720px) {
+  .pf-v5-c-login:has(#kc-totp-settings) .pf-v5-c-login__main-body {
+    grid-template-columns: 1fr !important;
+  }
+  #kc-totp-settings > li:nth-child(1),
+  #kc-totp-settings > li:nth-child(2),
+  #kc-totp-settings > li:nth-child(3),
+  #kc-totp-settings > li:nth-child(4),
+  #kc-totp-settings-form {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+  #kc-totp-settings > li:nth-child(3) ul {
+    grid-template-columns: 1fr !important;
+  }
+  #kc-totp-settings-form .pf-v5-c-check__label {
+    white-space: normal !important;
+  }
+}
+
+/* Con trỏ chuột: tiêu đề/nhãn giữ mũi tên mặc định, nút bấm và liên kết hiện bàn tay */
+h1,
+h2,
+h3,
+#kc-page-title,
+.pf-v5-c-form__group-label,
+.pf-v5-c-form__label,
+.pf-v5-c-form__label-text,
+.pf-v5-c-alert__title,
+#kc-totp-settings,
+#kc-totp-settings li,
+#kc-totp-supported-apps {
+  cursor: default !important;
+}
+button,
+input[type="submit"],
+input[type="button"],
+.pf-v5-c-button,
+a {
+  cursor: pointer !important;
+}
+
+/* 6 ô nhập mã OTP tách rời */
+.dx-otp-hidden-wrap {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.dx-otp-boxes {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 0.35rem !important;
+  width: 100% !important;
+  max-width: 252px !important;
+}
+.dx-otp-box {
+  width: 100% !important;
+  height: 2.55rem !important;
+  text-align: center !important;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  color: var(--dx-ink) !important;
+  background: #faf8f5 !important;
+  border: 1px solid #d6d3d1 !important;
+  border-radius: 0.65rem !important;
+  outline: none !important;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s !important;
+}
+.dx-otp-box:focus {
+  background: #fff !important;
+  border-color: var(--dx-brand-600) !important;
+  box-shadow: 0 0 0 3px rgba(192, 74, 31, 0.15) !important;
+}
+.dx-otp-boxes.is-invalid .dx-otp-box {
+  border-color: #dc2626 !important;
 }

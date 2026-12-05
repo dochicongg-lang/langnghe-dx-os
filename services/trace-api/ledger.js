@@ -6,6 +6,8 @@
  * Toàn bộ là hàm THUẦN (không đụng mạng hay CSDL) để unit test độc lập.
  */
 const fs = require("node:fs");
+const crypto = require("node:crypto");
+const PDFDocument = require("pdfkit");
 const { renderPdf, wrapLine } = require("./pdf");
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -293,39 +295,84 @@ function csvCell(v) {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** Xuất sổ S1a-HKD hoặc S3-HKD sang CSV kèm UTF-8 BOM để mở trực tiếp bằng Excel tiếng Việt. */
+const CHANNEL_VI = {
+  "tai-xuong": "Tại xưởng",
+  "dai-ly": "Đại lý / Khách sỉ",
+  tmdt: "Thương mại điện tử",
+  "hoi-cho": "Hội chợ / Triển lãm",
+  khac: "Khác",
+};
+
+const PAYMENT_VI = {
+  cash: "Tiền mặt",
+  bank_transfer: "Chuyển khoản",
+  vietqr: "Chuyển khoản",
+  other: "Khác",
+};
+
+const CATEGORY_VI = {
+  "nhien-lieu-nung": "Nhiên liệu nung",
+  "nguyen-lieu": "Nguyên vật liệu",
+  "nhan-cong": "Nhân công",
+  "van-chuyen": "Vận chuyển & đóng gói",
+  "bao-bi": "Bao bì & tem nhãn",
+  khac: "Chi phí khác",
+};
+
+function fmtViDate(v) {
+  const s = formatDateStr(v);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+}
+
+function fmtMoneyVi(v) {
+  return `${Math.round(Number(v ?? 0)).toLocaleString("vi-VN")} đ`;
+}
+
+function pickUnicodeFont() {
+  const candidates = [
+    ["/usr/share/fonts/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"],
+    ["C:\\Windows\\Fonts\\arial.ttf", "C:\\Windows\\Fonts\\arialbd.ttf"],
+    ["C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\segoeuib.ttf"],
+  ];
+  for (const [reg, bold] of candidates) {
+    if (fs.existsSync(reg)) return { regular: reg, bold: fs.existsSync(bold) ? bold : reg };
+  }
+  return null;
+}
+
+/** Xuất sổ doanh thu hoặc sổ chi phí sang CSV kèm UTF-8 BOM để mở trực tiếp bằng Excel tiếng Việt. */
 function exportBookCsv(entries, { bookCode = "S1a-HKD", ownerName = "", from = "", to = "" } = {}) {
   const targetType = bookCode === "S3-HKD" ? "expense" : "income";
   const rows = (entries ?? []).filter((e) => !e.voided_at && e.entry_type === targetType);
+  const title = targetType === "income" ? "SỔ DOANH THU XƯỞNG" : "SỔ CHI PHÍ SẢN XUẤT";
+  const period = `${from ? fmtViDate(from) : "Từ đầu"} đến ${to ? fmtViDate(to) : "Hiện tại"}`;
   const header =
     targetType === "income"
-      ? ["Ngay ghi so", "Ma so", "Ma lo san pham", "Kenh ban", "Khach hang / Doi tac", "So luong", "Don gia (VND)", "Doanh thu (VND)", "Da thu (VND)", "Cong no con lai (VND)", "Hinh thuc TT", "Ghi chu"]
-      : ["Ngay ghi so", "Ma so", "Ma lo san pham", "Nhom chi phi", "Nha cung cap", "So luong", "Hong/vo", "Chi phi (VND)", "Hinh thuc TT", "Canh bao chung tu >=5tr", "Ghi chu"];
+      ? ["Ngày ghi sổ", "Sản phẩm / Lô", "Kênh bán", "Khách hàng / Đối tác", "Số lượng", "Đơn giá (VNĐ)", "Thành tiền (VNĐ)", "Đã thu (VNĐ)", "Còn nợ (VNĐ)", "Hình thức thanh toán", "Ghi chú"]
+      : ["Ngày ghi sổ", "Sản phẩm / Lô", "Nhóm chi phí", "Nhà cung cấp", "Số lượng", "Hỏng / vỡ", "Thành tiền (VNĐ)", "Hình thức thanh toán", "Ghi chú"];
 
   const lines = [
-    [`So ke toan tham khao ${bookCode} (TT 152/2025/TT-BTC)`, `Chu the: ${ownerName}`, `Ky: ${from || "tu dau"} -> ${to || "hien tai"}`].map(csvCell).join(","),
+    [title, `Chủ thể: ${ownerName}`, `Kỳ: ${period}`].map(csvCell).join(","),
     header.map(csvCell).join(","),
   ];
 
   for (const e of rows) {
     const amt = Number(e.amount_vnd ?? 0);
     const paid = Number(e.paid_amount_vnd ?? 0);
-    const day = formatDateStr(e.occurred_on);
+    const day = fmtViDate(e.occurred_on);
+    const payTxt = PAYMENT_VI[e.payment_method] ?? e.payment_method ?? "";
     const cols =
       targetType === "income"
-        ? [day, bookCode, e.product_code ?? "", e.channel ?? "", e.counterparty_name ?? "", e.quantity ?? 0, e.unit_price_vnd ?? 0, amt, paid, Math.max(0, amt - paid), e.payment_method, e.note ?? ""]
-        : [day, bookCode, e.product_code ?? "", e.category_key ?? "", e.counterparty_name ?? "", e.quantity ?? 0, e.defective_qty ?? 0, amt, e.payment_method, e.payment_method === "cash" && amt >= 5000000 ? "CO" : "KHONG", e.note ?? ""];
+        ? [day, e.product_code || "Chung xưởng", CHANNEL_VI[e.channel] ?? e.channel ?? "", e.counterparty_name ?? "", e.quantity ?? 0, e.unit_price_vnd ?? 0, amt, paid, Math.max(0, amt - paid), payTxt, e.note ?? ""]
+        : [day, e.product_code || "Chung xưởng", CATEGORY_VI[e.category_key] ?? e.category_key ?? "", e.counterparty_name ?? "", e.quantity ?? 0, e.defective_qty ?? 0, amt, payTxt, e.note ?? ""];
     lines.push(cols.map(csvCell).join(","));
   }
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
-function fmtMoneyAscii(v) {
-  return `${Math.round(Number(v ?? 0)).toLocaleString("en-US")} VND`;
-}
-
-/** Xuất PDF Sổ doanh thu/chi phí hoặc Bản tóm tắt tài chính đính kèm hồ sơ OCOP (trả `{ buffer, sha256 }`). */
-function buildLedgerSummaryPdf({
+/** Xuất PDF bảng Sổ doanh thu/chi phí tiếng Việt có dấu (trả `{ buffer, sha256 }`). */
+async function buildLedgerSummaryPdf({
   ownerName,
   coopCode = "",
   profile,
@@ -337,55 +384,150 @@ function buildLedgerSummaryPdf({
   hideCounterparties = false,
   generatedAt = new Date().toISOString(),
 }) {
-  const lines = [];
-  lines.push({ size: 13, bold: true, text: `BAO CAO SO THU CHI XUONG (${bookCode}) - HO TRO HO SO OCOP` });
-  lines.push({ size: 9, text: "Nen tang Lang Nghe So (DX-OS Open-Core) - Tham khao TT 152/2025/TT-BTC & QD 26/2026/QD-TTg" });
-  lines.push({ size: 10, text: "--------------------------------------------------------------------------------" });
-  lines.push({ size: 10, text: `Chu the: ${ownerName}   |   HTX: ${coopCode || "Khong gan HTX"}` });
-  lines.push({ size: 10, text: `Ky bao cao: ${from || "Tu dau"} den ${to || "Hien tai"}   |   Bo quy tac: ${profile?.name ?? "vn-hkd-2026"}` });
-  if (profile?.verified === false) {
-    lines.push({ size: 9, text: "Luu y: Nguong thue va mau so la tham khao, can doi chieu co quan thue khi ke khai chinh thuc." });
+  const fonts = pickUnicodeFont();
+  if (!fonts) {
+    const lines = [
+      { size: 13, bold: true, text: `SO THU CHI (${bookCode}) - ${ownerName}` },
+      { size: 10, text: `Tong thu: ${Math.round(summary.total_income_vnd)} | Tong chi: ${Math.round(summary.total_expense_vnd)}` },
+    ];
+    return renderPdf(lines);
   }
-  lines.push({ size: 10, text: "" });
-  lines.push({ size: 11, bold: true, text: "I. TONG HOP KET QUA SAN XUAT KINH DOANH" });
-  lines.push({ size: 10, text: `Tong doanh thu (${summary.entries_count} but toan hoat dong): ${fmtMoneyAscii(summary.total_income_vnd)}` });
-  lines.push({ size: 10, text: `Tong chi phi san xuat: ${fmtMoneyAscii(summary.total_expense_vnd)}` });
-  lines.push({ size: 10, bold: true, text: `Loi nhuan rong thuc nhan: ${fmtMoneyAscii(summary.net_profit_vnd)} (Bien lai: ${summary.profit_margin_pct}%)` });
-  lines.push({ size: 10, text: `Cong no con phai thu: ${fmtMoneyAscii(summary.outstanding_receivable_vnd)} (Qua han: ${summary.overdue_receivable_count})` });
-  lines.push({ size: 10, text: `Doanh thu luy ke nam: ${fmtMoneyAscii(summary.annual_revenue_vnd)} / Nguong ${fmtMoneyAscii(summary.tax_threshold_vnd)} (${Math.round(summary.tax_threshold_ratio * 100)}%)` });
 
-  if (summary.by_channel?.length) {
-    lines.push({ size: 10, text: "" });
-    lines.push({ size: 11, bold: true, text: "II. PHAN BO DOANH THU THEO KENH BAN (MINH CHUNG TIEP THI OCOP)" });
-    for (const c of summary.by_channel) {
-      lines.push({ size: 9, text: `- Kenh ${c.channel}: ${fmtMoneyAscii(c.revenue_vnd)} (${c.share_pct}% | ${c.orders} don | ${c.units_sold} sp)` });
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 40, bufferPages: true });
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("error", reject);
+    doc.on("end", () => {
+      const buffer = Buffer.concat(chunks);
+      const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
+      resolve({ buffer, sha256 });
+    });
+
+    doc.registerFont("Regular", fonts.regular);
+    doc.registerFont("Bold", fonts.bold);
+
+    const targetType = bookCode === "S3-HKD" ? "expense" : "income";
+    const reportTitle = targetType === "income" ? "SỔ DOANH THU XƯỞNG" : "SỔ CHI PHÍ SẢN XUẤT";
+    const periodText = `${from ? fmtViDate(from) : "Từ đầu"} – ${to ? fmtViDate(to) : "Hiện tại"}`;
+    const pageW = doc.page.width - 80; // 515.28pt
+
+    // Thanh tiêu đề trên cùng
+    doc.rect(40, 36, pageW, 56).fill("#faf8f5");
+    doc.rect(40, 36, 5, 56).fill("#c04a1f");
+    doc.font("Bold").fontSize(15).fillColor("#1c1917").text(reportTitle, 56, 46);
+    doc.font("Regular").fontSize(9).fillColor("#57534e").text(
+      `Chủ thể: ${ownerName}${coopCode ? `  ·  Hợp tác xã: ${coopCode}` : ""}  ·  Kỳ báo cáo: ${periodText}`,
+      56,
+      68,
+    );
+
+    // 4 ô tóm tắt
+    const cards = [
+      { label: "Tổng tiền đã thu", val: fmtMoneyVi(summary.total_income_vnd), color: "#047857" },
+      { label: "Tổng tiền đã chi", val: fmtMoneyVi(summary.total_expense_vnd), color: "#1c1917" },
+      { label: "Tiền lãi tạm tính", val: fmtMoneyVi(summary.net_profit_vnd), color: summary.net_profit_vnd >= 0 ? "#047857" : "#b91c1c" },
+      { label: "Khách hàng còn nợ", val: fmtMoneyVi(summary.outstanding_receivable_vnd), color: "#c04a1f" },
+    ];
+    const gap = 8;
+    const cardW = (pageW - gap * 3) / 4;
+    let y = 106;
+    cards.forEach((c, idx) => {
+      const cx = 40 + idx * (cardW + gap);
+      doc.roundedRect(cx, y, cardW, 44, 4).fillAndStroke("#ffffff", "#e7e5e4");
+      doc.font("Regular").fontSize(7.5).fillColor("#78716c").text(c.label, cx + 8, y + 8, { width: cardW - 16 });
+      doc.font("Bold").fontSize(10).fillColor(c.color).text(c.val, cx + 8, y + 22, { width: cardW - 16 });
+    });
+
+    y = 166;
+    const detailRows = (entries ?? []).filter((e) => !e.voided_at && e.entry_type === targetType);
+    doc.font("Bold").fontSize(10.5).fillColor("#1c1917").text(
+      `Chi tiết giao dịch (${detailRows.length} khoản)`,
+      40,
+      y,
+    );
+    y += 18;
+
+    const cols = [
+      { label: "Ngày", w: 66, align: "left" },
+      { label: "Nội dung / Sản phẩm", w: 185, align: "left" },
+      { label: "Hình thức", w: 82, align: "left" },
+      { label: "Trạng thái", w: 84, align: "left" },
+      { label: "Số tiền", w: pageW - (66 + 185 + 82 + 84), align: "right" },
+    ];
+
+    function drawTableHeader(topY) {
+      doc.rect(40, topY, pageW, 22).fill("#f5f5f4");
+      doc.rect(40, topY, pageW, 22).strokeColor("#d6d3d1").lineWidth(0.5).stroke();
+      let x = 40;
+      doc.font("Bold").fontSize(8).fillColor("#44403c");
+      for (const col of cols) {
+        doc.text(col.label, x + 6, topY + 7, { width: col.w - 12, align: col.align });
+        x += col.w;
+      }
+      return topY + 22;
     }
-  }
 
-  if (summary.by_product?.length) {
-    lines.push({ size: 10, text: "" });
-    lines.push({ size: 11, bold: true, text: "III. DONG TIEN THUC GHI NHAN THEO LO SAN PHAM & KY THUAT IOT" });
-    for (const p of summary.by_product.slice(0, 15)) {
-      const iotTxt = p.kiln_verdict ? ` | IoT: ${p.kiln_verdict}` : "";
-      lines.push({ size: 9, text: `- ${p.product_code}: Da thu ${fmtMoneyAscii(p.received_vnd)} | Da chi ${fmtMoneyAscii(p.paid_vnd)} | Dong tien rong ${fmtMoneyAscii(p.net_cashflow_vnd)}${iotTxt}` });
+    y = drawTableHeader(y);
+
+    if (!detailRows.length) {
+      doc.rect(40, y, pageW, 26).strokeColor("#e7e5e4").lineWidth(0.5).stroke();
+      doc.font("Regular").fontSize(8.5).fillColor("#78716c").text("Chưa có giao dịch nào trong kỳ này.", 48, y + 8);
+      y += 26;
+    } else {
+      for (let i = 0; i < detailRows.length; i++) {
+        const e = detailRows[i];
+        const amt = Number(e.amount_vnd ?? 0);
+        const paid = Number(e.paid_amount_vnd ?? 0);
+        const owed = e.entry_type === "income" ? Math.max(0, amt - paid) : 0;
+        const partner = hideCounterparties ? "" : e.counterparty_name;
+        const contentParts = [e.product_code || "Chung xưởng", partner, e.note].filter(Boolean);
+        const contentTxt = contentParts.join(" · ");
+        const payTxt = PAYMENT_VI[e.payment_method] ?? e.payment_method ?? "";
+        const statusTxt = owed > 0 ? `Còn nợ ${fmtMoneyVi(owed)}` : "Đầy đủ";
+        const amtTxt = `${e.entry_type === "income" ? "+" : "-"}${fmtMoneyVi(amt)}`;
+
+        doc.font("Regular").fontSize(8);
+        const contentH = doc.heightOfString(contentTxt, { width: cols[1].w - 12 });
+        const rowH = Math.max(22, contentH + 10);
+
+        if (y + rowH > doc.page.height - 52) {
+          doc.addPage();
+          y = 40;
+          y = drawTableHeader(y);
+        }
+
+        doc.rect(40, y, pageW, rowH).fill(i % 2 === 1 ? "#fcfbf9" : "#ffffff");
+        doc.rect(40, y, pageW, rowH).strokeColor("#e7e5e4").lineWidth(0.5).stroke();
+
+        const cells = [fmtViDate(e.occurred_on), contentTxt, payTxt, statusTxt, amtTxt];
+        let x = 40;
+        cells.forEach((txt, ci) => {
+          doc.font(ci === 4 ? "Bold" : "Regular")
+            .fontSize(8)
+            .fillColor(ci === 4 ? (e.entry_type === "income" ? "#047857" : "#1c1917") : "#292524")
+            .text(txt, x + 6, y + 6, { width: cols[ci].w - 12, align: cols[ci].align });
+          x += cols[ci].w;
+        });
+        y += rowH;
+      }
     }
-  }
 
-  const targetType = bookCode === "S3-HKD" ? "expense" : "income";
-  const detailRows = (entries ?? []).filter((e) => !e.voided_at && e.entry_type === targetType).slice(0, 35);
-  if (detailRows.length) {
-    lines.push({ size: 10, text: "" });
-    lines.push({ size: 11, bold: true, text: `IV. CHI TIET SO ${bookCode} (${detailRows.length} dong gan nhat)` });
-    for (const e of detailRows) {
-      const partner = hideCounterparties ? "Da an doi tac" : (e.counterparty_name || "-");
-      const line = `${formatDateStr(e.occurred_on)} | ${e.product_code || "-"} | ${e.channel || e.category_key} | ${partner} | ${fmtMoneyAscii(e.amount_vnd)}`;
-      for (const wl of wrapLine(line, 86)) lines.push({ size: 8, text: wl });
-    }
-  }
+    const exportedAt = new Date(generatedAt).toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    doc.font("Regular").fontSize(7.5).fillColor("#78716c").text(
+      `Xuất từ Làng Nghề Số lúc ${exportedAt}`,
+      40,
+      Math.min(y + 14, doc.page.height - 34),
+    );
 
-  lines.push({ size: 10, text: "" });
-  lines.push({ size: 9, text: `Xuat bao cao luc: ${generatedAt}` });
-  return renderPdf(lines);
+    doc.end();
+  });
 }
 
 module.exports = {

@@ -8,6 +8,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Card, { PageTitle } from "@/components/Card";
 import { useAuth } from "@/components/AuthProvider";
 import AttachmentList from "@/components/AttachmentList";
+import DatePartInput, { EMPTY_DATE_PARTS, type DateParts } from "@/components/DatePartInput";
 import { SkeletonDetail } from "@/components/Skeleton";
 import { fmtDate } from "@/lib/trace";
 import { actionLabels, stateLabels, stateTone, type OcopDetail } from "@/lib/ocop";
@@ -32,6 +33,7 @@ function Application() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [docs, setDocs] = useState<string[]>([]);
+  const [decidedParts, setDecidedParts] = useState<DateParts>(EMPTY_DATE_PARTS);
 
   const load = useCallback(async () => {
     try {
@@ -213,7 +215,13 @@ function Application() {
                   <p className="text-xs text-stone-500">Nhập theo quyết định của cơ quan có thẩm quyền.</p>
                   <input name="score" type="number" min={0} max={100} step="0.01" required placeholder="Điểm chính thức" className={inputCls} />
                   <input name="decision_no" required maxLength={100} placeholder="Số quyết định" className={inputCls} />
-                  <input name="decided_at" type="date" required className={inputCls} />
+                  <DatePartInput
+                    name="decided_at"
+                    label="Ngày quyết định"
+                    value={decidedParts}
+                    onChange={setDecidedParts}
+                    className="w-full py-2"
+                  />
                   <input name="authority" maxLength={300} placeholder="Cơ quan ra quyết định (để trống = theo cấu hình)" className={inputCls} />
                   <button disabled={busy} className="w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
                     {actionLabels.result}

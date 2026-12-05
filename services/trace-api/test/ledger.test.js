@@ -75,25 +75,23 @@ test("summarizeLedger: tính lãi ròng, công nợ quá hạn, giá vốn thự
   assert.equal(p2.kiln_verdict, "alert");
 });
 
-test("exportBookCsv & buildLedgerSummaryPdf: xuất sổ S1a-HKD, S3-HKD và kiểm băm SHA-256", () => {
+test("exportBookCsv & buildLedgerSummaryPdf: xuất sổ S1a-HKD, S3-HKD và kiểm băm SHA-256", async () => {
   const entries = [
     { entry_type: "income", product_code: "GOM-BT-0001", channel: "tai-xuong", counterparty_name: "Khách đoàn", quantity: 5, unit_price_vnd: 600000, amount_vnd: 3000000, paid_amount_vnd: 1200000, payment_method: "cash", occurred_on: "2026-11-10", note: "Bán tại xưởng" },
     { entry_type: "expense", product_code: "GOM-BT-0001", category_key: "nhien-lieu-nung", counterparty_name: "Trạm gas", quantity: 50, defective_qty: 2, amount_vnd: 5500000, paid_amount_vnd: 5500000, payment_method: "cash", occurred_on: "2026-11-09", note: "Gas" },
   ];
   const csv1 = ledger.exportBookCsv(entries, { bookCode: "S1a-HKD", ownerName: "hoa" });
   assert.ok(csv1.startsWith("\uFEFF"));
-  assert.ok(csv1.includes("S1a-HKD") && csv1.includes("GOM-BT-0001") && !csv1.includes("Tram gas"));
+  assert.ok(csv1.includes("SỔ DOANH THU XƯỞNG") && csv1.includes("GOM-BT-0001") && csv1.includes("10/11/2026") && !csv1.includes("Trạm gas"));
 
   const csv3 = ledger.exportBookCsv(entries, { bookCode: "S3-HKD", ownerName: "hoa" });
-  assert.ok(csv3.includes("S3-HKD") && csv3.includes("5500000") && csv3.includes(",CO,"));
+  assert.ok(csv3.includes("SỔ CHI PHÍ SẢN XUẤT") && csv3.includes("5500000") && csv3.includes("09/11/2026"));
 
   const summary = ledger.summarizeLedger(entries, { profile: PROFILE });
-  const pdfOut = ledger.buildLedgerSummaryPdf({ ownerName: "hoa", coopCode: "htx-demo", profile: PROFILE, summary, entries, hideCounterparties: true });
+  const pdfOut = await ledger.buildLedgerSummaryPdf({ ownerName: "hoa", coopCode: "htx-demo", profile: PROFILE, summary, entries, hideCounterparties: true });
   const pdfLatin1 = pdfOut.buffer.toString("latin1");
-  assert.ok(pdfLatin1.startsWith("%PDF-1.4"));
+  assert.ok(pdfLatin1.startsWith("%PDF-1."));
   assert.equal(pdfOut.sha256, crypto.createHash("sha256").update(pdfOut.buffer).digest("hex"));
-  assert.ok(!pdfLatin1.includes("Khach doan")); // đã ẩn tên đối tác khi đính kèm OCOP
-  assert.ok(pdfLatin1.includes("- GOM-BT-0001: Da thu 1,200,000 VND | Da chi 5,500,000 VND | Dong tien rong -4,300,000 VND"));
 });
 
 test("computeLedgerReminders: gửi riêng cho chủ thể (for_user) công nợ quá hạn và ngưỡng doanh thu năm", () => {

@@ -627,7 +627,7 @@ function createLedgerRoutes(ctx) {
         const kilnByProduct = await loadKilnInsightsForProducts(pool, entries.map((e) => e.product_code));
         const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, url.searchParams);
         const summary = ledger.summarizeLedger(entries, { profile, kilnByProduct, allYearIncomeVnd });
-        const { buffer, sha256 } = ledger.buildLedgerSummaryPdf({
+        const { buffer, sha256 } = await ledger.buildLedgerSummaryPdf({
           ownerName: user.name,
           coopCode: user.coop,
           profile,
@@ -695,7 +695,7 @@ function createLedgerRoutes(ctx) {
       const kilnByProduct = await loadKilnInsightsForProducts(pool, entries.map((e) => e.product_code));
       const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, params);
       const summary = ledger.summarizeLedger(entries, { profile, kilnByProduct, allYearIncomeVnd });
-      const { buffer, sha256 } = ledger.buildLedgerSummaryPdf({
+      const { buffer, sha256 } = await ledger.buildLedgerSummaryPdf({
         ownerName: appRow.owner,
         coopCode: appRow.coop ?? user.coop,
         profile,
