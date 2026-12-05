@@ -13,7 +13,21 @@ const SECRET_KEYS = [
   "TRACE_S3_PASSWORD", "TRACE_DOCS_PASSWORD", "ANCHOR_S3_PASSWORD", "AUDIT_INGEST_KEY", "FLOWABLE_PROXY_KEY", "APISIX_ADMIN_KEY", "APISIX_VIEWER_KEY",
 ];
 const WEAK = /^(admin|administrator|tester|hoa|tuan|ocop|viewer|password|passw0rd|postgres|minioadmin|rest-admin|test|secret|123456\d*|change_?me.*)$/i;
+const WEAK_VIETQR = /^(admin|test|secret|password|change_?me|vietqr-demo|demo)/i;
 const DEMO_USERS = require("./demo-users.json").flatMap(({ username, legacyUsernames = [] }) => [username, ...legacyUsernames]);
+
+function isLocalLlmUrlProd(raw) {
+  try {
+    const u = new URL(String(raw ?? "").trim());
+    const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (!h) return false;
+    if (h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "host.docker.internal") return true;
+    if (!h.includes(".") || h.endsWith(".local") || h.endsWith(".internal")) return true;
+    return /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * env: đối tượng khóa-giá trị của .env. ctx: { composeText, keycloakUsers (mảng tên người dùng hoặc null nếu không đọc được) }.
@@ -60,6 +74,33 @@ function audit(env, ctx = {}) {
     if (demo.length) add("fail", "demo-users", `Còn tên tài khoản demo trong realm: ${demo.join(", ")} (rà soát trước khi đưa lên Internet)`);
     else add("ok", "demo-users", "Không còn tài khoản thử mặc định");
   } else add("warn", "demo-users", "Không đọc được danh sách người dùng Keycloak (hệ thống đang tắt?), chưa kiểm tra tài khoản thử");
+
+  const vqUser = String(env.VIETQR_CALLBACK_USER ?? "").trim();
+  const vqPass = String(env.VIETQR_CALLBACK_PASS ?? "").trim();
+  const vqSecret = String(env.VIETQR_WEBHOOK_SECRET ?? "").trim();
+  if (vqUser || vqPass || vqSecret) {
+    const badVq = ["VIETQR_CALLBACK_PASS", "VIETQR_WEBHOOK_SECRET"].filter((k) => {
+      const val = String(env[k] ?? "").trim();
+      return val && (WEAK_VIETQR.test(val) || val.length < 16);
+    });
+    if (badVq.length) {
+      add("fail", "vietqr-secrets", `Khóa/mật khẩu VietQR callback còn yếu hoặc là giá trị demo: ${badVq.join(", ")}`);
+    } else {
+      add("ok", "vietqr-secrets", "Khóa/mật khẩu VietQR callback đạt độ dài và độ mạnh an toàn");
+    }
+    if ((vqUser && !vqPass) || (!vqUser && vqPass)) {
+      add("warn", "vietqr-config", "Cấu hình VIETQR_CALLBACK_USER và VIETQR_CALLBACK_PASS chưa đủ cặp");
+    }
+  }
+
+  const extLlmUrl = String(env.LLM_API_URL ?? "").trim();
+  if (extLlmUrl && !isLocalLlmUrlProd(extLlmUrl)) {
+    if (!/^https:\/\//i.test(extLlmUrl)) {
+      add("fail", "llm-external-http", `LLM_API_URL=${extLlmUrl} gọi ra ngoài không dùng https:// (nguy cơ lộ API key)`);
+    } else {
+      add("warn", "llm-external", `LLM_API_URL trỏ ra ngoài (${extLlmUrl}); hệ thống chỉ cho phép hỏi công khai và đã chặn dữ liệu nội bộ`);
+    }
+  }
   return out;
 }
 

@@ -323,6 +323,33 @@ curl -fsS -X PUT "$ADMIN/routes/assistant-public" -H "X-API-KEY: $APISIX_ADMIN_K
   "upstream": { "type": "roundrobin", "nodes": { "trace-api:3000": 1 } }
 }
 JSON
+curl -fsS -X PUT "$ADMIN/routes/vietqr-webhook" -H "X-API-KEY: $APISIX_ADMIN_KEY" -d @- <<JSON >/dev/null
+{
+  "name": "vietqr-webhook",
+  "uri": "/api/public/vietqr/*",
+  "methods": ["POST"],
+  "plugins": {
+    ${AUDIT_LOGGER},
+    "limit-req": { "rate": 10, "burst": 20, "key_type": "var", "key": "remote_addr", "rejected_code": 429 },
+    "proxy-rewrite": { "regex_uri": ["^/api/public/vietqr/(.*)", "/public/vietqr/\$1"] }
+  },
+  "upstream": { "type": "roundrobin", "nodes": { "trace-api:3000": 1 } }
+}
+JSON
+curl -fsS -X PUT "$ADMIN/routes/vietqr-token" -H "X-API-KEY: $APISIX_ADMIN_KEY" -d @- <<JSON >/dev/null
+{
+  "name": "vietqr-token",
+  "uri": "/api/public/vietqr/token_generate",
+  "priority": 60,
+  "methods": ["POST"],
+  "plugins": {
+    ${AUDIT_LOGGER},
+    "limit-req": { "rate": 2, "burst": 5, "key_type": "var", "key": "remote_addr", "rejected_code": 429 },
+    "proxy-rewrite": { "regex_uri": ["^/api/public/vietqr/(.*)", "/public/vietqr/\$1"] }
+  },
+  "upstream": { "type": "roundrobin", "nodes": { "trace-api:3000": 1 } }
+}
+JSON
 # Nhận lời mời thành viên (công khai, không JWT vì người được mời chưa có tài khoản): xem thông tin lời mời và đặt mật khẩu.
 # Giới hạn tần suất chặt hơn route tra cứu; mã mời dài 256 bit nên không dò được.
 curl -fsS -X PUT "$ADMIN/routes/invite-public" -H "X-API-KEY: $APISIX_ADMIN_KEY" -d @- <<JSON >/dev/null

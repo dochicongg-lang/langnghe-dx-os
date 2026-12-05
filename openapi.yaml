@@ -568,10 +568,77 @@ paths:
   /ledger/vietqr:
     post:
       tags: [Ledger]
-      summary: Sinh mã VietQR chuẩn NAPAS EMVCo kèm mã đối soát để nhận tiền tại xưởng
+      summary: Sinh mã VietQR chuẩn NAPAS EMVCo kèm phiên chờ thanh toán (chưa ghi doanh thu nếu chỉ quét)
       responses:
         "200":
-          description: Chuỗi payload VietQR và mã đối soát
+          description: Chuỗi payload VietQR, mã đối soát và phiên chờ thanh toán
+  /ledger/vietqr/intents:
+    get:
+      tags: [Ledger]
+      summary: Danh sách phiên chờ thanh toán VietQR gần đây
+      responses:
+        "200":
+          description: Danh sách phiên chờ VietQR
+  /ledger/vietqr/intents/{code}:
+    get:
+      tags: [Ledger]
+      summary: Tra cứu trạng thái 1 phiên VietQR (pending, partial, paid, expired, cancelled)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Trạng thái phiên VietQR
+  /ledger/vietqr/intents/{code}/confirm:
+    post:
+      tags: [Ledger]
+      summary: Xác nhận thủ công đã nhận tiền VietQR (idempotent với webhook callback)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Đã ghi nhận vào sổ doanh thu (trả already_paid nếu callback đã ghi trước đó)
+  /ledger/vietqr/intents/{code}/cancel:
+    post:
+      tags: [Ledger]
+      summary: Hủy phiên VietQR khi khách chỉ quét mã hoặc đổi ý chưa chuyển khoản
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Đã chuyển phiên sang cancelled mà không ghi vào sổ doanh thu
+  /public/vietqr/token_generate:
+    post:
+      tags: [Ledger]
+      security: []
+      summary: Cấp Bearer token cho hệ thống VietQR Callback bằng HTTP Basic Auth
+      responses:
+        "200":
+          description: Access token (Bearer) ngắn hạn
+        "401":
+          description: Sai thông tin xác thực
+        "503":
+          description: Chưa cấu hình VietQR Callback
+  /public/vietqr/transaction-sync:
+    post:
+      tags: [Ledger]
+      security: []
+      summary: Webhook VietQR Transaction Sync đối soát mã DXOS-... và ghi sổ idempotent theo transactionid
+      responses:
+        "200":
+          description: Đã tiếp nhận & xử lý idempotent (paid / partial / duplicate_ignored / already_paid)
+        "401":
+          description: Token hoặc chữ ký HMAC không hợp lệ
+        "503":
+          description: Chưa cấu hình VietQR Callback
   /ledger/dispatch-sale:
     post:
       tags: [Ledger]

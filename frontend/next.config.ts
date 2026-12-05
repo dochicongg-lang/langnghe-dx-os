@@ -16,6 +16,19 @@ const nextConfig: NextConfig = {
   // PUBLIC_API_PROXY_TARGET: địa chỉ cổng gác nhìn từ máy chủ Next (mặc định http://localhost:9080).
   // Luồng đầu tiên: vào trang gốc "/" mà chưa từng đăng nhập (chưa có cookie dxos_session) thì máy chủ chuyển NGAY sang trang giới thiệu,
   // không phải chờ Keycloak kiểm tra phiên. Cookie do AuthProvider đặt sau khi đăng nhập thành công và xóa khi đăng xuất.
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/", missing: [{ type: "cookie", key: "dxos_session" }], destination: "/gioi-thieu", permanent: false },

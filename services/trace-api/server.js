@@ -443,7 +443,15 @@ const routers = [
   createIotRoutes({ access, ACCESS, devices, devicesForUser, SECTORS, KILN, kiln, s3, readLatestReadings, iotDayCache }),
   createProductRoutes({ getPool, access, ACCESS, requirePermission, sectors, SECTORS, kiln, KILN, ocop, OCOP, overview, devices, s3, IotError, parseWindow, buildEvidence, gs1, getScanAlerts: () => scanAlerts }),
   createOcopRoutes({ getPool, access, ACCESS, requirePermission, ocop, OCOP, flowable, docsS3, attachments, scanner, scanRequired: SCAN_REQUIRED, pdf }),
-  createLedgerRoutes({ getPool, access, ACCESS, requirePermission, ledger, ledgerImport, vietqr, LEDGER, sectors, SECTORS, kiln, KILN, ocop, OCOP, attachments, docsS3, scanner, scanRequired: SCAN_REQUIRED }),
+  createLedgerRoutes({
+    getPool, access, ACCESS, requirePermission, ledger, ledgerImport, vietqr, LEDGER, sectors, SECTORS, kiln, KILN, ocop, OCOP, attachments, docsS3, scanner, scanRequired: SCAN_REQUIRED,
+    vietqrCallback: {
+      user: process.env.VIETQR_CALLBACK_USER ?? "",
+      pass: process.env.VIETQR_CALLBACK_PASS ?? "",
+      secret: process.env.VIETQR_WEBHOOK_SECRET ?? "",
+      intentTtlMinutes: Number(process.env.VIETQR_INTENT_TTL_MINUTES || 15),
+    },
+  }),
   createTrendRoutes({ getPool, access, ACCESS, trends, ledger, LEDGER, SECTORS }),
   handleAlerts,
   createLakeRoutes({ getPool, access, ACCESS, requirePermission, lake, getLakeS3: () => lakeS3, runLakeExport }),

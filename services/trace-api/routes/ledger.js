@@ -26,7 +26,35 @@ function createLedgerRoutes(ctx) {
     docsS3,
     scanner,
     scanRequired,
+    vietqrCallback,
   } = ctx;
+
+  const cbCfg = {
+    user: String(vietqrCallback?.user ?? "").trim(),
+    pass: String(vietqrCallback?.pass ?? "").trim(),
+    secret: String(vietqrCallback?.secret ?? "").trim(),
+    intentTtlMinutes: Math.max(1, Math.min(1440, Number(vietqrCallback?.intentTtlMinutes) || 15)),
+  };
+  const signingSecret = cbCfg.secret || cbCfg.pass;
+
+  const formatIntent = (row) => (row ? {
+    ...row,
+    amount_vnd: Number(row.amount_vnd ?? 0),
+    paid_amount_vnd: Number(row.paid_amount_vnd ?? 0),
+    ledger_entry_id: row.ledger_entry_id ? Number(row.ledger_entry_id) : null,
+  } : null);
+
+  async function expireStaleIntents(db, user, scope) {
+    if (!db) return;
+    if (scope === "all") {
+      await db.query("UPDATE vietqr_intents SET status = 'expired', updated_at = now() WHERE status = 'pending' AND expires_at < now()");
+    } else {
+      await db.query(
+        "UPDATE vietqr_intents SET status = 'expired', updated_at = now() WHERE status = 'pending' AND expires_at < now() AND owner_username = $1",
+        [user.name],
+      );
+    }
+  }
 
   async function readLargeJson(req, limit = 600_000) {
     const buf = await readBuffer(req, limit);
@@ -176,6 +204,241 @@ function createLedgerRoutes(ctx) {
   }
 
   return async function handleLedger(req, res, parts, url, m) {
+    if (parts[0] === "public" && parts[1] === "vietqr") {
+      const pool = getPool();
+      if (parts.length === 3 && parts[2] === "token_generate" && m === "POST") {
+        if (!cbCfg.user || !cbCfg.pass || !signingSecret) {
+          throw new HttpError(503, "Chưa cấu hình tài khoản VietQR callback");
+        }
+        if (!vietqr.verifyBasicAuth(req.headers.authorization, cbCfg.user, cbCfg.pass)) {
+          throw new HttpError(401, "Sai thông tin xác thực VietQR callback");
+        }
+        const accessToken = vietqr.issueCallbackToken({ secret: signingSecret, username: cbCfg.user, ttlSec: 300 });
+        send(res, 200, { access_token: accessToken, token_type: "Bearer", expires_in: 300 });
+        return true;
+      }
+
+      if (parts.length === 3 && parts[2] === "transaction-sync" && m === "POST") {
+        const hasBearerAuth = Boolean(cbCfg.user && cbCfg.pass && signingSecret);
+        const hasHmacAuth = Boolean(cbCfg.secret);
+        if (!hasBearerAuth && !hasHmacAuth) {
+          throw new HttpError(503, "Chưa cấu hình xác thực VietQR callback");
+        }
+        const rawBuf = await readBuffer(req, 100_000);
+        const sigHeader = req.headers["x-vietqr-signature"] ?? req.headers["x-signature"];
+        const bearerOk = hasBearerAuth && Boolean(vietqr.verifyCallbackToken(req.headers.authorization, { secret: signingSecret }));
+        const hmacOk = hasHmacAuth && vietqr.verifyHmacSignature(rawBuf, sigHeader, cbCfg.secret);
+        if (!bearerOk && !hmacOk) {
+          throw new HttpError(401, "Xác thực VietQR callback không hợp lệ");
+        }
+        let body = {};
+        if (rawBuf.length) {
+          try {
+            body = JSON.parse(rawBuf.toString("utf8"));
+          } catch {
+            throw new HttpError(400, "JSON không hợp lệ");
+          }
+        }
+        let parsed;
+        try {
+          parsed = vietqr.parseTransactionSync(body);
+        } catch (e) {
+          throw new HttpError(400, e.message);
+        }
+        if (parsed.ignoredDebit) {
+          send(res, 200, { error: false, errorReason: null, status: "ignored_debit", toastMessage: "OK", object: { reftransactionid: parsed.transactionId } });
+          return true;
+        }
+
+        const rawCode = vietqr.extractReconcileCode(parsed.content) || vietqr.extractReconcileCode(parsed.orderId);
+        const normKey = rawCode ? vietqr.normalizeReconcileKey(rawCode) : "";
+        const txDate = (() => {
+          const d = parsed.occurredAt ? new Date(parsed.occurredAt) : new Date();
+          return Number.isNaN(d.getTime()) ? new Date().toISOString().slice(0, 10) : d.toISOString().slice(0, 10);
+        })();
+
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          const txIns = await client.query(
+            `INSERT INTO vietqr_callback_txs (provider_tx_id, reconcile_code, amount_vnd, bank_account, raw_content)
+             VALUES ($1,$2,$3,$4,$5)
+             ON CONFLICT (provider_tx_id) DO NOTHING
+             RETURNING provider_tx_id`,
+            [parsed.transactionId, rawCode, parsed.amountVnd, parsed.bankAccount, parsed.content],
+          );
+          if (txIns.rowCount === 0) {
+            await client.query("COMMIT");
+            send(res, 200, { error: false, errorReason: null, status: "duplicate_ignored", toastMessage: "OK", object: { reftransactionid: parsed.transactionId } });
+            return true;
+          }
+
+          if (!normKey) {
+            await client.query("COMMIT");
+            send(res, 200, { error: false, errorReason: null, status: "unmatched", toastMessage: "OK", object: { reftransactionid: parsed.transactionId } });
+            return true;
+          }
+
+          const intentRes = await client.query(
+            `SELECT id, reconcile_code, owner_username, coop_id, sector, product_code, product_category,
+                    channel, account_no, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd,
+                    add_info, status, ledger_entry_id
+             FROM vietqr_intents
+             WHERE upper(replace(reconcile_code, '-', '')) = $1
+             ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+            [normKey],
+          );
+          const intent = intentRes.rows[0];
+          if (intent) {
+            if (intent.status === "paid") {
+              await client.query(
+                "UPDATE vietqr_callback_txs SET intent_id = $1, ledger_entry_id = $2 WHERE provider_tx_id = $3",
+                [intent.id, intent.ledger_entry_id, parsed.transactionId],
+              );
+              await client.query("COMMIT");
+              send(res, 200, {
+                error: false,
+                errorReason: null,
+                status: "already_paid",
+                toastMessage: "OK",
+                object: { reftransactionid: parsed.transactionId, ledger_entry_id: intent.ledger_entry_id ? Number(intent.ledger_entry_id) : null },
+              });
+              return true;
+            }
+            if (intent.status === "cancelled") {
+              await client.query("UPDATE vietqr_callback_txs SET intent_id = $1 WHERE provider_tx_id = $2", [intent.id, parsed.transactionId]);
+              await client.query("COMMIT");
+              send(res, 200, { error: false, errorReason: null, status: "intent_cancelled", toastMessage: "OK", object: { reftransactionid: parsed.transactionId } });
+              return true;
+            }
+            if (
+              parsed.bankAccount &&
+              intent.account_no &&
+              vietqr.normalizeAccountNo(parsed.bankAccount) !== vietqr.normalizeAccountNo(intent.account_no)
+            ) {
+              await client.query("UPDATE vietqr_callback_txs SET intent_id = $1 WHERE provider_tx_id = $2", [intent.id, parsed.transactionId]);
+              await client.query("COMMIT");
+              send(res, 200, { error: false, errorReason: null, status: "account_mismatch", toastMessage: "OK", object: { reftransactionid: parsed.transactionId } });
+              return true;
+            }
+
+            const targetAmt = Number(intent.amount_vnd) > 0 ? Number(intent.amount_vnd) : parsed.amountVnd;
+            const newPaid = Math.min(targetAmt, Number(intent.paid_amount_vnd || 0) + parsed.amountVnd);
+            const nextStatus = newPaid >= targetAmt ? "paid" : "partial";
+            let ledgerEntryId = intent.ledger_entry_id ? Number(intent.ledger_entry_id) : null;
+
+            if (ledgerEntryId) {
+              await client.query(
+                `UPDATE ledger_entries
+                 SET paid_amount_vnd = $1,
+                     note = left(note || ' | CK ' || $2, 500),
+                     updated_at = now()
+                 WHERE id = $3`,
+                [newPaid, parsed.transactionId, ledgerEntryId],
+              );
+            } else {
+              const noteText = `VietQR tự động (${intent.reconcile_code})${intent.add_info ? ` · ${intent.add_info}` : ""} [GD: ${parsed.transactionId}]`.slice(0, 500);
+              const leIns = await client.query(
+                `INSERT INTO ledger_entries (
+                   owner_username, coop_id, sector, entry_type, book_code, product_code, product_category,
+                   category_key, channel, counterparty_name, quantity, defective_qty, unit_price_vnd,
+                   amount_vnd, paid_amount_vnd, payment_method, due_date, occurred_on, note,
+                   source_kind, external_ref, reconcile_code
+                 ) VALUES ($1,$2,$3,'income','S1a-HKD',$4,$5,'ban-hang',$6,'Khách chuyển khoản VietQR',1,0,$7,$7,$8,'bank_transfer',NULL,$9,$10,'vietqr',$11,$12)
+                 ON CONFLICT (owner_username, external_ref) WHERE external_ref IS NOT NULL AND voided_at IS NULL
+                 DO UPDATE SET paid_amount_vnd = LEAST(ledger_entries.amount_vnd, GREATEST(ledger_entries.paid_amount_vnd, EXCLUDED.paid_amount_vnd)), updated_at = now()
+                 RETURNING id`,
+                [
+                  intent.owner_username,
+                  intent.coop_id,
+                  intent.sector,
+                  intent.product_code,
+                  intent.product_category || "",
+                  intent.channel || "tai-xuong",
+                  targetAmt,
+                  newPaid,
+                  txDate,
+                  noteText,
+                  `vietqr:${intent.reconcile_code}`,
+                  intent.reconcile_code,
+                ],
+              );
+              ledgerEntryId = leIns.rows[0]?.id ? Number(leIns.rows[0].id) : null;
+            }
+
+            await client.query(
+              `UPDATE vietqr_intents
+               SET status = $1,
+                   amount_vnd = $2,
+                   paid_amount_vnd = $3,
+                   ledger_entry_id = $4,
+                   paid_at = CASE WHEN $1 = 'paid' AND paid_at IS NULL THEN now() ELSE paid_at END,
+                   updated_at = now()
+               WHERE id = $5`,
+              [nextStatus, targetAmt, newPaid, ledgerEntryId, intent.id],
+            );
+            await client.query(
+              "UPDATE vietqr_callback_txs SET intent_id = $1, ledger_entry_id = $2 WHERE provider_tx_id = $3",
+              [intent.id, ledgerEntryId, parsed.transactionId],
+            );
+            await client.query("COMMIT");
+            send(res, 200, {
+              error: false,
+              errorReason: null,
+              status: nextStatus,
+              toastMessage: "OK",
+              object: { reftransactionid: parsed.transactionId, ledger_entry_id: ledgerEntryId },
+            });
+            return true;
+          }
+
+          const recRes = await client.query(
+            `SELECT id, amount_vnd, paid_amount_vnd
+             FROM ledger_entries
+             WHERE reconcile_code IS NOT NULL
+               AND upper(replace(reconcile_code, '-', '')) = $1
+               AND voided_at IS NULL AND entry_type = 'income' AND paid_amount_vnd < amount_vnd
+             ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+            [normKey],
+          );
+          const rec = recRes.rows[0];
+          if (rec) {
+            await client.query(
+              `UPDATE ledger_entries
+               SET paid_amount_vnd = LEAST(amount_vnd, paid_amount_vnd + $1),
+                   note = CASE WHEN note = '' THEN $2 ELSE left(note || ' | ' || $2, 500) END,
+                   updated_at = now()
+               WHERE id = $3`,
+              [parsed.amountVnd, `VietQR ${parsed.transactionId}`, rec.id],
+            );
+            await client.query(
+              "UPDATE vietqr_callback_txs SET ledger_entry_id = $1 WHERE provider_tx_id = $2",
+              [rec.id, parsed.transactionId],
+            );
+            await client.query("COMMIT");
+            send(res, 200, {
+              error: false,
+              errorReason: null,
+              status: "receivable_settled",
+              toastMessage: "OK",
+              object: { reftransactionid: parsed.transactionId, ledger_entry_id: Number(rec.id) },
+            });
+            return true;
+          }
+
+          await client.query("COMMIT");
+          send(res, 200, { error: false, errorReason: null, status: "unmatched", toastMessage: "OK", object: { reftransactionid: parsed.transactionId } });
+          return true;
+        } catch (e) {
+          await client.query("ROLLBACK").catch(() => {});
+          throw e;
+        } finally {
+          client.release();
+        }
+      }
+      return false;
+    }
+
     if (parts[0] !== "ledger") return false;
     const user = getUser(req);
     const pool = getPool();
@@ -602,6 +865,16 @@ function createLedgerRoutes(ctx) {
           }
           const extRef = str(r?.external_ref, 80) || null;
           const rowSource = ["einvoice_xml", "einvoice_qr", "bank_csv"].includes(r?.source_kind) ? r.source_kind : sourceKind;
+          let invoiceMetaJson = null;
+          if (r?.invoice_meta !== undefined && r?.invoice_meta !== null) {
+            if (typeof r.invoice_meta !== "object" || Array.isArray(r.invoice_meta)) {
+              throw new HttpError(400, "invoice_meta quá lớn hoặc không hợp lệ");
+            }
+            invoiceMetaJson = JSON.stringify(r.invoice_meta);
+            if (invoiceMetaJson.length > 8192) {
+              throw new HttpError(400, "invoice_meta quá lớn hoặc không hợp lệ");
+            }
+          }
           const ins = await client.query(
             `INSERT INTO ledger_entries (
                owner_username, coop_id, sector, entry_type, book_code, product_code, product_category,
@@ -632,7 +905,7 @@ function createLedgerRoutes(ctx) {
               parsed.note,
               rowSource,
               extRef,
-              r?.invoice_meta ? JSON.stringify(r.invoice_meta) : null,
+              invoiceMetaJson,
             ],
           );
           if (ins.rowCount > 0) inserted += 1;
@@ -656,8 +929,25 @@ function createLedgerRoutes(ctx) {
       const accountNo = str(body?.account_no, 30, "account_no", true);
       const amountVnd = Math.round(Number(body?.amount_vnd) || 0);
       if (amountVnd < 0) throw new HttpError(400, "Số tiền không hợp lệ");
+      if (amountVnd > vietqr.MAX_AMOUNT_VND) throw new HttpError(400, "Số tiền vượt giới hạn cho phép");
       const productCode = str(body?.product_code, 40);
-      const reconcileCode = vietqr.makeReconcileCode(productCode);
+      let prodRow = null;
+      if (productCode) {
+        const pr = await pool.query(
+          `SELECT p.code, p.category, p.owner_username AS owner, c.code AS coop, p.coop_id
+           FROM products p LEFT JOIN cooperatives c ON c.id = p.coop_id WHERE lower(p.code) = lower($1)`,
+          [productCode],
+        );
+        prodRow = pr.rows[0] ?? null;
+        if (!prodRow || !access.authorize(ACCESS, user, "product.read", prodRow)) {
+          throw new HttpError(404, "Không tìm thấy mã sản phẩm trong phạm vi của bạn");
+        }
+      }
+      const sectorDef = prodRow ? sectors.sectorOf(SECTORS, prodRow.category) : (SECTORS.sectors.find((s) => s.key === SECTORS.defaultSector) ?? SECTORS.sectors[0]);
+      const validChannels = new Set((profile.channels ?? []).map((c) => c.key));
+      const requestedChannel = str(body?.channel, 40);
+      const channel = requestedChannel && validChannels.has(requestedChannel) ? requestedChannel : (profile.channels?.[0]?.key ?? "tai-xuong");
+      const reconcileCode = vietqr.makeReconcileCode(prodRow?.code ?? productCode);
       const addInfo = [reconcileCode, str(body?.note, 30)].filter(Boolean).join(" ");
       let payload;
       try {
@@ -665,14 +955,193 @@ function createLedgerRoutes(ctx) {
       } catch (e) {
         throw new HttpError(400, e.message);
       }
+
+      const addInfoClean = vietqr.asciiClean(addInfo, 50);
+      let intentMeta = {};
+      if (amountVnd > 0) {
+        const expiresAt = new Date(Date.now() + cbCfg.intentTtlMinutes * 60_000).toISOString();
+        const coopId = prodRow?.coop_id ?? (await resolveUserCoopId(pool, user.coop));
+        const { rows } = await pool.query(
+          `INSERT INTO vietqr_intents (
+             reconcile_code, owner_username, coop_id, sector, product_code, product_category,
+             channel, bank_bin, account_no, amount_vnd, add_info, status, expires_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending',$12)
+           RETURNING id, status, expires_at`,
+          [
+            reconcileCode,
+            user.name,
+            coopId,
+            sectorDef.key,
+            prodRow?.code ?? (productCode || null),
+            prodRow?.category ?? "",
+            channel,
+            bankBin,
+            accountNo.replace(/\s+/g, "").trim(),
+            amountVnd,
+            addInfoClean,
+            expiresAt,
+          ],
+        );
+        if (rows[0]) {
+          intentMeta = { intent_id: Number(rows[0].id), status: rows[0].status, expires_at: rows[0].expires_at };
+        }
+      }
+
       send(res, 200, {
         payload,
         reconcile_code: reconcileCode,
         bank: vietqr.VN_BANKS.find((b) => b.bin === bankBin) ?? null,
         amount_vnd: amountVnd,
-        add_info: vietqr.asciiClean(addInfo, 50),
+        add_info: addInfoClean,
+        ...intentMeta,
       });
       return true;
+    }
+
+    if (parts.length === 3 && parts[1] === "vietqr" && parts[2] === "intents" && m === "GET") {
+      const scope = assertLedgerScope(user, "ledger.read");
+      await expireStaleIntents(pool, user, scope);
+      const { rows } = await pool.query(
+        `SELECT id, reconcile_code, owner_username, product_code, product_category, channel,
+                bank_bin, account_no, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd,
+                add_info, status, ledger_entry_id, expires_at, paid_at, created_at
+         FROM vietqr_intents
+         ${scope === "all" ? "" : "WHERE owner_username = $1"}
+         ORDER BY created_at DESC, id DESC LIMIT 20`,
+        scope === "all" ? [] : [user.name],
+      );
+      send(res, 200, { intents: rows.map(formatIntent) });
+      return true;
+    }
+
+    if (parts.length === 4 && parts[1] === "vietqr" && parts[2] === "intents" && m === "GET") {
+      const scope = assertLedgerScope(user, "ledger.read");
+      const code = str(parts[3], 40, "code", true);
+      await expireStaleIntents(pool, user, scope);
+      const { rows } = await pool.query(
+        `SELECT id, reconcile_code, owner_username, product_code, product_category, channel,
+                bank_bin, account_no, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd,
+                add_info, status, ledger_entry_id, expires_at, paid_at, created_at
+         FROM vietqr_intents WHERE reconcile_code = $1`,
+        [code],
+      );
+      const intent = rows[0];
+      if (!intent || (scope !== "all" && intent.owner_username !== user.name)) {
+        throw new HttpError(404, "Không tìm thấy phiên VietQR");
+      }
+      send(res, 200, { intent: formatIntent(intent) });
+      return true;
+    }
+
+    if (parts.length === 5 && parts[1] === "vietqr" && parts[2] === "intents" && parts[4] === "cancel" && m === "POST") {
+      requirePermission(user, "ledger.create", { coop: user.coop });
+      const scope = access.scopeFor(ACCESS, user.roles, "ledger.create");
+      const code = str(parts[3], 40, "code", true);
+      const { rows } = await pool.query(
+        `SELECT id, reconcile_code, owner_username, status, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd, ledger_entry_id
+         FROM vietqr_intents WHERE reconcile_code = $1`,
+        [code],
+      );
+      const cur = rows[0];
+      if (!cur || (scope !== "all" && cur.owner_username !== user.name)) {
+        throw new HttpError(404, "Không tìm thấy phiên VietQR");
+      }
+      if (cur.status === "paid" || cur.status === "partial") {
+        throw new HttpError(409, "Giao dịch đã ghi nhận thanh toán, không thể hủy");
+      }
+      if (cur.status === "cancelled") {
+        send(res, 200, { intent: formatIntent(cur) });
+        return true;
+      }
+      const upd = await pool.query(
+        `UPDATE vietqr_intents SET status = 'cancelled', updated_at = now() WHERE id = $1
+         RETURNING id, reconcile_code, product_code, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd, status, ledger_entry_id, expires_at, paid_at, created_at`,
+        [cur.id],
+      );
+      send(res, 200, { intent: formatIntent(upd.rows[0]) });
+      return true;
+    }
+
+    if (parts.length === 5 && parts[1] === "vietqr" && parts[2] === "intents" && parts[4] === "confirm" && m === "POST") {
+      requirePermission(user, "ledger.create", { coop: user.coop });
+      const scope = access.scopeFor(ACCESS, user.roles, "ledger.create");
+      const code = str(parts[3], 40, "code", true);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          `SELECT id, reconcile_code, owner_username, coop_id, sector, product_code, product_category,
+                  channel, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd,
+                  add_info, status, ledger_entry_id, expires_at, paid_at, created_at
+           FROM vietqr_intents WHERE reconcile_code = $1 FOR UPDATE`,
+          [code],
+        );
+        const cur = rows[0];
+        if (!cur || (scope !== "all" && cur.owner_username !== user.name)) {
+          throw new HttpError(404, "Không tìm thấy phiên VietQR");
+        }
+        if (cur.status === "cancelled") {
+          throw new HttpError(409, "Phiên VietQR đã hủy, hãy tạo mã mới");
+        }
+        if (cur.status === "paid") {
+          await client.query("COMMIT");
+          send(res, 200, { intent: formatIntent(cur), ledger_entry_id: cur.ledger_entry_id ? Number(cur.ledger_entry_id) : null, already_paid: true });
+          return true;
+        }
+
+        const targetAmt = Number(cur.amount_vnd);
+        const today = new Date().toISOString().slice(0, 10);
+        let ledgerEntryId = cur.ledger_entry_id ? Number(cur.ledger_entry_id) : null;
+        if (ledgerEntryId) {
+          await client.query(
+            "UPDATE ledger_entries SET paid_amount_vnd = $1, updated_at = now() WHERE id = $2",
+            [targetAmt, ledgerEntryId],
+          );
+        } else {
+          const noteText = `VietQR tại xưởng (${cur.reconcile_code})${cur.add_info ? ` · ${cur.add_info}` : ""}`.slice(0, 500);
+          const leIns = await client.query(
+            `INSERT INTO ledger_entries (
+               owner_username, coop_id, sector, entry_type, book_code, product_code, product_category,
+               category_key, channel, counterparty_name, quantity, defective_qty, unit_price_vnd,
+               amount_vnd, paid_amount_vnd, payment_method, due_date, occurred_on, note,
+               source_kind, external_ref, reconcile_code
+             ) VALUES ($1,$2,$3,'income','S1a-HKD',$4,$5,'ban-hang',$6,'Khách tại xưởng',1,0,$7,$7,$7,'bank_transfer',NULL,$8,$9,'vietqr',$10,$11)
+             ON CONFLICT (owner_username, external_ref) WHERE external_ref IS NOT NULL AND voided_at IS NULL
+             DO UPDATE SET paid_amount_vnd = EXCLUDED.amount_vnd, updated_at = now()
+             RETURNING id`,
+            [
+              cur.owner_username,
+              cur.coop_id,
+              cur.sector,
+              cur.product_code,
+              cur.product_category || "",
+              cur.channel || "tai-xuong",
+              targetAmt,
+              today,
+              noteText,
+              `vietqr:${cur.reconcile_code}`,
+              cur.reconcile_code,
+            ],
+          );
+          ledgerEntryId = leIns.rows[0]?.id ? Number(leIns.rows[0].id) : null;
+        }
+
+        const upd = await client.query(
+          `UPDATE vietqr_intents
+           SET status = 'paid', paid_amount_vnd = $1, ledger_entry_id = $2, paid_at = COALESCE(paid_at, now()), updated_at = now()
+           WHERE id = $3
+           RETURNING id, reconcile_code, product_code, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd, status, ledger_entry_id, expires_at, paid_at, created_at`,
+          [targetAmt, ledgerEntryId, cur.id],
+        );
+        await client.query("COMMIT");
+        send(res, 200, { intent: formatIntent(upd.rows[0]), ledger_entry_id: ledgerEntryId, already_paid: false });
+        return true;
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
     }
 
     if (parts.length === 2 && parts[1] === "dispatch-sale" && m === "POST") {

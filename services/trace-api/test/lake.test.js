@@ -134,3 +134,18 @@ test("Hive partitioning & cắt tỉa phân vùng (partition pruning): chỉ đ�
   assert.ok(s3Gets.some((k) => k.includes("coop=htx-lua")));
   assert.ok(!s3Gets.some((k) => k.includes("coop=htx-demo")));
 });
+
+test("market_sales_weekly.collect: lọc HAVING theo ngưỡng marketMinProducers và chỉ đếm chủ thể có doanh thu bán hàng", async () => {
+  let capturedSql = "";
+  let capturedParams = null;
+  const fakePool = {
+    query: async (sql, params) => {
+      capturedSql = sql;
+      capturedParams = params;
+      return { rows: [] };
+    },
+  };
+  await lake.DATASETS.market_sales_weekly.collect({ pool: fakePool, marketMinProducers: 3 });
+  assert.match(capturedSql, /HAVING COUNT\(DISTINCT l\.owner_username\) FILTER \(WHERE l\.entry_type = 'income' AND l\.amount_vnd > 0\) >= \$1/);
+  assert.deepEqual(capturedParams, [3]);
+});

@@ -280,6 +280,10 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:0.5b}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-35000}
+      VIETQR_CALLBACK_USER: ${VIETQR_CALLBACK_USER:-}
+      VIETQR_CALLBACK_PASS: ${VIETQR_CALLBACK_PASS:-}
+      VIETQR_WEBHOOK_SECRET: ${VIETQR_WEBHOOK_SECRET:-}
+      VIETQR_INTENT_TTL_MINUTES: ${VIETQR_INTENT_TTL_MINUTES:-15}
     volumes:
       - ./config/iot-devices.json:/app/config/iot-devices.json:ro
       - ./config/access.json:/app/config/access.json:ro
