@@ -58,6 +58,7 @@ test("mọi truy vấn phân tích chạy được trên dữ liệu mẫu của
 test("cột của mỗi bộ dữ liệu đều hợp lệ và tên truy vấn trỏ tới bộ dữ liệu có thật", () => {
   for (const [name, ds] of Object.entries(lake.DATASETS)) {
     assert.ok(ds.columns.length > 0 && ds.title && typeof ds.collect === "function", name);
+    assert.ok(!/[()]/.test(ds.title), `${name}: tiêu đề bộ dữ liệu không chứa dấu ngoặc đơn (${ds.title})`);
     assert.equal(new Set(ds.columns.map((c) => c.name)).size, ds.columns.length, `${name}: tên cột không được trùng`);
   }
   assert.ok(!lake.DATASETS.market_sales_weekly.columns.some((c) => c.name === "owner" || c.name === "owner_username"), "market_sales_weekly phải ẩn danh chủ thể");

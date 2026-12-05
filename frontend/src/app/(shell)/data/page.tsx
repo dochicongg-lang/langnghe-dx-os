@@ -113,7 +113,7 @@ export default function DataPage() {
           <Tier label="Lưu trữ" tone="bg-sky-50 text-sky-700" title="Kho lưu trữ lâu dài">
             Hồ sơ đã hoàn tất được nén gọn và lưu dài hạn.
           </Tier>
-          <Tier label="Khóa" tone="bg-emerald-50 text-emerald-700" title="Kho khóa chống sửa">
+          <Tier label="Khóa" tone="bg-emerald-50 text-emerald-700" title="Kho bảo vệ chống sửa">
             Số liệu cảm biến được khóa chống sửa xóa.
           </Tier>
         </ol>

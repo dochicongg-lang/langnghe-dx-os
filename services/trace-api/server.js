@@ -363,7 +363,7 @@ const NOTIFY_INTERVAL_MINUTES = Number(process.env.NOTIFY_INTERVAL_MINUTES ?? 60
 const ANCHOR_INTERVAL_MINUTES = Number(process.env.ANCHOR_INTERVAL_MINUTES ?? 60);
 
 async function runLakeExport(triggeredBy) {
-  if (!lakeS3) throw new HttpError(503, "Chưa cấu hình kho hồ dữ liệu (LAKE_S3_ACCESS_KEY / DOCS_S3_ACCESS_KEY)");
+  if (!lakeS3) throw new HttpError(503, "Chưa cấu hình kho dữ liệu phân tích (LAKE_S3_ACCESS_KEY / DOCS_S3_ACCESS_KEY)");
   try {
     return await lake.exportAll(
       { pool, s3: lakeS3, kiln: { analyze: kiln.analyze, pickProfile: kiln.pickProfile, config: KILN },
@@ -371,8 +371,8 @@ async function runLakeExport(triggeredBy) {
       triggeredBy,
     );
   } catch (e) {
-    console.error("[trace-api] lỗi xuất hồ dữ liệu:", e.message);
-    throw new HttpError(502, "Xuất hồ dữ liệu thất bại, dữ liệu nguồn không bị ảnh hưởng");
+    console.error("[trace-api] lỗi xuất kho dữ liệu phân tích:", e.message);
+    throw new HttpError(502, "Xuất dữ liệu phân tích thất bại, dữ liệu nguồn không bị ảnh hưởng");
   }
 }
 
