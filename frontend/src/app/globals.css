@@ -46,9 +46,10 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
-/* Tiêu đề (h1-h2 và .font-display): phông Cormorant Garamond, viết hoa thanh thoát. h3 trở xuống, nút, nhãn và đoạn văn giữ Be Vietnam Pro để đồng đều kích thước và dễ đọc. */
+/* Tiêu đề cấp h1-h2 và .font-display: phông Cormorant Garamond viết hoa đồng bộ theo cấp; h3 trở xuống, menu, nút và nội dung dùng Be Vietnam Pro. */
 h1,
-h2 {
+h2,
+.font-display {
   font-family: var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.02em;

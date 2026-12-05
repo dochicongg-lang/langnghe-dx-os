@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import CodeLookup from "@/components/CodeLookup";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 import ProductImage from "@/components/ProductImage";
@@ -69,16 +70,23 @@ export default function PublicDirectoryPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-stone-800">
-      <PublicHeader active="danh-ba" />
+      <PublicHeader active="san-pham" />
 
       <main className="page-enter mx-auto w-full max-w-6xl flex-1 px-4 py-10">
-        <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Cổng Truy xuất nguồn gốc &amp; OCOP</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-[0.015em] text-stone-900 sm:text-4xl">Danh bạ sản phẩm làng nghề</h1>
+        <div className="mb-6">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">Tra cứu sản phẩm</h1>
           <p className="mt-2 max-w-2xl text-sm text-stone-600">
-            Tra cứu sản phẩm theo ngành nghề, địa phương và hạng sao OCOP.
+            Tra cứu sản phẩm theo mã tem, ngành nghề, địa phương và hạng sao OCOP.
           </p>
         </div>
+
+        <section aria-label="Tra cứu nhanh bằng mã tem" className="mb-4 flex flex-col items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-stone-900">Đã có mã tem sản phẩm?</p>
+            <p className="text-xs text-stone-600">Nhập mã in trên tem hoặc quét mã QR để xem nguồn gốc chi tiết.</p>
+          </div>
+          <CodeLookup />
+        </section>
 
         <section aria-label="Bộ lọc danh bạ" className="mb-8 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
           <label className="block text-xs font-medium text-stone-600">

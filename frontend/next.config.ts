@@ -17,7 +17,12 @@ const nextConfig: NextConfig = {
   // Luồng đầu tiên: vào trang gốc "/" mà chưa từng đăng nhập (chưa có cookie dxos_session) thì máy chủ chuyển NGAY sang trang giới thiệu,
   // không phải chờ Keycloak kiểm tra phiên. Cookie do AuthProvider đặt sau khi đăng nhập thành công và xóa khi đăng xuất.
   async redirects() {
-    return [{ source: "/", missing: [{ type: "cookie", key: "dxos_session" }], destination: "/gioi-thieu", permanent: false }];
+    return [
+      { source: "/", missing: [{ type: "cookie", key: "dxos_session" }], destination: "/gioi-thieu", permanent: false },
+      { source: "/danh-ba", destination: "/san-pham", permanent: false },
+      { source: "/tra-cuu-san-pham", destination: "/san-pham", permanent: false },
+      { source: "/tra-cuu-ho-so", destination: "/ho-so", permanent: false },
+    ];
   },
   async rewrites() {
     const target = process.env.PUBLIC_API_PROXY_TARGET ?? `http://localhost:${process.env.APISIX_GATEWAY_PORT ?? 9080}`;
