@@ -756,3 +756,153 @@ test("bảo mật AI: chặn prompt injection, chặn history poisoning, chặn 
   assert.match(cleaned, /\[ma-doi-soat\]/);
   assert.match(cleaned, /08930000000014/);
 });
+
+test("trả lời tự nhiên bằng ngôn ngữ con người, đi thẳng vào câu hỏi và không rò tên kỹ thuật nội bộ", async () => {
+  const prodData = {
+    username: "gom",
+    displayName: "Chị Hoa (nghệ nhân gốm Bát Tràng)",
+    coop: "htx-demo",
+    coopName: "HTX Gốm Bát Tràng",
+    applications: [],
+    products: [
+      { code: "GOM-E2E-851180", name: "Lô gốm kiểm chứng xuất hàng E2E", has_iot: false },
+      { code: "GOM-E2E-529980", name: "Lô gốm kiểm chứng xuất hàng E2E", has_iot: false },
+      { code: "GOM-BT-0001", name: "Bình gốm men rạn Bát Tràng", has_iot: true },
+      { code: "GOM-BT-0002", name: "Bình gốm men lam Bát Tràng (mẻ quá nhiệt)", has_iot: true },
+    ],
+    kilnRuns: [
+      { product_code: "GOM-BT-0001", product_name: "Bình gốm men rạn Bát Tràng", verdict: "ok", peak: 1152, unit: "°C" },
+      { product_code: "GOM-BT-0002", product_name: "Bình gốm men lam Bát Tràng (mẻ quá nhiệt)", verdict: "alert", peak: 1320, unit: "°C" },
+    ],
+    ledgerSummary: {
+      entries: 60,
+      incomeVnd: 439_850_000,
+      expenseVnd: 19_400_000,
+      receivableVnd: 7_440_000,
+      topProducts: [
+        { name: "Bình gốm men rạn", qty: 368, revenueVnd: 238_600_000 },
+        { name: "Ấm chén gốm", qty: 168, revenueVnd: 70_560_000 },
+      ],
+      topChannels: [
+        { channel: "tai-xuong", orders: 20, revenueVnd: 180_000_000 },
+        { channel: "ban-si", orders: 12, revenueVnd: 95_000_000 },
+      ],
+    },
+  };
+
+  const rKiln = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "Mẻ nung sản phẩm của tôi có đạt chuẩn không?",
+    liveData: prodData,
+  });
+  assert.equal(rKiln.matched, true);
+  assert.match(rKiln.answer, /HTX Gốm Bát Tràng/);
+  assert.match(rKiln.answer, /Bình gốm men lam Bát Tràng/);
+  assert.doesNotMatch(rKiln.answer, /htx-demo|GOM-E2E-/);
+  assert.doesNotMatch(JSON.stringify(rKiln.sources), /MinIO WORM|Zero-Trust scope own/);
+
+  const rDebt = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "Công nợ xưởng tôi hiện còn bao nhiêu?",
+    liveData: prodData,
+  });
+  assert.equal(rDebt.matched, true);
+  assert.match(rDebt.answer, /^Hiện xưởng còn khoản công nợ cần thu là 7\.440\.000 đ/);
+
+  const rWho = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "tôi tên là gì",
+    liveData: prodData,
+  });
+  assert.equal(rWho.matched, true);
+  assert.match(rWho.answer, /Chị Hoa/);
+  assert.match(rWho.answer, /HTX Gốm Bát Tràng/);
+  assert.doesNotMatch(rWho.answer, /Hồ sơ OCOP/);
+
+  const rTopProd = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "sản phẩm bán chạy nhất của tôi",
+    liveData: prodData,
+  });
+  assert.equal(rTopProd.matched, true);
+  assert.match(rTopProd.answer, /Bình gốm men rạn/);
+  assert.match(rTopProd.answer, /368 sản phẩm/);
+  assert.match(rTopProd.answer, /238\.600\.000 đ/);
+  assert.doesNotMatch(rTopProd.answer, /mẻ đo nhiệt độ/);
+
+  const rTopChan = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "kênh nào bán tốt nhất của tôi",
+    liveData: prodData,
+  });
+  assert.equal(rTopChan.matched, true);
+  assert.match(rTopChan.answer, /Bán tại xưởng/);
+
+  const rHello = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "xin chào",
+    liveData: prodData,
+  });
+  assert.equal(rHello.matched, true);
+  assert.match(rHello.answer, /Chào Chị Hoa/);
+
+  const rQrGuide = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "hướng dẫn tôi tạo mã qr",
+    liveData: prodData,
+  });
+  assert.equal(rQrGuide.matched, true);
+  assert.match(rQrGuide.answer, /VietQR/);
+  assert.match(rQrGuide.answer, /Hành trình sản phẩm/);
+  assert.doesNotMatch(rQrGuide.answer, /ba chương|k-anonymity/i);
+  assert.equal(rQrGuide.sources.length, 1);
+  assert.deepEqual(
+    rQrGuide.actions.map((a) => a.href),
+    ["/thu-nhap", "/trace"],
+  );
+
+  const rVietQrGuide = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "hướng dẫn tạo mã vietqr thu tiền",
+    liveData: prodData,
+  });
+  assert.equal(rVietQrGuide.matched, true);
+  assert.match(rVietQrGuide.answer, /Tạo mã thu tiền/);
+  assert.deepEqual(
+    rVietQrGuide.actions.map((a) => a.href),
+    ["/thu-nhap"],
+  );
+
+  const rInvoiceGuide = await assistant.answerForPersona({
+    indexes: roleIndexes,
+    persona: "producer",
+    roleLabel: "Chủ thể sản xuất",
+    question: "làm sao nạp hóa đơn xml vào sổ",
+    liveData: prodData,
+  });
+  assert.equal(rInvoiceGuide.matched, true);
+  assert.match(rInvoiceGuide.answer, /Nạp hóa đơn & sao kê/);
+  assert.deepEqual(
+    rInvoiceGuide.actions.map((a) => a.href),
+    ["/thu-nhap"],
+  );
+
+  const rGeneric = assistant.ask(roleIndexes.producer, "tên gì đây");
+  assert.equal(rGeneric.matched, false);
+});

@@ -80,7 +80,8 @@ function getUser(req) {
     const p = JSON.parse(Buffer.from(m[2], "base64url").toString("utf8"));
     if (p.exp && p.exp * 1000 < Date.now()) throw new Error("hết hạn");
     const coop = Array.isArray(p.coop) ? p.coop[0] : p.coop;
-    return { name: p.preferred_username ?? p.sub ?? "unknown", roles: Array.isArray(p.policy) ? p.policy : [], coop: typeof coop === "string" ? coop : "" };
+    const fullName = typeof p.name === "string" ? p.name.trim() : "";
+    return { name: p.preferred_username ?? p.sub ?? "unknown", fullName, roles: Array.isArray(p.policy) ? p.policy : [], coop: typeof coop === "string" ? coop : "" };
   } catch {
     throw new HttpError(401, "Token không hợp lệ");
   }

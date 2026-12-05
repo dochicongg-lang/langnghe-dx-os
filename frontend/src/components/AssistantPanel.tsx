@@ -100,7 +100,7 @@ function Referral() {
         { who: "Quản trị viên hệ thống", why: "Tài khoản, quyền truy cập và lỗi của phần mềm." },
       ]
     : [
-        { who: user.coop ? `Cán bộ hợp tác xã ${user.coop}` : "Cán bộ hợp tác xã của bạn", why: "Việc liên quan hồ sơ và sản phẩm của bạn." },
+        { who: user.coopName ? `Cán bộ ${user.coopName}` : user.coop ? `Cán bộ hợp tác xã ${user.coop}` : "Cán bộ hợp tác xã của bạn", why: "Việc liên quan hồ sơ và sản phẩm của bạn." },
         { who: "Cơ quan có thẩm quyền về OCOP", why: "Quy định, điều kiện và kết quả chính thức." },
       ];
   return (

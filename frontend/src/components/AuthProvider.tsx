@@ -24,6 +24,7 @@ export interface UserInfo {
   roles: string[];
   /** Mã HTX của người dùng (claim `coop`), rỗng nếu chưa thuộc HTX nào. */
   coop: string;
+  coopName?: string;
   /** Quyền hiệu lực do máy chủ tính từ config/access.json: { hành động: phạm vi }. Chỉ để ẩn/hiện giao diện; máy chủ luôn kiểm tra lại. */
   permissions: Record<string, string>;
   /** Trang nền tảng được thấy theo vai trò (process, data, intelligence); chỉ để ẩn/hiện giao diện. */
@@ -35,6 +36,7 @@ async function fetchMe(
   token: string | undefined,
 ): Promise<{
   coop?: string;
+  coopName?: string | null;
   permissions?: Record<string, string>;
   pages?: string[];
 } | null> {
@@ -112,10 +114,11 @@ export default function AuthProvider({
         try {
           const cached = sessionStorage.getItem(cacheKey);
           if (cached) {
-            const me = JSON.parse(cached) as { coop?: string; permissions?: Record<string, string>; pages?: string[] };
+            const me = JSON.parse(cached) as { coop?: string; coopName?: string | null; permissions?: Record<string, string>; pages?: string[] };
             setUser({
               ...base,
               coop: me.coop ?? base.coop,
+              coopName: me.coopName ?? undefined,
               permissions: me.permissions ?? {},
               pages: me.pages ?? [],
             });
@@ -136,6 +139,7 @@ export default function AuthProvider({
             setUser({
               ...base,
               coop: me?.coop ?? base.coop,
+              coopName: me?.coopName ?? undefined,
               permissions: me?.permissions ?? {},
               pages: me?.pages ?? [],
             });
@@ -188,6 +192,7 @@ export default function AuthProvider({
             ...u,
             roles: roles.slice(),
             coop: me?.coop ?? u.coop,
+            coopName: me?.coopName ?? u.coopName,
             permissions: me?.permissions ?? u.permissions,
             pages: me?.pages ?? u.pages,
           }
