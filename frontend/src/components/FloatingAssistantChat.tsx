@@ -149,7 +149,7 @@ export default function FloatingAssistantChat({ open, onClose }: { open: boolean
           <p className="truncate text-sm font-semibold">{meta.personaLabel}</p>
           <p className={`truncate text-[11px] ${subCls}`}>
             {meta.roleLabel}
-            {user.coop ? ` · HTX ${user.coop}` : ""} · {privacyLabel}
+            {user.coopName ? ` · ${user.coopName}` : user.coop ? ` · HTX ${user.coop}` : ""} · {privacyLabel}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -262,10 +262,10 @@ export default function FloatingAssistantChat({ open, onClose }: { open: boolean
                     {m.reply.mode === "llm-rag"
                       ? `AI (${m.reply.model ?? "LLM"})`
                       : m.reply.mode === "live-data"
-                        ? "Dữ liệu thật"
+                        ? "Nguồn"
                         : "Quy định"}
                     {" · "}
-                    {m.reply.sources.map((s) => s.title).join(", ")}
+                    {m.reply.sources[0]?.title}
                   </p>
                 )}
               </div>

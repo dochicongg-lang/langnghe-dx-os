@@ -12,6 +12,12 @@ const { productGtin } = require("./gs1");
 function createAssistantContext(deps) {
   const { getPool, access, ACCESS, ocop, OCOP, kiln, KILN, sectors, SECTORS, overview } = deps;
 
+  async function lookupCoopName(pool, coopCode) {
+    if (!coopCode) return null;
+    const { rows } = await pool.query("SELECT name FROM cooperatives WHERE code = $1", [coopCode]);
+    return rows[0]?.name ?? null;
+  }
+
   async function kilnPeaksMap(pool, deviceIds) {
     if (!deviceIds.length) return new Map();
     const { rows } = await pool.query(
@@ -151,7 +157,7 @@ function createAssistantContext(deps) {
 
       const evRows = (
         await pool.query(
-          `SELECT e.id, e.iot, p.code AS product_code, p.category
+          `SELECT e.id, e.iot, p.code AS product_code, p.name AS product_name, p.category
            FROM trace_events e JOIN products p ON p.id = e.product_id LEFT JOIN cooperatives c ON c.id = p.coop_id
            WHERE e.iot IS NOT NULL ${prodScope === "all" ? "" : "AND c.code = $1"}
            ORDER BY e.id DESC LIMIT 40`,
@@ -164,7 +170,13 @@ function createAssistantContext(deps) {
         const ins = kiln.analyze(e.iot, prof, {
           baselinePeaks: (peaks.get(e.iot.deviceId) ?? []).filter((x) => x.id !== e.id).map((x) => x.peak),
         });
-        return { product_code: e.product_code, verdict: ins.verdict };
+        return {
+          product_code: e.product_code,
+          product_name: e.product_name,
+          verdict: ins.verdict,
+          peak: e.iot?.max ?? null,
+          unit: e.iot?.unit ?? "°C",
+        };
       });
     }
 
@@ -172,7 +184,8 @@ function createAssistantContext(deps) {
     if (access.scopeFor(ACCESS, user.roles, "ledger.read") === "own") {
       const lRows = (
         await pool.query(
-          `SELECT entry_type, amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd
+          `SELECT entry_type, product_category, product_code, channel, quantity,
+                  amount_vnd::bigint AS amount_vnd, paid_amount_vnd::bigint AS paid_amount_vnd
            FROM ledger_entries WHERE voided_at IS NULL AND owner_username = $1`,
           [user.name],
         )
@@ -180,18 +193,39 @@ function createAssistantContext(deps) {
       let incomeVnd = 0;
       let expenseVnd = 0;
       let receivableVnd = 0;
+      const byProduct = new Map();
+      const byChannel = new Map();
       for (const r of lRows) {
+        const amt = Number(r.amount_vnd);
         if (r.entry_type === "income") {
-          incomeVnd += Number(r.amount_vnd);
-          receivableVnd += Math.max(0, Number(r.amount_vnd) - Number(r.paid_amount_vnd));
+          incomeVnd += amt;
+          receivableVnd += Math.max(0, amt - Number(r.paid_amount_vnd));
+          const pName = String(r.product_category || r.product_code || "Sản phẩm khác").trim();
+          const pCur = byProduct.get(pName) ?? { name: pName, qty: 0, revenueVnd: 0 };
+          pCur.qty += Math.max(0, Number(r.quantity ?? 0));
+          pCur.revenueVnd += amt;
+          byProduct.set(pName, pCur);
+
+          const chKey = String(r.channel || "khac").trim();
+          const chCur = byChannel.get(chKey) ?? { channel: chKey, orders: 0, revenueVnd: 0 };
+          chCur.orders += 1;
+          chCur.revenueVnd += amt;
+          byChannel.set(chKey, chCur);
         } else {
-          expenseVnd += Number(r.amount_vnd);
+          expenseVnd += amt;
         }
       }
-      ledgerSummary = { entries: lRows.length, incomeVnd, expenseVnd, receivableVnd };
+      const topProducts = [...byProduct.values()].sort((a, b) => b.revenueVnd - a.revenueVnd || b.qty - a.qty).slice(0, 6);
+      const topChannels = [...byChannel.values()].sort((a, b) => b.revenueVnd - a.revenueVnd).slice(0, 5);
+      ledgerSummary = { entries: lRows.length, incomeVnd, expenseVnd, receivableVnd, topProducts, topChannels };
     }
 
-    return { username: user.name, coop: user.coop || null, applications, products, kilnRuns, ledgerSummary };
+    const [coopName, prodRow] = await Promise.all([
+      lookupCoopName(pool, user.coop),
+      pool.query("SELECT display_name FROM producers WHERE username = $1", [user.name]).then((r) => r.rows[0] ?? null),
+    ]);
+    const displayName = prodRow?.display_name || user.fullName || user.name;
+    return { username: user.name, displayName, coop: user.coop || null, coopName, applications, products, kilnRuns, ledgerSummary };
   }
 
   /** Ngữ cảnh điều hành của Quản trị / Cán bộ HTX / Cán bộ OCOP, lọc chặt theo từng quyền. */
@@ -264,9 +298,13 @@ function createAssistantContext(deps) {
       storageSummary = { archiveRuns: ar, lakeRuns: lk };
     }
 
+    const coopName = await lookupCoopName(pool, user.coop);
     return {
+      username: user.name,
+      displayName: user.fullName || user.name,
       scope: scope ?? "coop",
       coop: user.coop || null,
+      coopName,
       canAudit,
       canArchive,
       overview: ov,

@@ -120,6 +120,30 @@
       "audiences": ["producer", "admin"],
       "title": "Thuật toán xác định xu hướng thịnh hành và bảo vệ k-anonymity",
       "text": "Hệ thống tổng hợp dữ liệu bán hàng ẩn danh cùng lượt quét QR công khai qua DuckDB Lakehouse, tính điểm thịnh hành suy giảm theo thời gian (Time-Decayed Trend Score), phát hiện nhóm mới nổi bằng Modified Z-Score (MAD) và khử nhiễu mùa vụ. Để bảo vệ bí mật kinh doanh, nhóm sản phẩm có ít hơn 3 chủ thể đóng góp (k-anonymity) sẽ bị ẩn chi tiết trên bảng thịnh hành."
+    },
+    {
+      "id": "tao-ma-qr-vietqr",
+      "audiences": ["producer", "admin"],
+      "title": "Cách tạo mã VietQR thu tiền",
+      "text": "Vào mục Sổ thu chi xưởng → chọn tab Tạo mã thu tiền, chọn ngân hàng, nhập số tài khoản, tên chủ tài khoản và số tiền (có thể để trống), rồi bấm Tạo mã VietQR. Khách chuyển khoản xong hệ thống gợi ý ghi nhận ngay vào sổ."
+    },
+    {
+      "id": "tao-ma-qr-san-pham",
+      "audiences": ["producer", "admin"],
+      "title": "Cách tạo và tải mã QR sản phẩm",
+      "text": "Vào mục Hành trình sản phẩm (Truy xuất nguồn gốc), mở sản phẩm cần gắn tem (hoặc bấm Thêm sản phẩm mới) để lấy mã QR công khai. Bạn có thể in hoặc tải QR dán lên bao bì để khách quét xem nguồn gốc."
+    },
+    {
+      "id": "nhap-hoa-don-sao-ke",
+      "audiences": ["producer", "admin"],
+      "title": "Cách nạp hóa đơn XML và sao kê ngân hàng",
+      "text": "Vào Sổ thu chi xưởng → chọn tab Nạp hóa đơn & sao kê, chọn tệp XML/PDF hóa đơn hoặc CSV sao kê từ máy để hệ thống tự bóc tách vào sổ. Có thể bấm Thử mẫu hóa đơn hoặc Thử mẫu sao kê để xem trước."
+    },
+    {
+      "id": "xuat-so-thu-chi",
+      "audiences": ["producer", "admin"],
+      "title": "Cách xuất Sổ thu chi ra PDF hoặc CSV",
+      "text": "Vào Sổ thu chi xưởng → kéo xuống phần Bảng kê thu chi và bấm nút Xuất PDF hoặc Xuất CSV ở góc trên bảng. Tệp tải về dùng để lưu trữ hoặc nộp cơ quan thuế."
     }
   ]
 }
