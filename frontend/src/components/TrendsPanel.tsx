@@ -40,9 +40,8 @@ interface TrendsResponse {
   window_weeks: number;
   k_anonymity_min: number;
   suppressed_count: number;
-  suppressed_categories: { sector: string; category: string; producer_count: number; reason: string }[];
   items: TrendItem[];
-  channels: { channel: string; label: string; revenue_vnd: number; units_sold: number; share_pct: number; growth_pct: number }[];
+  channels: { channel: string; label: string; revenue_vnd: number; units_sold: number; share_pct: number; growth_pct: number | null }[];
   qr_conversion_gaps: { sector: string; category: string; qr_hits: number; units_sold: number; ratio: number; note: string }[];
   methodology: { name: string; half_life_weeks: number };
 }
@@ -213,7 +212,7 @@ export default function TrendsPanel({ compact = false }: { compact?: boolean }) 
                       <div className="flex justify-between gap-2">
                         <span className="font-medium text-stone-800">{c.label}</span>
                         <span className="text-stone-600">
-                          {fmtVnd(c.revenue_vnd)} · {c.share_pct}% ({c.growth_pct >= 0 ? "+" : ""}{c.growth_pct}%)
+                          {fmtVnd(c.revenue_vnd)} · {c.share_pct}%{c.growth_pct == null ? "" : ` (${c.growth_pct >= 0 ? "+" : ""}${c.growth_pct}%)`}
                         </span>
                       </div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-stone-100">

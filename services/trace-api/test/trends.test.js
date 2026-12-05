@@ -49,7 +49,7 @@ test("analyzeMarketTrends: phân loại chính xác 4 nhãn hot/emerging/stable/
 
   assert.equal(out.k_anonymity_min, 3);
   assert.equal(out.suppressed_count, 1);
-  assert.equal(out.suppressed_categories[0].category, "Tượng gốm độc quyền");
+  assert.doesNotMatch(JSON.stringify(out), /Tượng gốm độc quyền|dat-hang-rieng/);
   assert.ok(!out.items.some((x) => x.category === "Tượng gốm độc quyền"));
 
   const byCat = Object.fromEntries(out.items.map((x) => [x.category, x]));
@@ -68,6 +68,35 @@ test("analyzeMarketTrends: phân loại chính xác 4 nhãn hot/emerging/stable/
     assert.ok(item.seasonal_note.length > 0);
   }
   assert.ok(out.channels.length >= 3);
+});
+
+test("k-anonymity: ẩn số liệu kênh ít chủ thể và không tính tăng trưởng từ kỳ thiếu dữ liệu an toàn", () => {
+  const now = new Date("2026-11-25T00:00:00Z");
+  const weeks = makeWeekDates(now, 8);
+  const base = { sector: "gom", product_category: "Gốm QA", units_sold: 1 };
+  const out = trends.analyzeMarketTrends({ now, windowWeeks: 8, salesRows: [
+    { ...base, week_start: weeks[0], channel: "tai-xuong", producers: ["a"], revenue_vnd: 100 },
+    { ...base, week_start: weeks[7], channel: "tai-xuong", producers: ["a", "b", "c"], revenue_vnd: 300 },
+    { ...base, week_start: weeks[7], channel: "private-channel", producers: ["a"], revenue_vnd: 90_000 },
+  ] });
+  assert.equal(out.items[0].top_channel, "tai-xuong");
+  assert.equal(out.channels[0].revenue_vnd, 400);
+  assert.equal(out.channels[0].growth_pct, null);
+  assert.doesNotMatch(JSON.stringify(out), /private-channel/);
+});
+
+test("điểm xu hướng của ngành không thay đổi khi thêm dữ liệu ngành khác", () => {
+  const now = new Date("2026-11-25T00:00:00Z");
+  const base = { week_start: trends.weekStartIso(now), sector: "gom", channel: "tai-xuong", producers: ["a", "b", "c"] };
+  const salesRows = [
+    { ...base, product_category: "Gốm 1", units_sold: 20, revenue_vnd: 20_000 },
+    { ...base, product_category: "Gốm 2", units_sold: 4, revenue_vnd: 4_000 },
+  ];
+  const first = trends.analyzeMarketTrends({ now, salesRows }).items;
+  const all = trends.analyzeMarketTrends({ now, salesRows: [...salesRows,
+    { ...base, sector: "lua", product_category: "Lụa", units_sold: 200, revenue_vnd: 10_000_000 },
+  ] }).items.filter((item) => item.sector === "gom");
+  assert.deepEqual(all, first);
 });
 
 test("analyzeMarketTrends: phát hiện khoảng trống chuyển đổi QR cao nhưng đơn bán ít", () => {

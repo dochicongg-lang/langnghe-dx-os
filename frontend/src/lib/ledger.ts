@@ -73,12 +73,31 @@ export interface ImportPreviewResult {
   rows: ImportPreviewRow[];
 }
 
+export type VietQrIntentStatus = "pending" | "paid" | "partial" | "expired" | "cancelled";
+
 export interface VietQrResult {
   payload: string;
   reconcile_code: string;
   bank: BankInfo | null;
   amount_vnd: number;
   add_info: string;
+  intent_id?: number;
+  status?: VietQrIntentStatus;
+  expires_at?: string;
+}
+
+export interface VietQrIntent {
+  id: number;
+  reconcile_code: string;
+  product_code: string | null;
+  amount_vnd: number;
+  paid_amount_vnd: number;
+  add_info: string;
+  status: VietQrIntentStatus;
+  ledger_entry_id: number | null;
+  expires_at: string;
+  paid_at: string | null;
+  created_at: string;
 }
 
 export interface LedgerEntry {
@@ -129,6 +148,8 @@ export interface LedgerSummary {
     income_vnd: number;
     expense_vnd: number;
     net_cashflow_vnd: number;
+    received_vnd: number;
+    paid_vnd: number;
     units_sold: number;
     kiln_verdict: string | null;
     kiln_note: string | null;

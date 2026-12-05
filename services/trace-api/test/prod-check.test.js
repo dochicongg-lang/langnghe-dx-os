@@ -74,3 +74,25 @@ test("tài khoản thử còn tồn tại là lỗi; không đọc được Keyc
 test("tên quản trị mặc định chỉ là lưu ý", () => {
   assert.equal(by(audit({ ...READY, KEYCLOAK_ADMIN: "admin" }, {}), "admin-name")[0].level, "warn");
 });
+
+test("kiểm tra cấu hình VietQR callback và LLM ngoài trong prod-check", () => {
+  const weakVq = audit({ ...READY, VIETQR_CALLBACK_USER: "vietqr-demo", VIETQR_CALLBACK_PASS: "vietqr-demo-pass-2026", VIETQR_WEBHOOK_SECRET: "short" }, {});
+  const fVq = by(weakVq, "vietqr-secrets")[0];
+  assert.equal(fVq.level, "fail");
+  assert.match(fVq.msg, /VIETQR_CALLBACK_PASS/);
+  assert.match(fVq.msg, /VIETQR_WEBHOOK_SECRET/);
+
+  const strongVq = audit({
+    ...READY,
+    VIETQR_CALLBACK_USER: "partner-gw-prod",
+    VIETQR_CALLBACK_PASS: "P9kL2mN8qR5tV1xZ4wY7aC0bE",
+    VIETQR_WEBHOOK_SECRET: "S3cR9tK2pL6mQ8wZ1yV5bN0xJ",
+  }, {});
+  assert.equal(by(strongVq, "vietqr-secrets")[0].level, "ok");
+
+  const httpLlm = audit({ ...READY, LLM_API_URL: "http://api.openai.com/v1" }, {});
+  assert.equal(by(httpLlm, "llm-external-http")[0].level, "fail");
+
+  const httpsLlm = audit({ ...READY, LLM_API_URL: "https://api.openai.com/v1" }, {});
+  assert.equal(by(httpsLlm, "llm-external")[0].level, "warn");
+});

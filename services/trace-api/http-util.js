@@ -12,18 +12,35 @@ class HttpError extends Error {
 
 function send(res, status, body) {
   const data = JSON.stringify(body);
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(data) });
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(data),
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+  });
   res.end(data);
 }
 
 function sendText(res, status, text, contentType = "text/plain; charset=utf-8") {
   const buf = Buffer.from(text, "utf8");
-  res.writeHead(status, { "content-type": contentType, "content-length": buf.length });
+  res.writeHead(status, {
+    "content-type": contentType,
+    "content-length": buf.length,
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+  });
   res.end(buf);
 }
 
 function sendBinary(res, status, buf, headers = {}) {
-  res.writeHead(status, { "content-length": buf.length, ...headers });
+  res.writeHead(status, {
+    "content-length": buf.length,
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    ...headers,
+  });
   res.end(buf);
 }
 

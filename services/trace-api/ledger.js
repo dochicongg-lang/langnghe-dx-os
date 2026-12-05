@@ -216,6 +216,8 @@ function summarizeLedger(entries, { profile, now = new Date(), kilnByProduct = n
           product_category: e.product_category || "",
           income_vnd: 0,
           expense_vnd: 0,
+          received_vnd: 0,
+          paid_vnd: 0,
           net_cashflow_vnd: 0,
           units_sold: 0,
           kiln_verdict: null,
@@ -225,9 +227,11 @@ function summarizeLedger(entries, { profile, now = new Date(), kilnByProduct = n
       }
       if (e.entry_type === "income") {
         pr.income_vnd += amt;
+        pr.received_vnd += paid;
         pr.units_sold += qty;
       } else {
         pr.expense_vnd += amt;
+        pr.paid_vnd += paid;
       }
     }
   }
@@ -236,7 +240,7 @@ function summarizeLedger(entries, { profile, now = new Date(), kilnByProduct = n
 
   const byProduct = [];
   for (const pr of productMap.values()) {
-    pr.net_cashflow_vnd = pr.income_vnd - pr.expense_vnd;
+    pr.net_cashflow_vnd = pr.received_vnd - pr.paid_vnd;
     const iot = kilnByProduct instanceof Map ? kilnByProduct.get(pr.product_code) : null;
     if (iot) {
       pr.kiln_verdict = iot.verdict ?? null;
@@ -282,7 +286,10 @@ function summarizeLedger(entries, { profile, now = new Date(), kilnByProduct = n
 }
 
 function csvCell(v) {
-  const s = String(v ?? "");
+  let s = String(v ?? "");
+  if (typeof v !== "number" && /^[\t\r\n ]*[=+\-@]/.test(s)) {
+    s = `'${s}`;
+  }
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -360,7 +367,7 @@ function buildLedgerSummaryPdf({
     lines.push({ size: 11, bold: true, text: "III. DONG TIEN THUC GHI NHAN THEO LO SAN PHAM & KY THUAT IOT" });
     for (const p of summary.by_product.slice(0, 15)) {
       const iotTxt = p.kiln_verdict ? ` | IoT: ${p.kiln_verdict}` : "";
-      lines.push({ size: 9, text: `- ${p.product_code}: Thu ${fmtMoneyAscii(p.income_vnd)} | Chi ${fmtMoneyAscii(p.expense_vnd)} | Dong tien rong ${fmtMoneyAscii(p.net_cashflow_vnd)}${iotTxt}` });
+      lines.push({ size: 9, text: `- ${p.product_code}: Da thu ${fmtMoneyAscii(p.received_vnd)} | Da chi ${fmtMoneyAscii(p.paid_vnd)} | Dong tien rong ${fmtMoneyAscii(p.net_cashflow_vnd)}${iotTxt}` });
     }
   }
 

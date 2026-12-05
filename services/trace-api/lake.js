@@ -270,23 +270,25 @@ const DATASETS = {
       { name: "distinct_producers", type: "INTEGER" }, { name: "units_sold", type: "INTEGER" },
       { name: "revenue_vnd", type: "BIGINT" }, { name: "expense_vnd", type: "BIGINT" },
     ],
-    async collect({ pool }) {
+    async collect({ pool, marketMinProducers = 3 }) {
       const { rows } = await pool.query(
         `SELECT date_trunc('week', l.occurred_on)::date AS week_start,
                 COALESCE(c.code, '_none') AS coop,
                 l.sector,
                 COALESCE(NULLIF(l.product_category, ''), 'Sản phẩm chung') AS product_category,
                 COALESCE(l.channel, 'khac') AS channel,
-                COUNT(DISTINCT l.owner_username)::int AS distinct_producers,
+                (COUNT(DISTINCT l.owner_username) FILTER (WHERE l.entry_type = 'income' AND l.amount_vnd > 0))::int AS distinct_producers,
                 COALESCE(SUM(l.quantity) FILTER (WHERE l.entry_type = 'income'), 0)::int AS units_sold,
                 COALESCE(SUM(l.amount_vnd) FILTER (WHERE l.entry_type = 'income'), 0)::bigint AS revenue_vnd,
                 COALESCE(SUM(l.amount_vnd) FILTER (WHERE l.entry_type = 'expense'), 0)::bigint AS expense_vnd
          FROM ledger_entries l LEFT JOIN cooperatives c ON c.id = l.coop_id
          WHERE l.voided_at IS NULL
          GROUP BY 1, 2, 3, 4, 5
+         HAVING COUNT(DISTINCT l.owner_username) FILTER (WHERE l.entry_type = 'income' AND l.amount_vnd > 0) >= $1
          ORDER BY 1, 2, 3, 4, 5`,
+        [marketMinProducers],
       );
-      return { rows, lineage: [{ source: "postgres:ledger_entries", rows: rows.length, note: "đã ẩn danh tuyệt đối owner_username; gom theo tuần/HTX/ngành/kênh" }] };
+      return { rows, lineage: [{ source: "postgres:ledger_entries", rows: rows.length, note: `chỉ tổng hợp nhóm tuần/HTX/ngành/kênh có ít nhất ${marketMinProducers} chủ thể bán` }] };
     },
   },
   qr_engagement_weekly: {

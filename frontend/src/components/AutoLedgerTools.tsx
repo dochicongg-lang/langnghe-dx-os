@@ -3,7 +3,7 @@
 "use client";
 
 import { create as createQr } from "qrcode";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import Card from "./Card";
 import QrScannerButton from "./QrScannerButton";
@@ -13,6 +13,8 @@ import {
   type ImportPreviewResult,
   type ImportPreviewRow,
   type LedgerProfile,
+  type VietQrIntent,
+  type VietQrIntentStatus,
   type VietQrResult,
 } from "@/lib/ledger";
 import type { Sector } from "@/lib/sectors";
@@ -68,6 +70,7 @@ export default function AutoLedgerTools({
   const [vqrAmount, setVqrAmount] = useState("");
   const [vqrNote, setVqrNote] = useState("");
   const [vqrResult, setVqrResult] = useState<VietQrResult | null>(null);
+  const [vqrIntents, setVqrIntents] = useState<VietQrIntent[]>([]);
 
   // ---- Cách 5: Quét / Chọn QR lô hàng giao đại lý ----
   const [dProduct, setDProduct] = useState(() => products[0]?.code ?? "");
@@ -169,6 +172,52 @@ export default function AutoLedgerTools({
     }
   }
 
+  const refreshIntents = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/trace/ledger/vietqr/intents");
+      if (!r.ok) return;
+      const j = (await r.json()) as { intents?: VietQrIntent[] };
+      if (Array.isArray(j.intents)) setVqrIntents(j.intents);
+    } catch {
+      /* bỏ qua lỗi tải phụ */
+    }
+  }, [apiFetch]);
+
+  useEffect(() => {
+    if (toolTab !== "vietqr") return;
+    const t = setTimeout(() => void refreshIntents(), 0);
+    return () => clearTimeout(t);
+  }, [toolTab, refreshIntents]);
+
+  useEffect(() => {
+    if (toolTab !== "vietqr" || !vqrResult?.reconcile_code) return;
+    if (vqrResult.status !== "pending" && vqrResult.status !== "partial") return;
+    let active = true;
+    const code = vqrResult.reconcile_code;
+    const id = setInterval(() => {
+      void apiFetch(`/api/trace/ledger/vietqr/intents/${encodeURIComponent(code)}`)
+        .then(async (r) => (r.ok ? ((await r.json()) as { intent?: VietQrIntent }) : null))
+        .then((data) => {
+          const it = data?.intent;
+          if (!active || !it) return;
+          if (it.status !== vqrResult.status) {
+            setVqrResult((cur) => (cur && cur.reconcile_code === code ? { ...cur, status: it.status } : cur));
+            void refreshIntents();
+            if (it.status === "paid") {
+              setVqrAmount("");
+              setVqrNote("");
+              void onCommitted(`Đã nhận tiền tự động qua VietQR (${it.reconcile_code}) và ghi vào Sổ doanh thu.`);
+            }
+          }
+        })
+        .catch(() => {});
+    }, 5000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [toolTab, vqrResult, apiFetch, refreshIntents, onCommitted]);
+
   async function generateVietQr(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -192,6 +241,7 @@ export default function AutoLedgerTools({
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `Lỗi tạo VietQR (${res.status})`);
       setVqrResult(j as VietQrResult);
+      await refreshIntents();
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : "Không tạo được VietQR");
     } finally {
@@ -199,36 +249,48 @@ export default function AutoLedgerTools({
     }
   }
 
-  async function recordVietQrPaid() {
-    if (!vqrResult || vqrResult.amount_vnd <= 0) {
-      setErr("Nhập số tiền bán trước khi ghi sổ nhanh.");
-      return;
-    }
+  async function confirmVietQrIntent(code: string) {
     setBusy(true);
     setErr(null);
     try {
-      const res = await apiFetch("/api/trace/ledger/entries", {
+      const res = await apiFetch(`/api/trace/ledger/vietqr/intents/${encodeURIComponent(code)}/confirm`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entry_type: "income",
-          profile: profileKey,
-          product_code: vqrProduct || undefined,
-          channel: "tai-xuong",
-          amount_vnd: vqrResult.amount_vnd,
-          paid_amount_vnd: vqrResult.amount_vnd,
-          payment_method: "bank_transfer",
-          note: `VietQR tại xưởng (${vqrResult.reconcile_code})${vqrNote ? ` · ${vqrNote}` : ""}`,
-        }),
       });
       const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? "Không ghi được sổ");
-      setVqrResult(null);
-      setVqrAmount("");
-      setVqrNote("");
-      await onCommitted("Đã ghi nhận khoản thu VietQR tại xưởng vào Sổ doanh thu S1a-HKD.");
+      if (!res.ok) throw new Error(j.error ?? "Không xác nhận được giao dịch VietQR");
+      if (vqrResult?.reconcile_code === code) {
+        setVqrResult(null);
+        setVqrAmount("");
+        setVqrNote("");
+      }
+      await refreshIntents();
+      await onCommitted(
+        j.already_paid
+          ? `Giao dịch ${code} đã được hệ thống VietQR tự động ghi nhận trước đó (không ghi trùng).`
+          : `Đã ghi nhận khoản thu VietQR (${code}) vào Sổ doanh thu S1a-HKD.`,
+      );
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Lỗi ghi sổ VietQR");
+      setErr(e instanceof Error ? e.message : "Lỗi xác nhận VietQR");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelVietQrIntent(code: string) {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await apiFetch(`/api/trace/ledger/vietqr/intents/${encodeURIComponent(code)}/cancel`, {
+        method: "POST",
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Không hủy được phiên VietQR");
+      if (vqrResult?.reconcile_code === code) {
+        setVqrResult((cur) => (cur ? { ...cur, status: "cancelled" } : cur));
+      }
+      await refreshIntents();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Lỗi hủy phiên VietQR");
     } finally {
       setBusy(false);
     }
@@ -529,74 +591,162 @@ export default function AutoLedgerTools({
       )}
 
       {toolTab === "vietqr" && (
-        <div className="grid gap-5 md:grid-cols-[1.2fr_1fr]">
-          <form onSubmit={generateVietQr} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs">
-                <span className="mb-1 block text-stone-600">Ngân hàng nhận tiền</span>
-                <select value={bankBin} onChange={(e) => setBankBin(e.target.value)} className={inputCls}>
-                  {banks.map((b) => (
-                    <option key={b.bin} value={b.bin}>
-                      {b.code} · {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-xs">
-                <span className="mb-1 block text-stone-600">Số tài khoản *</span>
-                <input value={accountNo} onChange={(e) => setAccountNo(e.target.value)} required className={inputCls} />
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block text-xs">
-                <span className="mb-1 block text-stone-600">Gắn lô</span>
-                <select value={vqrProduct} onChange={(e) => setVqrProduct(e.target.value)} className={inputCls}>
-                  <option value="">-- Tác phẩm lẻ --</option>
-                  {products.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.code}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-xs">
-                <span className="mb-1 block text-stone-600">Giá tác phẩm (đ) *</span>
-                <input type="number" min={1000} value={vqrAmount} onChange={(e) => setVqrAmount(e.target.value)} required className={inputCls} />
-              </label>
-              <label className="block text-xs">
-                <span className="mb-1 block text-stone-600">Ghi chú ngắn</span>
-                <input value={vqrNote} onChange={(e) => setVqrNote(e.target.value)} maxLength={30} className={inputCls} />
-              </label>
-            </div>
-            <button type="submit" disabled={busy} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-              Tạo mã thu tiền
-            </button>
-          </form>
-
-          <div className="flex flex-col items-center justify-center rounded-xl border border-stone-200 bg-stone-50 p-4 text-center">
-            {vqrResult && vqrSvg ? (
-              <div className="space-y-2.5">
-                <svg viewBox={`0 0 ${vqrSvg.size} ${vqrSvg.size}`} className="mx-auto h-40 w-40 rounded-lg border border-stone-200 bg-white" shapeRendering="crispEdges">
-                  <rect width="100%" height="100%" fill="#fff" />
-                  <path d={vqrSvg.d} fill="#000" />
-                </svg>
-                <div className="text-xs">
-                  <p className="font-bold text-stone-900">{fmtVnd(vqrResult.amount_vnd)}</p>
-                  <p className="text-stone-600">Nội dung CK: <code className="font-mono font-semibold text-brand-700">{vqrResult.add_info}</code></p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void recordVietQrPaid()}
-                  className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                >
-                  Khách đã chuyển khoản
-                </button>
+        <div className="space-y-4">
+          <div className="grid gap-5 md:grid-cols-[1.2fr_1fr]">
+            <form onSubmit={generateVietQr} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs">
+                  <span className="mb-1 block text-stone-600">Ngân hàng nhận tiền</span>
+                  <select value={bankBin} onChange={(e) => setBankBin(e.target.value)} className={inputCls}>
+                    {banks.map((b) => (
+                      <option key={b.bin} value={b.bin}>
+                        {b.code} · {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs">
+                  <span className="mb-1 block text-stone-600">Số tài khoản *</span>
+                  <input value={accountNo} onChange={(e) => setAccountNo(e.target.value)} required className={inputCls} />
+                </label>
               </div>
-            ) : (
-              <p className="text-xs text-stone-500">Mã thu tiền sẽ hiện ở đây để khách quét.</p>
-            )}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block text-xs">
+                  <span className="mb-1 block text-stone-600">Gắn lô</span>
+                  <select value={vqrProduct} onChange={(e) => setVqrProduct(e.target.value)} className={inputCls}>
+                    <option value="">-- Tác phẩm lẻ --</option>
+                    {products.map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {p.code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs">
+                  <span className="mb-1 block text-stone-600">Giá tác phẩm (đ) *</span>
+                  <input type="number" min={1000} value={vqrAmount} onChange={(e) => setVqrAmount(e.target.value)} required className={inputCls} />
+                </label>
+                <label className="block text-xs">
+                  <span className="mb-1 block text-stone-600">Ghi chú ngắn</span>
+                  <input value={vqrNote} onChange={(e) => setVqrNote(e.target.value)} maxLength={30} className={inputCls} />
+                </label>
+              </div>
+              <button type="submit" disabled={busy} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+                Tạo mã thu tiền
+              </button>
+              <p className="text-[11px] text-stone-500">
+                Chỉ quét mã chưa chuyển khoản sẽ không làm tăng doanh thu. Tiền chỉ vào sổ khi ngân hàng gửi callback hoặc bạn bấm xác nhận.
+              </p>
+            </form>
+
+            <div className="flex flex-col items-center justify-center rounded-xl border border-stone-200 bg-stone-50 p-4 text-center">
+              {vqrResult && vqrSvg ? (
+                <div className="space-y-2.5">
+                  <span
+                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      vqrResult.status === "paid"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : vqrResult.status === "cancelled" || vqrResult.status === "expired"
+                          ? "bg-stone-200 text-stone-700"
+                          : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {vqrResult.status === "paid"
+                      ? "Đã nhận tiền"
+                      : vqrResult.status === "partial"
+                        ? "Đã nhận một phần"
+                        : vqrResult.status === "cancelled"
+                          ? "Đã hủy — chưa ghi doanh thu"
+                          : vqrResult.status === "expired"
+                            ? "Hết hạn chờ"
+                            : `Đang chờ chuyển khoản${vqrResult.expires_at ? ` · đến ${new Date(vqrResult.expires_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : ""}`}
+                  </span>
+                  <svg viewBox={`0 0 ${vqrSvg.size} ${vqrSvg.size}`} className="mx-auto h-40 w-40 rounded-lg border border-stone-200 bg-white" shapeRendering="crispEdges">
+                    <rect width="100%" height="100%" fill="#fff" />
+                    <path d={vqrSvg.d} fill="#000" />
+                  </svg>
+                  <div className="text-xs">
+                    <p className="font-bold text-stone-900">{fmtVnd(vqrResult.amount_vnd)}</p>
+                    <p className="text-stone-600">Nội dung CK: <code className="font-mono font-semibold text-brand-700">{vqrResult.add_info}</code></p>
+                  </div>
+                  {(vqrResult.status === "pending" || vqrResult.status === "partial" || vqrResult.status === "expired" || !vqrResult.status) && (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void confirmVietQrIntent(vqrResult.reconcile_code)}
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        Xác nhận đã nhận tiền
+                      </button>
+                      {vqrResult.status !== "partial" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void cancelVietQrIntent(vqrResult.reconcile_code)}
+                          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                        >
+                          Hủy mã
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-stone-500">Mã thu tiền sẽ hiện ở đây để khách quét.</p>
+              )}
+            </div>
           </div>
+
+          {vqrIntents.length > 0 && (
+            <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+              <p className="mb-2 text-xs font-semibold text-stone-700">Phiên thu VietQR gần đây</p>
+              <div className="space-y-1.5">
+                {vqrIntents.slice(0, 6).map((it) => {
+                  const statusLabel: Record<VietQrIntentStatus, { text: string; cls: string }> = {
+                    pending: { text: "Chờ CK", cls: "bg-amber-100 text-amber-800" },
+                    partial: { text: "Trả 1 phần", cls: "bg-sky-100 text-sky-800" },
+                    paid: { text: "Đã nhận", cls: "bg-emerald-100 text-emerald-800" },
+                    expired: { text: "Hết hạn", cls: "bg-stone-200 text-stone-700" },
+                    cancelled: { text: "Đã hủy", cls: "bg-stone-200 text-stone-600" },
+                  };
+                  const st = statusLabel[it.status];
+                  return (
+                    <div key={it.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-stone-800">{it.reconcile_code}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${st.cls}`}>{st.text}</span>
+                        <span className="font-semibold text-stone-900">{fmtVnd(it.amount_vnd)}</span>
+                        {it.product_code && <span className="text-stone-500">· {it.product_code}</span>}
+                      </div>
+                      {(it.status === "pending" || it.status === "partial" || it.status === "expired") && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void confirmVietQrIntent(it.reconcile_code)}
+                            className="rounded border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            Xác nhận nhận tiền
+                          </button>
+                          {it.status === "pending" && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void cancelVietQrIntent(it.reconcile_code)}
+                              className="rounded border border-stone-300 px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100 disabled:opacity-50"
+                            >
+                              Hủy
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

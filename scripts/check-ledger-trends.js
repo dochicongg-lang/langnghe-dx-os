@@ -101,6 +101,15 @@ async function req(tok, method, path, body) {
   const paid = await req(hoa, "PATCH", `/api/trace/v1/ledger/entries/${inc.json.entry.id}`, { paid_amount_vnd: 2_000_000 });
   assert.equal(paid.status, 200);
   assert.equal(paid.json.entry.paid_amount_vnd, 2_000_000);
+  const badRange = await req(hoa, "GET", "/api/trace/v1/ledger/summary?from=2026-12-10&to=2026-12-01");
+  assert.equal(badRange.status, 400, "khoảng ngày ngược from > to phải trả 400");
+  const sumCheck = await req(hoa, "GET", "/api/trace/v1/ledger/summary?limit=3");
+  assert.equal(sumCheck.status, 200);
+  for (const bp of sumCheck.json.summary.by_product ?? []) {
+    assert.equal(typeof bp.received_vnd, "number");
+    assert.equal(typeof bp.paid_vnd, "number");
+    assert.equal(bp.net_cashflow_vnd, bp.received_vnd - bp.paid_vnd, `lô ${bp.product_code} phải khớp dòng tiền thực`);
+  }
   console.log("✔ 1. Chủ thể gom tạo thu/chi, nhận cảnh báo >=5tr tiền mặt và thu đủ công nợ");
 
   // 2. Xuất sổ S1a-HKD PDF và kiểm tra SHA-256
@@ -203,6 +212,8 @@ async function req(tok, method, path, body) {
   assert.equal(trHoa.json.coop, "htx-demo");
   assert.ok(trHoa.json.items.length >= 1, "phải có danh mục thịnh hành trong htx-demo");
   assert.ok(!trHoa.json.items.some((x) => x.category === "Tượng gốm đặt riêng"), "nhóm k=1 phải bị ẩn bởi k-anonymity");
+  assert.equal(trHoa.json.suppressed_categories, undefined, "không lộ danh sách nhóm bị ẩn dưới ngưỡng k");
+  assert.ok(!JSON.stringify(trHoa.json).includes("Tượng gốm đặt riêng"), "không rò tên danh mục k=1 ra JSON phản hồi");
   assert.ok(trHoa.json.suppressed_count >= 1, "phải báo có nhóm bị ẩn dưới ngưỡng k");
 
   const trCross = await req(tuan, "GET", "/api/trace/v1/intelligence/trends?coop=htx-lua");

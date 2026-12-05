@@ -12,8 +12,9 @@ const fs = require("fs");
 const zlib = require("zlib");
 const { execFileSync } = require("child_process");
 const env = Object.fromEntries(fs.readFileSync(".env", "utf8").split(/\r?\n/).map((l) => l.match(/^([A-Za-z_]\w*)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
-const GW = `http://localhost:${env.APISIX_GATEWAY_PORT ?? 9080}`;
-const KC = `http://localhost:8080/realms/${env.KEYCLOAK_REALM ?? "dxos"}/protocol/openid-connect/token`;
+const GW = process.env.DXOS_GATEWAY_URL || `http://localhost:${env.APISIX_GATEWAY_PORT ?? 9080}`;
+const KC = process.env.DXOS_KC_TOKEN_URL || `http://localhost:8080/realms/${env.KEYCLOAK_REALM ?? "dxos"}/protocol/openid-connect/token`;
+const PG_CONTAINER = process.env.DXOS_PG_CONTAINER || "dxos-postgres";
 
 const token = async (user) => {
   const r = await fetch(KC, { method: "POST", body: new URLSearchParams({ grant_type: "password", client_id: env.KEYCLOAK_CLIENT_ID, client_secret: env.KEYCLOAK_CLIENT_SECRET, username: user, password: demoPassword(user, env) }) });
@@ -40,7 +41,7 @@ const log = (m) => console.log(m);
 
 /** Chạy một câu SQL trên CSDL truy xuất (dữ liệu mẫu). */
 function sql(q) {
-  return execFileSync("docker", ["exec", "dxos-postgres", "psql", "-U", env.POSTGRES_USER ?? "postgres", "-d", env.TRACE_DB ?? "traceability", "-tAc", q], { stdio: "pipe" }).toString().trim();
+  return execFileSync("docker", ["exec", PG_CONTAINER, "psql", "-U", env.POSTGRES_USER ?? "postgres", "-d", env.TRACE_DB ?? "traceability", "-tAc", q], { stdio: "pipe" }).toString().trim();
 }
 
 /**
@@ -60,9 +61,9 @@ function alignEvents(code) {
 
 /** Đặt mốc thời gian của công đoạn nung có cảm biến ngay sau công đoạn nung cũ (dữ liệu mẫu), để dòng thời gian đúng thứ tự trên trang công khai. */
 function orderKilnEvent(code) {
-  const sql = `UPDATE trace_events SET created_at = (SELECT created_at FROM trace_events o WHERE o.product_id = trace_events.product_id AND o.stage = 'nung-hoan-thien' AND o.iot IS NULL ORDER BY o.id LIMIT 1) + interval '12 hours' WHERE iot IS NOT NULL AND product_id = (SELECT id FROM products WHERE code = '${code}') AND EXISTS (SELECT 1 FROM trace_events o WHERE o.product_id = trace_events.product_id AND o.stage = 'nung-hoan-thien' AND o.iot IS NULL)`;
+  const q = `UPDATE trace_events SET created_at = (SELECT created_at FROM trace_events o WHERE o.product_id = trace_events.product_id AND o.stage = 'nung-hoan-thien' AND o.iot IS NULL ORDER BY o.id LIMIT 1) + interval '12 hours' WHERE iot IS NOT NULL AND product_id = (SELECT id FROM products WHERE code = '${code}') AND EXISTS (SELECT 1 FROM trace_events o WHERE o.product_id = trace_events.product_id AND o.stage = 'nung-hoan-thien' AND o.iot IS NULL)`;
   try {
-    execFileSync("docker", ["exec", "dxos-postgres", "psql", "-U", env.POSTGRES_USER ?? "postgres", "-d", env.TRACE_DB ?? "traceability", "-tAc", sql], { stdio: "pipe" });
+    sql(q);
   } catch (e) {
     log(`  (không chỉnh được thứ tự thời gian của ${code}: ${String(e.message).slice(0, 80)})`);
   }

@@ -366,7 +366,8 @@ async function runLakeExport(triggeredBy) {
   if (!lakeS3) throw new HttpError(503, "Chưa cấu hình kho hồ dữ liệu (LAKE_S3_ACCESS_KEY / DOCS_S3_ACCESS_KEY)");
   try {
     return await lake.exportAll(
-      { pool, s3: lakeS3, kiln: { analyze: kiln.analyze, pickProfile: kiln.pickProfile, config: KILN }, readArchive: (id) => lifecycle.readRun(pool, docsS3, id) },
+      { pool, s3: lakeS3, kiln: { analyze: kiln.analyze, pickProfile: kiln.pickProfile, config: KILN },
+        readArchive: (id) => lifecycle.readRun(pool, docsS3, id), marketMinProducers: ledger.getProfile(LEDGER).privacy?.trendMinProducers },
       triggeredBy,
     );
   } catch (e) {
@@ -442,7 +443,15 @@ const routers = [
   createIotRoutes({ access, ACCESS, devices, devicesForUser, SECTORS, KILN, kiln, s3, readLatestReadings, iotDayCache }),
   createProductRoutes({ getPool, access, ACCESS, requirePermission, sectors, SECTORS, kiln, KILN, ocop, OCOP, overview, devices, s3, IotError, parseWindow, buildEvidence, gs1, getScanAlerts: () => scanAlerts }),
   createOcopRoutes({ getPool, access, ACCESS, requirePermission, ocop, OCOP, flowable, docsS3, attachments, scanner, scanRequired: SCAN_REQUIRED, pdf }),
-  createLedgerRoutes({ getPool, access, ACCESS, requirePermission, ledger, ledgerImport, vietqr, LEDGER, sectors, SECTORS, kiln, KILN, ocop, OCOP, attachments, docsS3, scanner, scanRequired: SCAN_REQUIRED }),
+  createLedgerRoutes({
+    getPool, access, ACCESS, requirePermission, ledger, ledgerImport, vietqr, LEDGER, sectors, SECTORS, kiln, KILN, ocop, OCOP, attachments, docsS3, scanner, scanRequired: SCAN_REQUIRED,
+    vietqrCallback: {
+      user: process.env.VIETQR_CALLBACK_USER ?? "",
+      pass: process.env.VIETQR_CALLBACK_PASS ?? "",
+      secret: process.env.VIETQR_WEBHOOK_SECRET ?? "",
+      intentTtlMinutes: Number(process.env.VIETQR_INTENT_TTL_MINUTES || 15),
+    },
+  }),
   createTrendRoutes({ getPool, access, ACCESS, trends, ledger, LEDGER, SECTORS }),
   handleAlerts,
   createLakeRoutes({ getPool, access, ACCESS, requirePermission, lake, getLakeS3: () => lakeS3, runLakeExport }),

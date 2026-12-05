@@ -33,8 +33,10 @@ const TRUST_BADGE_JS = `/* SPDX-License-Identifier: Apache-2.0 */
   if (customElements.get("dxos-trust-badge")) return;
   class DxosTrustBadge extends HTMLElement {
     connectedCallback() {
-      const code = (this.getAttribute("code") || "").trim();
-      const base = (this.getAttribute("api-base") || "").replace(/\\/+$/, "");
+      var esc = function(s){ return String(s || "").replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+      var code = (this.getAttribute("code") || "").trim();
+      var rawBase = (this.getAttribute("api-base") || "").trim().replace(/\\/+$/, "");
+      var base = (!rawBase || /^https?:\\/\\//i.test(rawBase)) ? rawBase : "";
       const inline = this.hasAttribute("inline");
       const root = this.attachShadow({ mode: "open" });
       if (!code) { root.innerHTML = "<p>Thiếu mã sản phẩm</p>"; return; }
@@ -48,7 +50,7 @@ const TRUST_BADGE_JS = `/* SPDX-License-Identifier: Apache-2.0 */
           var v = fire && fire.insight ? fire.insight.verdict : "none";
           var vText = v === "ok" ? "Đạt chuẩn cảm biến IoT" : v === "warn" ? "Cần xem lại số liệu" : v === "alert" ? "Cảnh báo bất thường" : "Chưa có dữ liệu IoT";
           var vBg = v === "ok" ? "#ecfdf5;color:#065f46" : v === "warn" ? "#fffbeb;color:#92400e" : v === "alert" ? "#fef2f2;color:#991b1b" : "#f5f5f4;color:#44403c";
-          var esc = function(s){ return String(s || "").replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+          var epcisUrl = p.gs1 && typeof p.gs1.epcis_url === "string" && /^(https?:\\/\\/|\\/)/i.test(p.gs1.epcis_url) ? p.gs1.epcis_url : "";
           var boxStyle = inline
             ? "font-family:system-ui,sans-serif;border-top:1px solid #e7e5e4;padding-top:12px;color:#1c1917;line-height:1.45"
             : "font-family:system-ui,sans-serif;border:1px solid #d6d3d1;border-radius:12px;padding:14px;background:#fff;color:#1c1917;line-height:1.45";
@@ -65,13 +67,13 @@ const TRUST_BADGE_JS = `/* SPDX-License-Identifier: Apache-2.0 */
                 (ocop ? '<span style="font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:#fef3c7;color:#92400e">★ OCOP ' + esc(ocop.stars) + ' sao</span>' : '') +
               '</div>' +
               '<div style="display:flex;gap:10px;font-size:12px">' +
-                '<a href="' + base + '/verify/' + encodeURIComponent(p.code || code) + '" target="_blank" style="color:#c04a1f;font-weight:600;text-decoration:none">Xem truy xuất →</a>' +
-                (p.gs1 && p.gs1.epcis_url ? '<a href="' + esc(p.gs1.epcis_url) + '" target="_blank" style="color:#57534e;text-decoration:none">EPCIS JSON-LD</a>' : '') +
+                '<a href="' + esc(base) + '/verify/' + encodeURIComponent(p.code || code) + '" target="_blank" rel="noopener noreferrer" style="color:#c04a1f;font-weight:600;text-decoration:none">Xem truy xuất →</a>' +
+                (epcisUrl ? '<a href="' + esc(epcisUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#57534e;text-decoration:none">EPCIS JSON-LD</a>' : '') +
               '</div>' +
             '</div>';
         })
         .catch(function(){
-          root.innerHTML = '<div style="font-family:system-ui,sans-serif;border:1px solid #fecaca;border-radius:12px;padding:12px;background:#fef2f2;font-size:12px;color:#991b1b">Không xác thực được mã ' + code + '</div>';
+          root.innerHTML = '<div style="font-family:system-ui,sans-serif;border:1px solid #fecaca;border-radius:12px;padding:12px;background:#fef2f2;font-size:12px;color:#991b1b">Không xác thực được mã ' + esc(code) + '</div>';
         });
     }
   }
@@ -185,6 +187,8 @@ function createConfigRoutes(ctx) {
       const user = getUser(req);
       if (!access.canApi(ACCESS, user.roles)) throw new HttpError(403, "Vai trò của bạn không dùng được API này");
       const body = await readJson(req);
+      const question = typeof body?.question === "string" ? body.question.slice(0, 500) : "";
+      const history = Array.isArray(body?.history) ? body.history.slice(-6) : [];
       const { persona, roleLabel } = assistant.resolvePersona(access, ACCESS, user);
       let liveData = null;
       if (assistantContext) {
@@ -200,8 +204,8 @@ function createConfigRoutes(ctx) {
         indexes: ASSISTANT_INDEXES,
         persona,
         roleLabel,
-        question: body?.question,
-        history: body?.history,
+        question,
+        history,
         liveData,
         ...ollama,
       });
@@ -211,10 +215,13 @@ function createConfigRoutes(ctx) {
 
     if (parts[0] === "public" && parts[1] === "assistant" && parts[2] === "ask" && parts.length === 3 && m === "POST") {
       const body = await readJson(req);
+      const question = typeof body?.question === "string" ? body.question.slice(0, 500) : "";
+      const history = Array.isArray(body?.history) ? body.history.slice(-6) : [];
+      const productCode = typeof body?.productCode === "string" ? body.productCode.trim().slice(0, 64) : "";
       let liveData = { product: null };
-      if (assistantContext && body?.productCode) {
+      if (assistantContext && productCode) {
         try {
-          liveData = await assistantContext.loadBuyerContext(body.productCode);
+          liveData = await assistantContext.loadBuyerContext(productCode);
         } catch (e) {
           console.error("[trace-api] lỗi nạp ngữ cảnh người mua:", e.message);
         }
@@ -223,8 +230,8 @@ function createConfigRoutes(ctx) {
         indexes: ASSISTANT_INDEXES,
         persona: "buyer",
         roleLabel: "Người mua",
-        question: body?.question,
-        history: body?.history,
+        question,
+        history,
         liveData,
         ...ollama,
       });
