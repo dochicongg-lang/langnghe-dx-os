@@ -33,8 +33,8 @@ function createLakeRoutes(ctx) {
       try {
         r = await lake.runAnalytics(getPool(), lakeS3, parts[2], filters);
       } catch (e) {
-        console.error("[trace-api] lỗi truy vấn hồ dữ liệu:", e.message);
-        throw new HttpError(502, "Không truy vấn được hồ dữ liệu");
+        console.error("[trace-api] lỗi truy vấn kho dữ liệu phân tích:", e.message);
+        throw new HttpError(502, "Không truy vấn được kho dữ liệu phân tích");
       }
       if (!r) throw new HttpError(404, "Không có truy vấn phân tích này");
       send(res, 200, r);

@@ -61,7 +61,7 @@ export default function PlatformPage() {
     {
       letter: "D",
       title: "Data: dữ liệu và truy xuất",
-      common: "Mỗi sản phẩm có hành trình bảy công đoạn, lưu bền vững kèm sổ thu chi xưởng (S1a/S3-HKD) và hồ dữ liệu Parquet ẩn danh theo tuần cho phân tích thị trường. Người mua quét mã QR là xem được. Điểm khác giữa các ngành nằm ở chuỗi công đoạn:",
+      common: "Mỗi sản phẩm có hành trình bảy công đoạn, lưu bền vững kèm sổ thu chi xưởng (S1a/S3-HKD) và kho dữ liệu phân tích ẩn danh theo tuần cho phân tích thị trường. Người mua quét mã QR là xem được. Điểm khác giữa các ngành nằm ở chuỗi công đoạn:",
       a: primary ? <Chain sector={primary} /> : null,
       b: secondary ? <Chain sector={secondary} /> : null,
       link: { href: "/trace", label: "Xem sản phẩm theo ngành" },

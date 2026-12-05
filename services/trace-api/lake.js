@@ -192,7 +192,7 @@ const DATASETS = {
     },
   },
   application_history: {
-    title: "Lịch sử xử lý hồ sơ (nóng và lạnh)",
+    title: "Lịch sử xử lý hồ sơ",
     partitionDateField: "created_at",
     partitionCoopField: "coop",
     columns: [
@@ -248,7 +248,7 @@ const DATASETS = {
     },
   },
   audit_events: {
-    title: "Nhật ký kiểm toán (đã bỏ nội dung nhạy cảm)",
+    title: "Nhật ký kiểm toán",
     partitionDateField: "ts",
     partitionCoopField: null,
     columns: [
@@ -261,7 +261,7 @@ const DATASETS = {
     },
   },
   market_sales_weekly: {
-    title: "Tổng hợp bán hàng theo tuần (đã ẩn danh chủ thể)",
+    title: "Tổng hợp bán hàng theo tuần",
     partitionDateField: "week_start",
     partitionCoopField: "coop",
     columns: [
@@ -292,7 +292,7 @@ const DATASETS = {
     },
   },
   qr_engagement_weekly: {
-    title: "Lượt quét QR và xem danh bạ theo tuần (ẩn danh)",
+    title: "Lượt quét QR và xem danh bạ theo tuần",
     partitionDateField: "week_start",
     partitionCoopField: "coop",
     columns: [
@@ -329,7 +329,7 @@ const ANALYTICS = {
   "audit-by-status": { dataset: "audit_events", title: "Yêu cầu API theo nhóm mã trạng thái", sql: "SELECT (status // 100) * 100 AS status_class, count(*) AS n, round(avg(latency_ms), 1) AS avg_latency_ms FROM {FILE} GROUP BY 1 ORDER BY 1" },
   "market-by-channel": {
     dataset: "market_sales_weekly",
-    title: "Doanh thu và sản lượng thị trường theo kênh bán (ẩn danh)",
+    title: "Doanh thu và sản lượng thị trường theo kênh bán",
     sql: "SELECT channel, sum(units_sold) AS units_sold, sum(revenue_vnd) AS revenue_vnd FROM {FILE} WHERE revenue_vnd > 0 GROUP BY channel ORDER BY revenue_vnd DESC",
   },
   "qr-engagement-by-sector": {
