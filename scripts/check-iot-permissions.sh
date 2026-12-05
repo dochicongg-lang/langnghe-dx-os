@@ -114,8 +114,8 @@ check "viewer không đọc được người dùng Flowable"       ok test "$(c
 check "editor cũng không vào được tuyến quản trị Flowable" ok test "$(code -H "Authorization: Bearer $EDITOR_JWT" "$GW/api/workflow/management/engine")" = 403
 check "thiết bị gọi workflow bị chặn"    ok   test "$(code -H "Authorization: Bearer $DEVICE_JWT" "$GW/api/workflow/repository/process-definitions")" != 200
 
-echo "== Vai trò nghiệp vụ và sở hữu (persona hoa=producer, tuan=coop-officer, ocop=ocop-officer; cùng HTX htx-demo) =="
-HOA_JWT=$(pw_token gom); TUAN_JWT=$(pw_token htx); OCOP_JWT=$(pw_token ocop)
+echo "== Vai trò nghiệp vụ và sở hữu (persona gom=producer, htxgom=coop-officer, ocop=ocop-officer; cùng HTX htx-demo) =="
+HOA_JWT=$(pw_token gom); TUAN_JWT=$(pw_token htxgom); OCOP_JWT=$(pw_token ocop)
 [ -n "$HOA_JWT" ] && [ -n "$TUAN_JWT" ] && [ -n "$OCOP_JWT" ] || { echo "Không lấy được token persona. Kiểm tra mật khẩu demo và trạng thái OTP."; exit 2; }
 . scripts/lib-keycloak.sh; kc_login >/dev/null 2>&1
 check "đăng nhập bằng trình duyệt của coop-officer bắt buộc OTP (luồng browser-role-otp)" ok test "$(kc get realms/$KEYCLOAK_REALM --fields browserFlow --format csv --noquotes | tr -d '\r')" = browser-role-otp

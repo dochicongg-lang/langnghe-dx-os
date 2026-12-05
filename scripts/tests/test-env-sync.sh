@@ -41,7 +41,8 @@ ok "idempotent: lần hai không thêm gì" '[ -z "$ADDED" ]'
 sync_env .env.example "$T/real" >/dev/null
 ok ".env.example thật: không còn mật khẩu mẫu change_me" '! grep -q change_me "$T/real"'
 ok ".env.example thật: có KEYCLOAK_IOT_CLIENT_SECRET ngẫu nhiên" 'grep -qE "^KEYCLOAK_IOT_CLIENT_SECRET=[0-9a-f]{48}$" "$T/real"'
-ok ".env.example thật: 7 mật khẩu demo ngẫu nhiên và khác nhau" '[ "$(sed -nE "s/^DXOS_DEMO_[A-Z_]+_PASSWORD=([0-9a-f]{48})$/\1/p" "$T/real" | sort -u | wc -l)" = 7 ]'
+ok ".env.example thật: 5 mật khẩu quản trị/cán bộ demo ngẫu nhiên và khác nhau" '[ "$(sed -nE "s/^DXOS_DEMO_(ADMIN|HTXGOM|HTXLUA|OCOP|VIEWER)_PASSWORD=([0-9a-f]{48})$/\2/p" "$T/real" | sort -u | wc -l)" = 5 ]'
+ok ".env.example thật: gom và lua giữ mật khẩu demo đơn giản giống username" 'grep -qx "DXOS_DEMO_GOM_PASSWORD=gom" "$T/real" && grep -qx "DXOS_DEMO_LUA_PASSWORD=lua" "$T/real"'
 
 [ "$FAIL" = 0 ] && echo "TẤT CẢ ĐẠT" || echo "CÓ MỤC KHÔNG ĐẠT"
 exit "$FAIL"

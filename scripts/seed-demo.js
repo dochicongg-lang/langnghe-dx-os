@@ -114,7 +114,7 @@ const SAMPLES = [
 ];
 
 (async () => {
-  const [tester, hoa, tuan, ocop, lua] = await Promise.all(["admin", "gom", "htx", "ocop", "lua"].map(token));
+  const [tester, hoa, tuan, ocop, lua] = await Promise.all(["admin", "gom", "htxgom", "ocop", "lua"].map(token));
 
   // ---- Sản phẩm và mẻ nung có bằng chứng IoT ----
   for (const s of SAMPLES) {

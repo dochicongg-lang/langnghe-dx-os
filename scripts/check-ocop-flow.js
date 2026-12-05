@@ -50,7 +50,7 @@ const download = async (tok, code, id) => {
 const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers: { authorization: `Bearer ${tok}` } }).then((x) => x.json());
 
 (async () => {
-  const [hoa, tuan, ocop, viewer, tester] = await Promise.all(["gom", "htx", "ocop", "viewer", "admin"].map(token));
+  const [hoa, tuan, ocop, viewer, tester] = await Promise.all(["gom", "htxgom", "ocop", "viewer", "admin"].map(token));
   const DOCS = ["phieu-dang-ky", "bao-cao-tu-danh-gia", "giay-phep-kinh-doanh", "anh-san-pham", "san-pham-mau"];
   const base = { product_name: "Bình gốm men rạn (thử)", product_group: "thu-cong-my-nghe", description: "Hồ sơ thử", product_code: "GOM-BT-0001", self_score: { A: 30, B: 20, C: 25 } };
 
@@ -154,7 +154,7 @@ const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers
   ok(pub.ocop?.platform?.confirmed_at && /chưa phải giấy chứng nhận/.test(pub.ocop.platform.note), "công khai: xác nhận của nền tảng, ghi rõ chưa phải giấy chứng nhận OCOP");
   const { sector, ...publicDetails } = pub;
   ok(sector === "gom", "công khai: gom là mã ngành gốm của sản phẩm");
-  ok(!/"owner"|"actor"|owner_username|created_by|OCOP-\d{8}|:"gom"|:"htx"|:"ocop"/.test(JSON.stringify(publicDetails)), "công khai không lộ tên người dùng hay mã hồ sơ nội bộ");
+  ok(!/"owner"|"actor"|owner_username|created_by|OCOP-\d{8}|:"gom"|:"htxgom"|:"ocop"/.test(JSON.stringify(publicDetails)), "công khai không lộ tên người dùng hay mã hồ sơ nội bộ");
 
   // Flowable thật sự chạy hết quy trình (xác nhận từ phía Flowable, không chỉ từ cơ sở dữ liệu của ta)
   const fl = await flowableGet(tester, `history/historic-process-instances?businessKey=${code}`);
