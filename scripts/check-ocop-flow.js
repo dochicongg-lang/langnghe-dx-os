@@ -60,7 +60,7 @@ const flowableGet = (tok, path) => fetch(`${GW}/api/workflow/${path}`, { headers
   ok((pre.headers.get("access-control-allow-methods") ?? "").split(",").includes("PUT"), "CORS preflight cho phép PUT (giao diện lưu hồ sơ)");
   ok((await api(viewer, "GET", "/applications")).status === 403, "viewer (readonly) không xem được hồ sơ OCOP -> 403");
   const prof = await api(hoa, "GET", "/applications/profile");
-  ok(prof.status === 200 && prof.json.id === "hanoi-2026" && prof.json.verified === false, "profile Hà Nội, đánh dấu CHƯA đối chiếu văn bản gốc");
+  ok(prof.status === 200 && prof.json.id === "hanoi-2026" && prof.json.verified === true, "profile Hà Nội, đã đối chiếu khung QĐ 26/2026/QĐ-TTg & QĐ 3488/QĐ-UBND");
 
   // ---- Đường chính: nộp thiếu giấy -> bổ sung -> HTX yêu cầu sửa -> nộp lại -> đạt -> kết quả chính thức ----
   let r = await api(hoa, "POST", "/applications", { ...base, documents: ["phieu-dang-ky"] });
