@@ -394,7 +394,7 @@ async function buildLedgerSummaryPdf({
   }
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 40, bufferPages: true });
+    const doc = new PDFDocument({ size: "A4", margin: 40, bufferPages: true, pdfVersion: "1.4" });
     const chunks = [];
     doc.on("data", (c) => chunks.push(c));
     doc.on("error", reject);
