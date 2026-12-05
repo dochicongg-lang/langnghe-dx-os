@@ -118,6 +118,7 @@ function analyzeMarketTrends({
         weeklyExpense: new Array(weeks.length).fill(0),
         weeklyQr: new Array(weeks.length).fill(0),
         channelRevenue: new Map(),
+        channelRows: [],
       };
       catBuckets.set(k, b);
     }
@@ -146,13 +147,12 @@ function analyzeMarketTrends({
     if (r.producer_count) b.maxProducerCount = Math.max(b.maxProducerCount, Number(r.producer_count));
 
     if (r.channel && rev > 0) {
-      b.channelRevenue.set(r.channel, (b.channelRevenue.get(r.channel) ?? 0) + rev);
-      let ch = channelMap.get(r.channel);
-      if (!ch) channelMap.set(r.channel, (ch = { channel: r.channel, revenue_vnd: 0, units_sold: 0, recent_rev: 0, prev_rev: 0 }));
-      ch.revenue_vnd += rev;
-      ch.units_sold += units;
-      if (idx >= weeks.length - 4) ch.recent_rev += rev;
-      else if (idx >= weeks.length - 8) ch.prev_rev += rev;
+      const producers = Array.isArray(r.producers) ? r.producers : [];
+      const channel = b.channelRevenue.get(r.channel) ?? { revenue: 0, producers: new Set() };
+      channel.revenue += rev;
+      for (const producer of producers) channel.producers.add(producer);
+      b.channelRevenue.set(r.channel, channel);
+      b.channelRows.push({ channel: r.channel, rev, units, idx, producers });
     }
   }
 
@@ -169,7 +169,7 @@ function analyzeMarketTrends({
   }
 
   const eligible = [];
-  const suppressed = [];
+  let suppressed = 0;
 
   for (const b of catBuckets.values()) {
     const distinctProducers = Math.max(b.producers.size, b.maxProducerCount);
@@ -179,12 +179,7 @@ function analyzeMarketTrends({
     if (totalRevenue === 0 && totalQr === 0) continue;
 
     if (distinctProducers < minProducers) {
-      suppressed.push({
-        sector: b.sector,
-        category: b.category,
-        producer_count: distinctProducers,
-        reason: `Ẩn chi tiết vì có ${distinctProducers} chủ thể (< ngưỡng k=${minProducers} bảo vệ bí mật kinh doanh)`,
-      });
+      suppressed++;
       continue;
     }
 
@@ -246,9 +241,9 @@ function analyzeMarketTrends({
 
     let topChannel = null;
     let topChVal = -1;
-    for (const [chKey, chVal] of b.channelRevenue.entries()) {
-      if (chVal > topChVal) {
-        topChVal = chVal;
+    for (const [chKey, ch] of b.channelRevenue.entries()) {
+      if (ch.producers.size >= minProducers && ch.revenue > topChVal) {
+        topChVal = ch.revenue;
         topChannel = chKey;
       }
     }
@@ -277,17 +272,31 @@ function analyzeMarketTrends({
   }
 
   // Chuẩn hóa Z-score và tính TrendScore (0..100) + Breakdown giải thích được
-  const zSales = zScores(eligible.map((x) => x.decayedSales));
-  const zGrowth = zScores(eligible.map((x) => x.deseasonalizedGrowth));
-  const zQr = zScores(eligible.map((x) => x.decayedQr));
-  const zMargin = zScores(eligible.map((x) => x.marginRatio));
-  const medianUnits = median(eligible.map((x) => x.totalUnits));
+  const sectorGroups = new Map();
+  for (const item of eligible) {
+    const peers = sectorGroups.get(item.b.sector) ?? [];
+    peers.push(item);
+    sectorGroups.set(item.b.sector, peers);
+  }
 
-  const ranked = eligible.map((x, i) => {
-    const cSales = 0.35 * zSales[i];
-    const cGrowth = 0.30 * zGrowth[i];
-    const cQr = 0.25 * zQr[i];
-    const cMargin = 0.10 * zMargin[i];
+  const scores = new Map();
+  for (const peers of sectorGroups.values()) {
+    const sales = zScores(peers.map((x) => x.decayedSales));
+    const growth = zScores(peers.map((x) => x.deseasonalizedGrowth));
+    const qr = zScores(peers.map((x) => x.decayedQr));
+    const margin = zScores(peers.map((x) => x.marginRatio));
+    const medianUnits = median(peers.map((x) => x.totalUnits));
+    peers.forEach((item, i) => scores.set(item, {
+      zSales: sales[i], zGrowth: growth[i], zQr: qr[i], zMargin: margin[i], medianUnits,
+    }));
+  }
+
+  const ranked = eligible.map((x) => {
+    const { zSales, zGrowth, zQr, zMargin, medianUnits } = scores.get(x);
+    const cSales = 0.35 * zSales;
+    const cGrowth = 0.30 * zGrowth;
+    const cQr = 0.25 * zQr;
+    const cMargin = 0.10 * zMargin;
     const rawComposite = cSales + cGrowth + cQr + cMargin;
     // Quy về thang 0..100 mượt bằng hàm logistic
     const trendScore = Math.round((100 / (1 + Math.exp(-rawComposite))) * 10) / 10;
@@ -304,10 +313,10 @@ function analyzeMarketTrends({
     }
 
     // Phân rã đóng góp (%) để giải thích cho người dùng
-    const posSales = Math.max(0.05, 1 + zSales[i]);
-    const posGrowth = Math.max(0.05, 1 + zGrowth[i]);
-    const posQr = Math.max(0.05, 1 + zQr[i]);
-    const posMargin = Math.max(0.05, 1 + zMargin[i]);
+    const posSales = Math.max(0.05, 1 + zSales);
+    const posGrowth = Math.max(0.05, 1 + zGrowth);
+    const posQr = Math.max(0.05, 1 + zQr);
+    const posMargin = Math.max(0.05, 1 + zMargin);
     const sumPos = posSales + posGrowth + posQr + posMargin;
 
     return {
@@ -338,15 +347,37 @@ function analyzeMarketTrends({
 
   ranked.sort((a, b) => b.trend_score - a.trend_score || b.burst_z - a.burst_z);
 
-  const totalChannelRev = [...channelMap.values()].reduce((a, c) => a + c.revenue_vnd, 0);
-  const channels = [...channelMap.values()]
+  const channelWindow = Math.min(4, Math.floor(weeks.length / 2));
+  for (const { b } of eligible) {
+    for (const row of b.channelRows) {
+      let channel = channelMap.get(row.channel);
+      if (!channel) {
+        channel = { channel: row.channel, revenue_vnd: 0, units_sold: 0, producers: new Set(),
+          recent: { revenue: 0, producers: new Set() }, previous: { revenue: 0, producers: new Set() } };
+        channelMap.set(row.channel, channel);
+      }
+      const period = row.idx >= weeks.length - channelWindow ? channel.recent
+        : row.idx >= weeks.length - channelWindow * 2 ? channel.previous : null;
+      channel.revenue_vnd += row.rev;
+      channel.units_sold += row.units;
+      if (period) period.revenue += row.rev;
+      for (const producer of row.producers) {
+        channel.producers.add(producer);
+        period?.producers.add(producer);
+      }
+    }
+  }
+  const publicChannels = [...channelMap.values()].filter((channel) => channel.producers.size >= minProducers);
+  const totalChannelRev = publicChannels.reduce((a, c) => a + c.revenue_vnd, 0);
+  const channels = publicChannels
     .map((c) => ({
       channel: c.channel,
       label: ledgerProfile?.channels?.find((x) => x.key === c.channel)?.label ?? c.channel,
       revenue_vnd: c.revenue_vnd,
       units_sold: c.units_sold,
       share_pct: totalChannelRev > 0 ? Math.round((c.revenue_vnd / totalChannelRev) * 1000) / 10 : 0,
-      growth_pct: Math.round((((c.recent_rev + 1) / (c.prev_rev + 1)) - 1) * 1000) / 10,
+      growth_pct: c.previous.revenue > 0 && c.previous.producers.size >= minProducers && c.recent.producers.size >= minProducers
+        ? Math.round((c.recent.revenue / c.previous.revenue - 1) * 1000) / 10 : null,
     }))
     .sort((a, b) => b.revenue_vnd - a.revenue_vnd);
 
@@ -365,8 +396,7 @@ function analyzeMarketTrends({
     generated_at: new Date(now).toISOString(),
     window_weeks: weeks.length,
     k_anonymity_min: minProducers,
-    suppressed_count: suppressed.length,
-    suppressed_categories: suppressed,
+    suppressed_count: suppressed,
     items: ranked,
     channels,
     qr_conversion_gaps: qrConversionGaps,

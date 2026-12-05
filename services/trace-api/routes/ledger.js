@@ -73,7 +73,7 @@ function createLedgerRoutes(ctx) {
     return map;
   }
 
-  async function queryEntries(pool, user, scope, searchParams) {
+  async function queryEntries(pool, user, scope, searchParams, { paginate = true } = {}) {
     const conds = [];
     const params = [];
     if (scope !== "all") {
@@ -94,6 +94,9 @@ function createLedgerRoutes(ctx) {
 
     const from = searchParams.get("from")?.trim();
     const to = searchParams.get("to")?.trim();
+    if ((from && !ledger.isIsoDate(from)) || (to && !ledger.isIsoDate(to)) || (from && to && from > to)) {
+      throw new HttpError(400, "Khoảng ngày ghi sổ không hợp lệ");
+    }
     if (from && ledger.isIsoDate(from)) {
       params.push(from);
       conds.push(`l.occurred_on >= $${params.length}::date`);
@@ -125,8 +128,10 @@ function createLedgerRoutes(ctx) {
     }
 
     const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
-    const limit = Math.min(500, Math.max(1, Number(searchParams.get("limit") ?? 200) || 200));
-    params.push(limit);
+    if (paginate) {
+      const limit = Math.min(500, Math.max(1, Math.trunc(Number(searchParams.get("limit") ?? 200) || 200)));
+      params.push(limit);
+    }
     const { rows } = await pool.query(
       `SELECT l.id, l.owner_username, c.code AS coop, l.sector, l.entry_type, l.book_code,
               l.product_code, l.product_category, l.category_key, l.channel, l.counterparty_name,
@@ -136,7 +141,7 @@ function createLedgerRoutes(ctx) {
               l.note, l.source_kind, l.reconcile_code, l.invoice_meta, l.voided_at, l.created_at, l.updated_at
        FROM ledger_entries l LEFT JOIN cooperatives c ON c.id = l.coop_id
        ${where}
-       ORDER BY l.occurred_on DESC, l.id DESC LIMIT $${params.length}`,
+       ORDER BY l.occurred_on DESC, l.id DESC${paginate ? ` LIMIT $${params.length}` : ""}`,
       params,
     );
     return rows.map((r) => ({
@@ -147,19 +152,24 @@ function createLedgerRoutes(ctx) {
     }));
   }
 
-  async function queryAnnualIncomeVnd(pool, user, scope, explicitOwner = null) {
+  async function queryAnnualIncomeVnd(pool, user, scope, searchParams) {
     const year = new Date().toISOString().slice(0, 4);
-    const params = [`${year}-01-01`];
-    let ownerClause = "";
-    const targetOwner = scope !== "all" ? user.name : explicitOwner;
+    const params = [`${year}-01-01`, `${Number(year) + 1}-01-01`];
+    const filters = [];
+    const targetOwner = scope !== "all" ? user.name : searchParams.get("owner")?.trim();
     if (targetOwner) {
       params.push(targetOwner);
-      ownerClause = ` AND owner_username = $${params.length}`;
+      filters.push(` AND l.owner_username = $${params.length}`);
+    }
+    const coop = scope === "all" ? searchParams.get("coop")?.trim() : "";
+    if (coop) {
+      params.push(coop);
+      filters.push(` AND c.code = $${params.length}`);
     }
     const { rows } = await pool.query(
-      `SELECT COALESCE(SUM(amount_vnd), 0)::bigint AS total
-       FROM ledger_entries
-       WHERE voided_at IS NULL AND entry_type = 'income' AND occurred_on >= $1::date${ownerClause}`,
+      `SELECT COALESCE(SUM(l.amount_vnd), 0)::bigint AS total
+       FROM ledger_entries l LEFT JOIN cooperatives c ON c.id = l.coop_id
+       WHERE l.voided_at IS NULL AND l.entry_type = 'income' AND l.occurred_on >= $1::date AND l.occurred_on < $2::date${filters.join("")}`,
       params,
     );
     return Number(rows[0]?.total ?? 0);
@@ -334,9 +344,9 @@ function createLedgerRoutes(ctx) {
 
     if (parts.length === 2 && parts[1] === "summary" && m === "GET") {
       const scope = assertLedgerScope(user, "ledger.read");
-      const entries = await queryEntries(pool, user, scope, url.searchParams);
+      const entries = await queryEntries(pool, user, scope, url.searchParams, { paginate: false });
       const kilnByProduct = await loadKilnInsightsForProducts(pool, entries.map((e) => e.product_code));
-      const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, url.searchParams.get("owner")?.trim() || null);
+      const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, url.searchParams);
       const summary = ledger.summarizeLedger(entries, { profile, kilnByProduct, allYearIncomeVnd });
       send(res, 200, { profile: { key: profile.key, name: profile.name, verified: profile.verified, thresholds: profile.thresholds }, summary });
       return true;
@@ -348,11 +358,11 @@ function createLedgerRoutes(ctx) {
       const format = url.searchParams.get("format") === "pdf" ? "pdf" : "csv";
       const from = url.searchParams.get("from")?.trim() ?? "";
       const to = url.searchParams.get("to")?.trim() ?? "";
-      const entries = await queryEntries(pool, user, scope, url.searchParams);
+      const entries = await queryEntries(pool, user, scope, url.searchParams, { paginate: false });
 
       if (format === "pdf") {
         const kilnByProduct = await loadKilnInsightsForProducts(pool, entries.map((e) => e.product_code));
-        const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, url.searchParams.get("owner")?.trim() || null);
+        const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, url.searchParams);
         const summary = ledger.summarizeLedger(entries, { profile, kilnByProduct, allYearIncomeVnd });
         const { buffer, sha256 } = ledger.buildLedgerSummaryPdf({
           ownerName: user.name,
@@ -416,11 +426,11 @@ function createLedgerRoutes(ctx) {
 
       const params = new URLSearchParams();
       params.set("owner", appRow.owner);
-      if (from && ledger.isIsoDate(from)) params.set("from", from);
-      if (to && ledger.isIsoDate(to)) params.set("to", to);
-      const entries = await queryEntries(pool, user, scope, params);
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      const entries = await queryEntries(pool, user, scope, params, { paginate: false });
       const kilnByProduct = await loadKilnInsightsForProducts(pool, entries.map((e) => e.product_code));
-      const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, appRow.owner);
+      const allYearIncomeVnd = await queryAnnualIncomeVnd(pool, user, scope, params);
       const summary = ledger.summarizeLedger(entries, { profile, kilnByProduct, allYearIncomeVnd });
       const { buffer, sha256 } = ledger.buildLedgerSummaryPdf({
         ownerName: appRow.owner,

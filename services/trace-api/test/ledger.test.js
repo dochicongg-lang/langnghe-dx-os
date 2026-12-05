@@ -47,7 +47,7 @@ test("summarizeLedger: tính lãi ròng, công nợ quá hạn, giá vốn thự
   const entries = [
     { id: 1, entry_type: "income", source_kind: "vietqr", product_code: "GOM-BT-0001", product_category: "Gốm sứ", channel: "tai-xuong", quantity: 20, defective_qty: 0, amount_vnd: 13000000, paid_amount_vnd: 13000000, payment_method: "cash", occurred_on: "2026-11-01" },
     { id: 2, entry_type: "income", source_kind: "qr_dispatch", product_code: "GOM-BT-0002", product_category: "Gốm sứ", channel: "ban-si", quantity: 20, defective_qty: 0, amount_vnd: 10000000, paid_amount_vnd: 4000000, payment_method: "bank_transfer", due_date: "2026-11-10", occurred_on: "2026-11-02" },
-    { id: 3, entry_type: "expense", source_kind: "manual", product_code: "GOM-BT-0002", product_category: "Gốm sứ", category_key: "nhien-lieu-nung", quantity: 50, defective_qty: 10, amount_vnd: 6000000, payment_method: "cash", occurred_on: "2026-11-01" },
+    { id: 3, entry_type: "expense", source_kind: "manual", product_code: "GOM-BT-0002", product_category: "Gốm sứ", category_key: "nhien-lieu-nung", quantity: 50, defective_qty: 10, amount_vnd: 6000000, paid_amount_vnd: 6000000, payment_method: "cash", occurred_on: "2026-11-01" },
     { id: 4, entry_type: "income", product_code: "GOM-BT-0001", channel: "tai-xuong", quantity: 5, amount_vnd: 9999999, paid_amount_vnd: 9999999, occurred_on: "2026-11-03", voided_at: "2026-11-04T00:00:00Z" },
   ];
   const kilnMap = new Map([["GOM-BT-0002", { verdict: "alert", summary: "Quá nhiệt 1285°C" }]]);
@@ -67,7 +67,9 @@ test("summarizeLedger: tính lãi ròng, công nợ quá hạn, giá vốn thự
   const p2 = s.by_product.find((x) => x.product_code === "GOM-BT-0002");
   assert.equal(p2.income_vnd, 10_000_000);
   assert.equal(p2.expense_vnd, 6_000_000);
-  assert.equal(p2.net_cashflow_vnd, 4_000_000);
+  assert.equal(p2.received_vnd, 4_000_000);
+  assert.equal(p2.paid_vnd, 6_000_000);
+  assert.equal(p2.net_cashflow_vnd, -2_000_000);
   assert.equal("real_unit_cost_vnd" in p2, false);
   assert.ok(p2.valuation_note.includes("nghệ nhân"));
   assert.equal(p2.kiln_verdict, "alert");

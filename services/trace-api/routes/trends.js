@@ -26,7 +26,7 @@ function createTrendRoutes(ctx) {
 
     const effectiveCoop = scope === "coop" ? user.coop : requestedCoop;
     const sectorFilter = url.searchParams.get("sector")?.trim() || "";
-    const windowWeeks = Math.min(52, Math.max(4, Number(url.searchParams.get("window_weeks") ?? 12) || 12));
+    const windowWeeks = Math.min(52, Math.max(4, Math.trunc(Number(url.searchParams.get("window_weeks") ?? 12) || 12)));
 
     const pool = getPool();
     const profile = ledger.getProfile(LEDGER);
@@ -48,8 +48,8 @@ function createTrendRoutes(ctx) {
               l.sector,
               COALESCE(NULLIF(l.product_category, ''), 'Sản phẩm chung') AS product_category,
               COALESCE(l.channel, 'khac') AS channel,
-              array_agg(DISTINCT l.owner_username) AS producers,
-              COUNT(DISTINCT l.owner_username)::int AS producer_count,
+              COALESCE(array_agg(DISTINCT l.owner_username) FILTER (WHERE l.entry_type = 'income' AND l.amount_vnd > 0), ARRAY[]::text[]) AS producers,
+              (COUNT(DISTINCT l.owner_username) FILTER (WHERE l.entry_type = 'income' AND l.amount_vnd > 0))::int AS producer_count,
               COALESCE(SUM(l.quantity) FILTER (WHERE l.entry_type = 'income'), 0)::int AS units_sold,
               COALESCE(SUM(l.amount_vnd) FILTER (WHERE l.entry_type = 'income'), 0)::bigint AS revenue_vnd,
               COALESCE(SUM(l.amount_vnd) FILTER (WHERE l.entry_type = 'expense'), 0)::bigint AS expense_vnd

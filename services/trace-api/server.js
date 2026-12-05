@@ -366,7 +366,8 @@ async function runLakeExport(triggeredBy) {
   if (!lakeS3) throw new HttpError(503, "Chưa cấu hình kho hồ dữ liệu (LAKE_S3_ACCESS_KEY / DOCS_S3_ACCESS_KEY)");
   try {
     return await lake.exportAll(
-      { pool, s3: lakeS3, kiln: { analyze: kiln.analyze, pickProfile: kiln.pickProfile, config: KILN }, readArchive: (id) => lifecycle.readRun(pool, docsS3, id) },
+      { pool, s3: lakeS3, kiln: { analyze: kiln.analyze, pickProfile: kiln.pickProfile, config: KILN },
+        readArchive: (id) => lifecycle.readRun(pool, docsS3, id), marketMinProducers: ledger.getProfile(LEDGER).privacy?.trendMinProducers },
       triggeredBy,
     );
   } catch (e) {

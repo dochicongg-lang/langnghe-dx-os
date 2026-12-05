@@ -129,6 +129,8 @@ export interface LedgerSummary {
     income_vnd: number;
     expense_vnd: number;
     net_cashflow_vnd: number;
+    received_vnd: number;
+    paid_vnd: number;
     units_sold: number;
     kiln_verdict: string | null;
     kiln_note: string | null;

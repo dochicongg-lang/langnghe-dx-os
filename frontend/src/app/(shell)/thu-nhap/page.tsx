@@ -492,7 +492,7 @@ export default function WorkshopLedgerPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-stone-200 bg-surface p-4">
-              <p className="text-xs font-medium text-stone-500">Tổng thu trong kỳ</p>
+              <p className="text-xs font-medium text-stone-500">Doanh thu ghi sổ trong kỳ</p>
               <p className="mt-1 text-2xl font-bold text-stone-900">{fmtVnd(summary.total_income_vnd, masked)}</p>
               <p className="mt-1 text-xs text-stone-500">
                 {summary.entries_count} khoản
@@ -705,6 +705,7 @@ export default function WorkshopLedgerPage() {
       ) : tab === "lots" && summary ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Dòng tiền theo lô sản phẩm">
+            <p className="mb-3 text-xs text-stone-600">Số đã thu, đã chi của các bút toán thuộc kỳ được chọn.</p>
             {!summary.by_product.length ? (
               <EmptyState title="Chưa có bút toán gắn mã lô" hint="Gắn mã lô khi ghi sổ để xem dòng tiền tại đây." />
             ) : (
@@ -720,8 +721,8 @@ export default function WorkshopLedgerPage() {
                         {vb && <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${vb.cls}`}>{vb.label}</span>}
                       </div>
                       <div className="mt-2 grid grid-cols-3 gap-2 text-xs text-stone-600">
-                        <div>Thu: <strong className="text-stone-900">{fmtVnd(p.income_vnd, masked)}</strong></div>
-                        <div>Chi: <strong className="text-stone-900">{fmtVnd(p.expense_vnd, masked)}</strong></div>
+                        <div>Đã thu: <strong className="text-stone-900">{fmtVnd(p.received_vnd, masked)}</strong></div>
+                        <div>Đã chi: <strong className="text-stone-900">{fmtVnd(p.paid_vnd, masked)}</strong></div>
                         <div>
                           Dòng tiền ròng:{" "}
                           <strong className={p.net_cashflow_vnd >= 0 ? "text-emerald-700" : "text-red-700"}>
