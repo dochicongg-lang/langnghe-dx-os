@@ -87,7 +87,7 @@ export default function PlatformPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="space-y-4">
       <PageTitle title="Cấu trúc nền tảng" />
 
       <ol className="space-y-5">

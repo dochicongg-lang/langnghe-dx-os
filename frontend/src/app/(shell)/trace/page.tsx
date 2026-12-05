@@ -94,7 +94,7 @@ export default function TracePage() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
         <PageTitle flush title="Sản phẩm và truy xuất nguồn gốc" />
         {canWrite && (
           <button onClick={() => setShowForm((v) => !v)} className="shrink-0 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">
@@ -176,7 +176,7 @@ export default function TracePage() {
         )}
         {products && products.length > 0 && (
           <>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
               <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc theo ngành nghề">
                 {[{ key: "all", label: "Tất cả ngành" }, ...(sectors ?? []).map((s) => ({ key: s.key, label: s.label }))].map((s) => (
                   <button key={s.key} role="tab" aria-selected={sectorFilter === s.key} onClick={() => setSectorFilter(s.key)} className={`rounded-full px-3.5 py-1.5 text-sm transition ${sectorFilter === s.key ? "bg-brand-600 font-semibold text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>
@@ -197,24 +197,26 @@ export default function TracePage() {
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {paged.items.map((p) => (
                 <li key={p.code}>
-                  <Link href={`/trace/${encodeURIComponent(p.code)}`} className="group block overflow-hidden rounded-xl border border-stone-200 bg-surface transition hover:border-brand-400">
-                    <ProductImage category={p.category} seed={p.code} className="h-36 w-full" />
-                    <div className="p-4">
+                  <Link href={`/trace/${encodeURIComponent(p.code)}`} className="group flex h-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-surface transition hover:border-brand-400">
+                    <ProductImage category={p.category} seed={p.code} className="h-28 w-full" />
+                    <div className="flex flex-1 flex-col p-3.5">
                       <p className="break-words text-base font-semibold text-stone-900 group-hover:text-brand-700">{p.name}</p>
                       <p className="mt-0.5 font-mono text-xs text-stone-500">{p.code}</p>
-                      <p className="mt-2 break-words text-sm text-stone-600">{[p.village, p.artisan].filter(Boolean).join(" · ") || "Chưa ghi làng nghề"}</p>
-                      <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-                        {p.last_stage ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
-                            <StageIcon stage={p.last_stage} className="h-3.5 w-3.5" />
-                            {stageLabelOf(sectors, p.sector, p.last_stage)}
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-stone-100 px-2.5 py-1 text-stone-500">Chưa có công đoạn</span>
-                        )}
-                        <span className="text-stone-500">{p.event_count} công đoạn · {fmtDate(p.created_at)}</span>
+                      <p className="mt-1.5 break-words text-sm text-stone-600">{[p.village, p.artisan].filter(Boolean).join(" · ") || "Chưa ghi làng nghề"}</p>
+                      <div className="mt-auto pt-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          {p.last_stage ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
+                              <StageIcon stage={p.last_stage} className="h-3.5 w-3.5" />
+                              {stageLabelOf(sectors, p.sector, p.last_stage)}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-stone-500">Chưa có công đoạn</span>
+                          )}
+                          <span className="text-stone-500">{p.event_count} công đoạn · {fmtDate(p.created_at)}</span>
+                        </div>
+                        {sectors?.find((s) => s.key === p.sector) && <MiniProgress stages={sectors.find((s) => s.key === p.sector)!.stages} lastStage={p.last_stage} />}
                       </div>
-                      {sectors?.find((s) => s.key === p.sector) && <MiniProgress stages={sectors.find((s) => s.key === p.sector)!.stages} lastStage={p.last_stage} />}
                     </div>
                   </Link>
                 </li>

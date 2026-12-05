@@ -2,8 +2,8 @@
 // Copyright 2026 The Làng Nghề Số contributors
 export default function Card({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-stone-200 bg-surface p-6">
-      {title && <h2 className="mb-4 text-xl font-bold tracking-[0.015em] text-stone-900">{title}</h2>}
+    <section className="rounded-xl border border-stone-200 bg-surface p-5">
+      {title && <h2 className="mb-3 text-xl font-bold tracking-[0.015em] text-stone-900">{title}</h2>}
       {children}
     </section>
   );
@@ -11,7 +11,7 @@ export default function Card({ title, children }: { title?: string; children: Re
 
 export function PageTitle({ title, desc, flush = false }: { title: string; desc?: string; flush?: boolean }) {
   return (
-    <div className={flush ? "min-w-0 flex-1 basis-72" : "mb-6"}>
+    <div className={flush ? "min-w-0 flex-1 basis-72" : "mb-4"}>
       <h1 className="text-3xl font-bold tracking-[0.015em] text-stone-900">{title}</h1>
       {desc && <p className="mt-1 text-sm text-stone-500">{desc}</p>}
     </div>

@@ -207,7 +207,7 @@ export default function WorkshopLedgerPage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle flush title="Sổ thu chi xưởng" />
         <div className="flex flex-wrap items-center gap-2">

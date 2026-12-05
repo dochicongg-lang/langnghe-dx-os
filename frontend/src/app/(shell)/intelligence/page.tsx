@@ -101,28 +101,28 @@ export default function IntelligencePage() {
 
   return (
     <>
-      <div className="mb-6 flex items-center justify-between gap-6">
+      <div className="mb-4 flex items-center justify-between gap-6">
         <PageTitle flush title="Phân tích và trợ lý" />
         <Photo src="/illustrations/kiln.svg" className="hidden h-16 w-28 shrink-0 rounded-xl object-cover md:block" />
       </div>
 
       {series.length > 0 && boards.length > 0 && (
-        <div className="mb-6 space-y-6">
+        <div className="mb-4 space-y-4">
           {boards.map((b) => (
             <KilnStatusBoard key={b.id} series={series} board={b} />
           ))}
         </div>
       )}
 
-      <div id="cam-bien" className="mb-6 scroll-mt-4">
+      <div id="cam-bien" className="mb-4 scroll-mt-4">
         <KilnInsights />
       </div>
 
-      <div id="xu-huong" className="mb-6 scroll-mt-4">
+      <div id="xu-huong" className="mb-4 scroll-mt-4">
         <TrendsPanel />
       </div>
 
-      <div id="de-xuat" className="mb-6 scroll-mt-4 space-y-6">
+      <div id="de-xuat" className="mb-4 scroll-mt-4 space-y-4">
         <ProposalsPanel />
       </div>
 

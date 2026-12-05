@@ -10,7 +10,6 @@ import { useAuth } from "@/components/AuthProvider";
 import EmptyState from "@/components/EmptyState";
 import Pager, { usePaged } from "@/components/Pager";
 import SuggestInput, { uniqueSuggestions } from "@/components/SuggestInput";
-import Photo from "@/components/Photo";
 import ProductImage from "@/components/ProductImage";
 import SearchInput from "@/components/SearchInput";
 import { SkeletonList } from "@/components/Skeleton";
@@ -176,7 +175,7 @@ export default function OcopPage() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
         <div className="min-w-0 flex-1 basis-60">
           <PageTitle flush title="Hồ sơ OCOP" />
         </div>
@@ -185,7 +184,6 @@ export default function OcopPage() {
             {showForm ? "Đóng biểu mẫu" : "+ Lập hồ sơ mới"}
           </button>
         )}
-        <Photo src="/illustrations/ocop.svg" className="hidden h-16 w-28 shrink-0 rounded-xl object-cover md:block" />
       </div>
 
       <div className="space-y-4">

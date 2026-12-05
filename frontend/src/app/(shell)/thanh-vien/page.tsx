@@ -107,7 +107,7 @@ export default function MembersPage() {
   const people = usePaged(data?.members ?? [], 10);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="space-y-4">
       <PageTitle title="Thành viên" />
       {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
       {!data && !error && (
@@ -116,7 +116,7 @@ export default function MembersPage() {
         </Card>
       )}
       {data && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Card title="Mời thành viên mới">
             <form onSubmit={onInvite} className="grid gap-3 md:grid-cols-3">
               <label className="block text-sm">

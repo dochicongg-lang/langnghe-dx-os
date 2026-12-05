@@ -17,7 +17,7 @@ export default function AssistantPage() {
   );
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div>
       <PageTitle
         title={isOfficerOrAdmin ? "Trợ lý điều hành" : "Trợ lý xưởng nghề"}
       />

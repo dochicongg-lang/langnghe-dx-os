@@ -25,7 +25,7 @@ export default function ShellFrame({ children }: { children: React.ReactNode }) 
       <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenu={() => setNavOpen(true)} />
-        <main id="noi-dung" tabIndex={-1} className="page-enter flex-1 p-4 outline-none md:p-5">
+        <main id="noi-dung" tabIndex={-1} className="page-enter flex-1 px-4 py-3 outline-none md:px-5 md:py-4">
           {allowed ? (
             children
           ) : (

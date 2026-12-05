@@ -2,7 +2,7 @@
 // Copyright 2026 The Làng Nghề Số contributors
 "use client";
 
-import Card, { PageTitle } from "@/components/Card";
+import { PageTitle } from "@/components/Card";
 import { useAuth } from "@/components/AuthProvider";
 import { groupedAbilities, roleDescriptions } from "@/lib/labels";
 import { roleLabels } from "@/lib/roles";
@@ -11,88 +11,87 @@ export default function HumanPage() {
   const { user } = useAuth();
   const rows: [string, string][] = [
     ["Tên đăng nhập", user.username],
-    ["Họ tên", user.name],
-    ["Email", user.email || "—"],
-    ["Hợp tác xã", user.coop || "chưa thuộc hợp tác xã nào"],
+    ["Họ và tên", user.name],
+    ["Email", user.email || "Chưa cập nhật"],
+    ["Đơn vị / Hợp tác xã", user.coop || "Chưa thuộc hợp tác xã"],
   ];
   // mỗi vai trò hiện một lần dù có nhiều tên kỹ thuật cùng nhãn (admin và editor)
   const roleCards = [...new Map(user.roles.filter((r) => roleLabels[r]).map((r) => [roleLabels[r], r])).entries()];
   const abilities = groupedAbilities(user.permissions);
 
   return (
-    <>
+    <div className="space-y-4">
       <PageTitle title="Tài khoản của tôi" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Tài khoản của bạn">
-          <dl className="divide-y divide-stone-100 text-sm">
-            {rows.map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 py-2">
-                <dt className="text-stone-500">{k}</dt>
-                <dd className="text-right font-medium text-stone-800">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
 
-        <Card title="Vai trò của bạn">
-          {roleCards.length ? (
-            <ul className="space-y-3">
-              {roleCards.map(([label, key]) => (
-                <li key={label} className="rounded-lg bg-brand-50 p-3">
-                  <p className="text-sm font-semibold text-brand-800">{label}</p>
-                  <p className="mt-0.5 text-sm text-stone-700">{roleDescriptions[key]}</p>
-                </li>
+      <section aria-labelledby="acc-info">
+        <h2 id="acc-info" className="mb-3 text-xl font-bold text-stone-900">Thông tin chung</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className="flex h-full flex-col rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+            <h3 className="text-base font-semibold text-stone-900">Hồ sơ cá nhân</h3>
+            <dl className="mt-3 divide-y divide-stone-100 text-sm">
+              {rows.map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-stone-500">{k}</dt>
+                  <dd className="text-right font-medium text-stone-800">{v}</dd>
+                </div>
               ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-stone-600">Tài khoản của bạn chưa được giao vai trò nào. Hãy liên hệ người quản trị hoặc cán bộ hợp tác xã để được cấp quyền.</p>
-          )}
-        </Card>
+            </dl>
+          </article>
 
-        <div className="lg:col-span-2">
-          <Card title="Bạn có thể làm gì">
-            {abilities.length ? (
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {abilities.map((g) => (
-                  <div key={g.title}>
-                    <h3 className="text-sm font-semibold text-stone-800">{g.title}</h3>
-                    <ul className="mt-2 space-y-2 text-sm">
-                      {g.items.map((i) => (
-                        <li key={i.text} className="flex gap-2">
-                          <span aria-hidden="true" className="mt-0.5 text-emerald-600">
-                            ✓
-                          </span>
-                          <span className="text-stone-700">
-                            {i.text} <span className="text-stone-500">({i.scope})</span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-stone-600">Bạn chưa được cấp việc nào trong hệ thống.</p>
-            )}
-
-            {user.permissions["audit.read"] && (
-            <details className="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600">
-              <summary className="cursor-pointer font-medium text-stone-700">Chi tiết kỹ thuật (dành cho người quản trị)</summary>
-              <p className="mt-2">
-                Vai trò (cũng là tên policy ở kho dữ liệu): <span className="font-mono">{user.roles.filter((r) => roleLabels[r]).join(", ") || "—"}</span>
-              </p>
-              <ul className="mt-2 space-y-0.5">
-                {Object.entries(user.permissions).map(([code, scope]) => (
-                  <li key={code} className="font-mono">
-                    {code} = {scope}
+          <article className="flex h-full flex-col rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+            <h3 className="text-base font-semibold text-stone-900">Vai trò hiện tại</h3>
+            {roleCards.length ? (
+              <ul className="mt-3 space-y-3">
+                {roleCards.map(([label, key]) => (
+                  <li key={label} className="rounded-lg bg-brand-50 p-3.5">
+                    <p className="text-sm font-semibold text-brand-800">{label}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-stone-700 [text-wrap:balance]">{roleDescriptions[key]}</p>
                   </li>
                 ))}
               </ul>
-            </details>
+            ) : (
+              <p className="mt-3 text-sm leading-relaxed text-stone-600 [text-wrap:balance]">
+                Tài khoản hiện chưa được giao vai trò nào. Bạn vui lòng liên hệ cán bộ hợp tác xã hoặc quản trị viên để được cấp quyền.
+              </p>
             )}
-          </Card>
+          </article>
         </div>
-      </div>
-    </>
+      </section>
+
+      <section aria-labelledby="acc-perm">
+        <h2 id="acc-perm" className="mb-3 text-xl font-bold text-stone-900">Quyền sử dụng theo nhóm việc</h2>
+        {abilities.length ? (
+          <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white shadow-sm">
+            {abilities.map((g, idx) => (
+              <details key={g.title} className="group p-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-stone-800">
+                  <span className="flex items-center gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">
+                      {idx + 1}
+                    </span>
+                    <span>{g.title}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-stone-400 transition group-open:rotate-90">›</span>
+                </summary>
+                <ul className="mt-3 space-y-2 pl-10 text-sm leading-relaxed text-stone-600">
+                  {g.items.map((i) => (
+                    <li key={i.text} className="flex items-start gap-2 [text-wrap:balance]">
+                      <span aria-hidden="true" className="mt-0.5 text-emerald-600">✓</span>
+                      <span>
+                        {i.text} <span className="text-stone-400">· {i.scope}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-stone-200 bg-white p-5 text-sm text-stone-600 shadow-sm">
+            Tài khoản hiện chưa được cấp chức năng nào trong hệ thống.
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
