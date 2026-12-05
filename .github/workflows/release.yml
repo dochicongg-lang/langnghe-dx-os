@@ -22,9 +22,9 @@ jobs:
     name: Kiểm định, đóng gói phát hành & xuất SBOM
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -60,7 +60,7 @@ jobs:
           (cd dist && sha256sum "langnghe-dx-os-${VER}.tar.gz" "langnghe-dx-os-${VER}-trace-api.cdx.json" "langnghe-dx-os-${VER}-frontend.cdx.json" > SHA256SUMS.txt)
 
       - name: Lưu gói phát hành làm artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-${{ env.TAG }}
           path: dist/*
