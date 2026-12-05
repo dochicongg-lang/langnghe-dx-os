@@ -3,6 +3,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { audit, SECRET_KEYS } = require("../../../scripts/prod-check");
 
 const strong = Object.fromEntries(SECRET_KEYS.map((k) => [k, `K${k.toLowerCase()}-${"x9Z".repeat(8)}`]));
@@ -95,4 +97,14 @@ test("kiểm tra cấu hình VietQR callback và LLM ngoài trong prod-check", (
 
   const httpsLlm = audit({ ...READY, LLM_API_URL: "https://api.openai.com/v1" }, {});
   assert.equal(by(httpsLlm, "llm-external")[0].level, "warn");
+});
+
+test("docker-compose.yml kết hợp docker-compose.prod.yml đạt kiểm tra start và khóa cổng nội bộ", () => {
+  const root = path.join(__dirname, "../../..");
+  const baseCompose = fs.readFileSync(path.join(root, "docker-compose.yml"), "utf8");
+  const prodCompose = fs.readFileSync(path.join(root, "docker-compose.prod.yml"), "utf8");
+  const findings = audit(READY, { composeText: baseCompose, composeOverrideText: prodCompose, keycloakUsers: ["quan-tri-vien-that"] });
+  assert.deepEqual(findings.filter((x) => x.level === "fail"), []);
+  assert.equal(by(findings, "keycloak-dev")[0]?.level, "ok");
+  assert.equal(by(findings, "open-ports").length, 0);
 });
