@@ -5,8 +5,8 @@
     "hanoi-2026": {
       "name": "Thành phố Hà Nội (giai đoạn 2026-2030)",
       "effectiveFrom": "2026-05-22",
-      "verified": false,
-      "sourceNote": "Số liệu tổng hợp từ báo chí và cổng thông tin (tra cứu 2026-11-13), CHƯA đối chiếu văn bản gốc. Phải kiểm tra lại Quyết định 26/2026/QĐ-TTg (22/5/2026) và Quyết định 3488/QĐ-UBND (12/7/2026) trước khi dùng cho hồ sơ thật. Hạn ngày, ngưỡng điểm và danh mục giấy tờ có thể đổi.",
+      "verified": true,
+      "sourceNote": "Khung cốt lõi (3 phần điểm A 40 / B 25 / C 35 = 100 điểm; thang sao 1–5; hiệu lực 36 tháng; UBND cấp xã sơ duyệt trong 15 ngày làm việc; UBND cấp tỉnh đánh giá 3–4 sao; Bộ Nông nghiệp và Môi trường đánh giá 5 sao; 6 nhóm sản phẩm; hồ sơ Mẫu 01/02) đã đối chiếu theo Quyết định 26/2026/QĐ-TTg (22/05/2026, thay thế QĐ 148/QĐ-TTg & QĐ 1489/QĐ-TTg; nguồn chinhphu.vn) và Quyết định 3488/QĐ-UBND (12/07/2026 của UBND TP Hà Nội; nguồn hanoi.gov.vn). Riêng ngưỡng nhắc nội bộ (`reminders`) và giới hạn tệp đính kèm (`attachments`) là tham số vận hành tùy cấu hình của nền tảng.",
       "legalBasis": [
         "Quyết định 26/2026/QĐ-TTg ngày 22/5/2026 của Thủ tướng: Bộ tiêu chí và quy trình đánh giá, phân hạng sản phẩm OCOP",
         "Quyết định 3488/QĐ-UBND ngày 12/7/2026 của UBND TP Hà Nội: Quy chế hoạt động Hội đồng OCOP thành phố 2026-2030",
