@@ -109,7 +109,7 @@ services:
     container_name: dxos-keycloak
     restart: unless-stopped
     command: start-dev --import-realm
-    mem_limit: 512m
+    mem_limit: 768m
     environment:
       JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx384m"
       # Issuer của token luôn là KC_HOSTNAME dù APISIX gọi qua http://keycloak:8080 (backchannel động)

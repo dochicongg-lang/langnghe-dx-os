@@ -123,9 +123,12 @@ Nếu thấy `[iot] ghi MinIO thất bại: ...`, xem phần "Gặp lỗi" ở c
 
 ## 6. Chạy giao diện web
 
-Ở terminal thứ hai:
+Nếu đã chạy `bash scripts/upgrade.sh` hoặc `docker compose up -d --build` ở Bước 3, container `dxos-frontend` **đã chạy sẵn** tại `http://localhost:3000` — hãy bỏ qua Bước 6 và sang thẳng Bước 7.
+
+Chỉ khi cần phát triển giao diện ở chế độ hot-reload ngoài Docker mới dừng container `frontend` trước để tránh đụng cổng `3000`:
 
 ```bash
+docker compose stop frontend
 cd frontend
 npm install
 npm run dev
@@ -133,7 +136,7 @@ npm run dev
 
 (`npm install` chỉ cần làm lần đầu, mất 1–2 phút.)
 
-**Kết quả đúng:** terminal in `✓ Ready` và địa chỉ `http://localhost:3000`.
+**Kết quả đúng:** trình duyệt mở `http://localhost:3000` hoạt động bình thường (nếu chạy dev ngoài Docker thì terminal in `✓ Ready`).
 
 ## 7. Xem kết quả trên trình duyệt
 
@@ -356,7 +359,7 @@ Chạy test của backend Tầng 3: `cd services/trace-api` rồi `npm test`. Ki
 
 ## 12. Quy trình hồ sơ OCOP (bản khung)
 
-Hệ thống chỉ **hỗ trợ và theo dõi** việc lập hồ sơ OCOP. Kết quả chính thức do cơ quan có thẩm quyền quyết định, cán bộ đầu mối nhập vào. Cấu hình mặc định là **Thành phố Hà Nội** trong `config/ocop-profiles.json`, và đang đánh dấu **chưa đối chiếu văn bản gốc** (`"verified": false`; giao diện không hiện cảnh báo này, nó được ghi ở mục "Lưu ý cho nhóm phát triển" của README và trong issue công khai): trước khi dùng cho hồ sơ thật phải kiểm tra lại các quyết định được ghi ở đầu tệp đó.
+Hệ thống chỉ **hỗ trợ và theo dõi** việc lập hồ sơ OCOP. Kết quả chính thức do cơ quan có thẩm quyền quyết định, cán bộ đầu mối nhập vào. Cấu hình mặc định là **Thành phố Hà Nội** (`hanoi-2026`) trong `config/ocop-profiles.json`, đã đối chiếu khung **Quyết định 26/2026/QĐ-TTg** và **Quyết định 3488/QĐ-UBND** (`"verified": true`; riêng `reminders` và `attachments` là tham số vận hành tùy chỉnh của nền tảng). Trước khi nộp hồ sơ chính thức tại địa phương khác, đơn vị vận hành cập nhật lại profile và lịch đợt tương ứng trong tệp cấu hình này.
 
 **Chuẩn bị:** chạy `bash scripts/upgrade.sh` (bước 4b nạp quy trình vào Flowable), rồi `cd frontend && npm run dev`.
 

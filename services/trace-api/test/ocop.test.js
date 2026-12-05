@@ -17,7 +17,7 @@ test("cấu hình OCOP của repo hợp lệ và tổng điểm các phần = 10
   assert.equal(P.id, "hanoi-2026");
   assert.equal(P.scoring.parts.reduce((s, x) => s + x.max, 0), 100);
   assert.equal(P.validityMonths, 36);
-  assert.equal(P.verified, false); // phải đối chiếu văn bản gốc trước khi coi là chính xác
+  assert.equal(P.verified, true); // đã đối chiếu khung QĐ 26/2026/QĐ-TTg & QĐ 3488/QĐ-UBND
 });
 
 test("cấu hình sai bị từ chối", () => {

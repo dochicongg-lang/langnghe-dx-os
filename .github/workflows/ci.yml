@@ -133,11 +133,14 @@ jobs:
           bash scripts/setup-apisix-routes.sh
           bash scripts/setup-ocop-workflow.sh
 
-      - name: Chạy kiểm thử tích hợp thật (Zero-Trust, OCOP Flowable, Audit Log)
+      - name: Chạy kiểm thử tích hợp thật (Zero-Trust, OCOP Flowable, Audit, Sổ thu chi, Trợ lý AI)
         run: |
           node scripts/demo-zero-trust.js
           node scripts/check-ocop-flow.js
           node scripts/check-audit-log.js
+          node scripts/seed-demo.js
+          node scripts/check-ledger-trends.js
+          node scripts/check-assistant-agent.js
 
       - name: Thu thập nhật ký khi thất bại
         if: failure()
