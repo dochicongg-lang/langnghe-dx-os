@@ -7,7 +7,7 @@
 export MSYS_NO_PATHCONV=1 # Git Bash trên Windows: không đổi đường dẫn /opt/... thành đường dẫn Windows
 R="${KEYCLOAK_REALM:?}"
 
-kc() { docker exec dxos-keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
+kc() { docker exec -e JAVA_OPTS="-Xms16m -Xmx64m -XX:+UseSerialGC" dxos-keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
 
 kc_login() {
   kc config credentials --server http://localhost:8080 --realm master --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD" >/dev/null
