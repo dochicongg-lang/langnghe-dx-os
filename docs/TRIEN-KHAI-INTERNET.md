@@ -67,7 +67,7 @@ Những thay đổi cấu hình phải làm cùng lúc:
 
 ## 5. Tài khoản
 
-- Xóa các tài khoản thử (`admin`, `gom`, `htx`, `ocop`, `lua`, `viewer`, `htxlua`) hoặc đặt mật khẩu mạnh riêng; tạo tài khoản thật và gán vai trò + thuộc tính hợp tác xã (`coop`).
+- Xóa các tài khoản thử (`admin`, `gom`, `lua`, `htxgom`, `htxlua`, `ocop`, `viewer`) hoặc đặt mật khẩu mạnh riêng; tạo tài khoản thật và gán vai trò + thuộc tính hợp tác xã (`coop`).
 - Vai trò `coop-officer` bắt buộc OTP khi đăng nhập trình duyệt. Muốn bật cho vai trò khác: `"mfa": true` trong `config/access.json` (hiện hỗ trợ một vai trò).
 - Tài khoản quản trị Keycloak và quản trị MinIO chỉ dùng khi cần; không dùng hằng ngày.
 - Chức năng "Quên mật khẩu" chưa bật (cần máy chủ SMTP); quy trình đặt lại hiện do quản trị làm.

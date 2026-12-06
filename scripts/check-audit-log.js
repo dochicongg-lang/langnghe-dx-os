@@ -51,7 +51,7 @@ const s3gw = (path) =>
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
 (async () => {
-  const [tester, hoa, tuan, ocop, viewer] = await Promise.all(["admin", "gom", "htx", "ocop", "viewer"].map(token));
+  const [tester, hoa, tuan, ocop, viewer] = await Promise.all(["admin", "gom", "htxgom", "ocop", "viewer"].map(token));
   const code = `AUDIT-${TS}`;
   const probe = (n) => `audit_probe=${TS}-${n}`;
   const forged = `${b64({ alg: "none" })}.${b64({ preferred_username: "admin", policy: ["editor"], exp: Math.floor(Date.now() / 1000) + 3600 })}.chu-ky-gia`;
@@ -103,7 +103,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   ok(psql(`SELECT count(*) FROM audit_log a WHERE a::text ~ 'eyJ|Basic |Bearer |${env.FLOWABLE_ADMIN_PASSWORD ?? "@@"}|${env.AUDIT_INGEST_KEY ?? "@@"}'`) === "0", "toàn bộ bảng nhật ký không chứa token, mật khẩu Flowable hay khóa nội bộ");
 
   // ---- Chỉ quản trị đọc ----
-  for (const [name, tok] of [["gom", hoa], ["htx", tuan], ["ocop", ocop], ["viewer", viewer]]) {
+  for (const [name, tok] of [["gom", hoa], ["htxgom", tuan], ["ocop", ocop], ["viewer", viewer]]) {
     const a = await call(tok, "GET", "/api/trace/audit");
     const b = await call(tok, "GET", "/api/trace/audit/verify");
     ok(a.status === 403 && b.status === 403, `${name} không đọc/kiểm tra được nhật ký -> 403`);

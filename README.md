@@ -39,17 +39,18 @@ bash scripts/upgrade.sh       # Dựng hạ tầng Lite mặc định, cấu hì
 node scripts/seed-demo.js     # Nạp dữ liệu mẫu gốm & lụa (an toàn khi chạy lặp lại)
 ```
 
-- **Tài khoản thử** *(chỉ dùng cho môi trường dev/demo; mật khẩu ngẫu nhiên được tạo trong `.env` qua `bash scripts/setup-demo-users.sh`; đổi hoặc xóa trước khi vận hành thật)*:
+- **Tài khoản thử** *(chỉ dùng cho môi trường dev/demo; `gom` và `lua` dùng mật khẩu đơn giản trùng tên đăng nhập để thử nhanh sổ thu chi, các tài khoản quản trị/cán bộ khác sinh ngẫu nhiên trong `.env` qua `bash scripts/setup-demo-users.sh`; đổi hoặc xóa trước khi vận hành thật)*:
 
 | Tài khoản | Vai trò | HTX (`coop`) | Ghi chú |
 |---|---|---|---|
-| `gom` | Nghệ nhân (`producer`) | `htx-demo` (Gốm) | Lập sản phẩm, sổ thu chi xưởng & hồ sơ OCOP |
-| `htx` | Cán bộ HTX (`coop-officer`) | `htx-demo` (Gốm) | Sơ duyệt hồ sơ HTX Gốm *(bắt buộc OTP khi đăng nhập trình duyệt; chạy `bash scripts/reset-otp.sh` khi cần test CLI)* |
-| `lua` | Nghệ nhân (`producer`) | `htx-lua` (Lụa) | Cách ly hoàn toàn khỏi `htx-demo` |
-| `htxlua` | Cán bộ HTX (`coop-officer`) | `htx-lua` (Lụa) | Sơ duyệt hồ sơ HTX Lụa *(bắt buộc OTP trên trình duyệt; tạo khi chạy `--full`)* |
+| `admin` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo *(trước đây là `tester`)* |
+| `gom` | Nghệ nhân (`producer`) | `htx-demo` (Gốm) | Lập sản phẩm, sổ thu chi xưởng & hồ sơ OCOP *(mật khẩu mặc định `gom`)* |
+| `lua` | Nghệ nhân (`producer`) | `htx-lua` (Lụa) | Cách ly hoàn toàn khỏi `htx-demo` *(mật khẩu mặc định `lua`)* |
+| `htxgom` | Cán bộ HTX (`coop-officer`) | `htx-demo` (Gốm) | Sơ duyệt hồ sơ HTX Gốm *(bắt buộc OTP khi đăng nhập trình duyệt; chạy `bash scripts/reset-otp.sh htxgom` khi cần test CLI)* |
+| `htxlua` | Cán bộ HTX (`coop-officer`) | `htx-lua` (Lụa) | Sơ duyệt hồ sơ HTX Lụa *(bắt buộc OTP trên trình duyệt; chạy `bash scripts/reset-otp.sh htxlua` khi cần test CLI)* |
 | `ocop` | Cán bộ đầu mối OCOP (`ocop-officer`) | Toàn tỉnh (`all`) | Theo dõi liên HTX, ghi kết quả Hội đồng OCOP |
-| `admin` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo |
-| `viewer` | Chỉ xem (`readonly`) | Toàn hệ thống | Giám sát chỉ đọc *(tạo khi chạy `--full`)* |
+
+> Tài khoản `viewer` (vai trò `readonly`) chỉ được tạo khi chạy `bash scripts/setup-demo-users.sh --full` (dành riêng cho bộ kiểm thử tích hợp CI).
 
 - **Các địa chỉ chính**:
   - Giao diện quản trị & vận hành: `http://localhost:3000`

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Làng Nghề Số contributors
-# Đặt lại OTP của một người dùng thử (mặc định: htx) để lần đăng nhập kế tiếp yêu cầu cài OTP.
+# Đặt lại OTP của một người dùng thử (mặc định: htxgom) để lần đăng nhập kế tiếp yêu cầu cài OTP.
 #
 # Vì sao cần: khi người dùng thuộc vai trò bắt buộc MFA đã cài OTP, Keycloak cũng đòi mã OTP ở đăng nhập mật khẩu trực tiếp
 # (grant_type=password), nên các script kiểm tra đăng nhập bằng tài khoản đó sẽ bị từ chối. Chạy script này trước khi chạy
@@ -14,7 +14,7 @@ set -a
 set +a
 . scripts/lib-keycloak.sh
 
-U="${1:-htx}"
+U="${1:-htxgom}"
 kc_login
 id=$(kc get users -r "$R" -q "username=$U" -q exact=true --fields id --format csv --noquotes | tr -d '\r')
 [ -n "$id" ] || { echo "Không có người dùng $U"; exit 1; }

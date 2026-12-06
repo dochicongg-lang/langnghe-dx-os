@@ -45,7 +45,7 @@ const setSince = (code, d, toState) =>
 const mine = async (tok, code) => (await api(tok, "GET", "/notifications")).json.notifications.filter((n) => n.link === `/ocop/${code}`);
 
 (async () => {
-  const [hoa, tuan, ocop, tester, viewer] = await Promise.all(["gom", "htx", "ocop", "admin", "viewer"].map(token));
+  const [hoa, tuan, ocop, tester, viewer] = await Promise.all(["gom", "htxgom", "ocop", "admin", "viewer"].map(token));
   const DOCS = ["phieu-dang-ky", "bao-cao-tu-danh-gia", "giay-phep-kinh-doanh", "anh-san-pham", "san-pham-mau"];
   const mk = async (name) => {
     const c = await api(hoa, "POST", "/applications", { product_name: name, product_group: "thu-cong-my-nghe", description: "Thử nhắc hạn", self_score: { A: 30, B: 20, C: 25 }, documents: DOCS });

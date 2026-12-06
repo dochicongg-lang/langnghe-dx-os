@@ -32,7 +32,7 @@ const api = async (tok, method, path, body) => {
 };
 
 (async () => {
-  const [hoa, tuan, tester, viewer] = await Promise.all(["gom", "htx", "admin", "viewer"].map(token));
+  const [hoa, tuan, tester, viewer] = await Promise.all(["gom", "htxgom", "admin", "viewer"].map(token));
   const ask = async (tok, q) => (await api(tok, "POST", "/assistant/ask", { question: q })).json;
 
   // ================= Trợ lý =================

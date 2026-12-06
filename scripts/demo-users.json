@@ -1,9 +1,9 @@
 [
   { "username": "admin", "legacyUsernames": ["tester", "quantri-demo", "quantri"], "role": "admin" },
   { "username": "gom", "legacyUsernames": ["hoa", "nghenhan-gom", "nghenhangom"], "role": "producer", "coop": "htx-demo" },
-  { "username": "htx", "legacyUsernames": ["tuan", "canbo-htx-gom", "canbohtx"], "role": "coop-officer", "coop": "htx-demo" },
-  { "username": "ocop", "legacyUsernames": ["canbo-ocop", "canboocop"], "role": "ocop-officer" },
   { "username": "lua", "legacyUsernames": ["nghenhan-lua", "nghenhanlua"], "role": "producer", "coop": "htx-lua" },
-  { "username": "viewer", "role": "readonly", "testOnly": true },
-  { "username": "htxlua", "role": "coop-officer", "coop": "htx-lua", "testOnly": true }
+  { "username": "htxgom", "legacyUsernames": ["htx", "tuan", "canbo-htx-gom", "canbohtx"], "role": "coop-officer", "coop": "htx-demo" },
+  { "username": "htxlua", "role": "coop-officer", "coop": "htx-lua" },
+  { "username": "ocop", "legacyUsernames": ["canbo-ocop", "canboocop"], "role": "ocop-officer" },
+  { "username": "viewer", "role": "readonly", "testOnly": true }
 ]

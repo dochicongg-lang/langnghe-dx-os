@@ -32,7 +32,7 @@ const get = async (tok) => { const r = await fetch(`${GW}/api/trace/overview`, {
     const r = await get(t);
     ok(r.status === 403, `${u} bị từ chối: ${r.status} (kỳ vọng 403)`);
   }
-  for (const [u, coop] of [["htx", "htx-demo"], ["htxlua", "htx-lua"]]) {
+  for (const [u, coop] of [["htxgom", "htx-demo"], ["htxlua", "htx-lua"]]) {
     const t = await token(u);
     if (!t) { console.log(`- ${u}: không lấy được token (đã cài OTP?), bỏ qua`); skipped++; continue; }
     const r = await get(t);
