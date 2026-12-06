@@ -1,17 +1,20 @@
 # Làng Nghề Số (`langnghe-dx-os`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/dochicongg-lang/langnghe-dx-os?color=orange)](https://github.com/dochicongg-lang/langnghe-dx-os/releases)
 [![CI](https://github.com/dochicongg-lang/langnghe-dx-os/actions/workflows/ci.yml/badge.svg)](https://github.com/dochicongg-lang/langnghe-dx-os/actions/workflows/ci.yml)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539.svg)](openapi.yaml)
 [![Standards: GS1 Digital Link · EPCIS 2.0](https://img.shields.io/badge/Standards-GS1%20Digital%20Link%20%C2%B7%20EPCIS%202.0-0055A4.svg)](services/trace-api/gs1.js)
 [![PoF: SPDX Verified](https://img.shields.io/badge/Proof%20of%20Freedom-SPDX%20Verified-brightgreen.svg)](THIRD-PARTY-NOTICES.md)
 
-Nền tảng chuyển đổi số **mã nguồn mở thuần túy (100% Open-Core / Proof of Freedom)** cho hệ sinh thái **làng nghề và hồ sơ OCOP**, xây dựng theo kiến trúc **DX-OS 3 tầng** kết hợp **Zero-Trust API Gateway**, **chuẩn truy xuất TCVN 13274 / GS1 Digital Link & EPCIS 2.0**, **quy trình BPMN 2.0 trên Flowable**, và **chống gian lận dữ liệu IoT bằng chữ ký số Ed25519 + phân tích đường cong nhiệt (Heat Work / DTW)**.
+Nền tảng chuyển đổi số **mã nguồn mở thuần túy (100% Open-Core / Proof of Freedom)** cho hệ sinh thái **làng nghề và hồ sơ OCOP**, giải quyết trực tiếp **3 nút thắt thực tế**: (1) **người mua** khó kiểm chứng nguồn gốc chống giả khi quét QR, (2) **hợp tác xã và Hội đồng OCOP** thiếu công cụ số hóa quy trình lập–duyệt–lưu vết hồ sơ theo chuẩn **BPMN 2.0**, và (3) **nghệ nhân** cần sổ thu chi riêng tư kèm xu hướng thị trường ẩn danh. Hệ thống xây dựng theo kiến trúc **DX-OS 3 tầng** kết hợp **Zero-Trust API Gateway**, **chuẩn truy xuất TCVN 13274 / GS1 Digital Link & EPCIS 2.0**, và **chống gian lận dữ liệu IoT bằng chữ ký số Ed25519 + phân tích đường cong nhiệt (Heat Work / DTW)**.
 
 > **Live Demo trên Internet (Tailscale Funnel — mở 100% qua HTTPS):**
 > - **Địa chỉ trực tiếp:** `https://langngheso.taila6a8ac.ts.net` *(hỗ trợ quét QR trực tiếp bằng điện thoại 4G)*
 > - **Trang công khai:** [`/gioi-thieu`](https://langngheso.taila6a8ac.ts.net/gioi-thieu) · [`/san-pham`](https://langngheso.taila6a8ac.ts.net/san-pham) · [`/ho-so`](https://langngheso.taila6a8ac.ts.net/ho-so) · [`/verify/GOM-BT-0001`](https://langngheso.taila6a8ac.ts.net/verify/GOM-BT-0001) · [GS1 Digital Link](https://langngheso.taila6a8ac.ts.net/01/08936756350132/10/GOM-BT-0001) · [OpenAPI Scalar Docs](https://langngheso.taila6a8ac.ts.net/api/public/trace/docs)
 > - **Tài khoản thử nhanh:** `gom` / `gom` *(Nghệ nhân Gốm Bát Tràng — đầy đủ Sổ thu chi, VietQR, hồ sơ OCOP & Trợ lý AI)* · `lua` / `lua` *(Nghệ nhân Lụa Vạn Phúc — dùng đối chứng cách ly dữ liệu HTX)*
+
+**Mục lục:** [1. Multi-tenant](#1-mô-hình-triển-khai-multi-tenant-cấp-tỉnh--liên-minh-htx) · [2. Khởi chạy Lite/Full](#2-khởi-chạy-nhanh-2-chế-độ-lite-vs-full) · [3. Kiến trúc Zero-Trust](#3-kiến-trúc-zero-trust--dòng-dữ-liệu) · [4. Điểm khác biệt kỹ thuật](#4-điểm-khác-biệt-kỹ-thuật) · [5. Giao diện](#5-giao-diện-hệ-thống-docsscreenshots) · [6. Kiểm thử & Triển khai](#6-kiểm-thử--lưu-ý-triển-khai) · [7. Lộ trình cộng đồng](#7-lộ-trình-phát-triển-cộng-đồng-roadmap) · [Quản trị & Giấy phép](#kiến-trúc-quản-trị--giấy-phép)
 
 ---
 
@@ -48,7 +51,7 @@ node scripts/seed-demo.js     # Nạp dữ liệu mẫu gốm & lụa (an toàn 
 
 | Tài khoản | Vai trò | HTX (`coop`) | Ghi chú |
 |---|---|---|---|
-| `admin` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo *(trước đây là `tester`)* |
+| `admin` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo |
 | `gom` | Nghệ nhân (`producer`) | `htx-demo` (Gốm) | Lập sản phẩm, sổ thu chi xưởng & hồ sơ OCOP *(mật khẩu mặc định `gom`)* |
 | `lua` | Nghệ nhân (`producer`) | `htx-lua` (Lụa) | Cách ly hoàn toàn khỏi `htx-demo` *(mật khẩu mặc định `lua`)* |
 | `htxgom` | Cán bộ HTX (`coop-officer`) | `htx-demo` (Gốm) | Sơ duyệt hồ sơ HTX Gốm *(bắt buộc OTP khi đăng nhập trình duyệt; chạy `bash scripts/reset-otp.sh htxgom` khi cần test CLI)* |
@@ -114,6 +117,17 @@ flowchart LR
 **Nguyên tắc bảo mật cốt lõi:**
 1. **Không giữ quyền tối cao ở tầng ứng dụng:** `trace-api` đọc bucket IoT bằng tài khoản chỉ-đọc `TRACE_S3_USER` (tuyệt đối không dùng `MINIO_ROOT_USER`).
 2. **Bảo vệ Flowable & MinIO đa lớp:** Flowable không mở cổng ra host; `trace-api` chỉ gọi được đúng 3 thao tác quy trình OCOP qua cổng nội bộ APISIX `:9081` ([`apisix/`](apisix/)). Mọi truy cập S3 trực tiếp vào bucket nhạy cảm đều bị IAM policy từ chối, và APISIX chặn header gỡ khóa `Governance`.
+
+### Ánh xạ Khung kiến trúc DX-OS 3 tầng & Không gian H-P-D-I
+
+| Tầng / Không gian | Nguyên tắc DX-OS | Hiện thực chiều sâu trong kho mã |
+|---|---|---|
+| **Tầng 1 — Headless Core** | 0% giao diện, chỉ cung cấp dịch vụ lõi qua API & giao thức chuẩn | **Identity/SSO & MFA:** Keycloak 26 · **Zero-Trust Gateway:** Apache APISIX 3.9 + etcd + Lua Guard · **Workflow Engine:** Flowable 7.0.1 (khóa cổng host) · **Data & Security:** PostgreSQL 16 + MinIO WORM Object Lock (4 bucket tách quyền) + DuckDB + ClamAV 1.4 + Mosquitto/Ed25519 |
+| **Tầng 2 — H (Human)** | Một lần đăng nhập, định danh chuẩn & phân quyền theo vai trò | Đăng nhập OIDC PKCE; phân quyền 1 nguồn từ `config/access.json` + cách ly `coop`; OTP bắt buộc cho cán bộ HTX; tự mời thành viên qua liên kết/QR dùng một lần (`/thanh-vien`, `/moi/[token]`) |
+| **Tầng 2 — P (Process)** | Số hóa luồng công việc & kiểm soát lỗi đầu vào (Poka-yoke) | Quy trình OCOP BPMN 2.0 trên Flowable (Timer `P12D`/`P15D`, Hội đồng song song); chặn sai định dạng/mã độc (`magic bytes` + ClamAV + khóa dòng DB + máy trạng thái); nhắc hạn & xuất biên bản PDF có SHA-256 (`/process`, `/ocop`) |
+| **Tầng 2 — D (Data)** | Dữ liệu đồng bộ, bất biến & mở theo chuẩn liên thông | Vòng đời nóng (`PostgreSQL`) → lạnh (`NDJSON.gz` SHA-256) → **Kho dữ liệu phân tích** Parquet Hive (DuckDB + truy vết lineage); `audit_log` nối chuỗi băm + neo WORM; chuẩn OpenAPI 3.1, GS1 Digital Link, EPCIS 2.0, XML QĐ 1450, VietQR (`/data`) |
+| **Tầng 2 — I (Intelligence)** | Phân tích giải thích được & Tác tử có người duyệt (HITL) | Phân tích lò nung/bể nhuộm (**Heat Work**, **Sakoe-Chiba DTW**, chống `curve-replay`/`synthetic-smooth`); xu hướng thị trường ẩn danh (`k ≥ 3`, MAD, khử mùa vụ); **Tác tử HITL** (`agent_proposals`) & **Trợ lý AI 3 nhân vật Zero-Leakage** (BM25 + How-To Router + Ollama `qwen2.5:0.5b` tùy chọn) (`/intelligence`, `/tro-ly`) |
+| **Tầng 3 — Nghiệp vụ** | Ứng dụng chuyên ngành tách rời lõi, mở rộng không sửa FE | `services/trace-api/` (8 router độc lập): **(1)** Truy xuất nguồn gốc đa ngành (Gốm + Lụa, thêm ngành từ JSON), **(2)** Hỗ trợ hồ sơ OCOP, **(3)** Sổ thu chi xưởng không nhập tay S1a/S3-HKD (`/thu-nhap`) |
 
 ### Bảng công nghệ & chuẩn mở cốt lõi
 
@@ -196,4 +210,5 @@ node scripts/check-ledger-trends.js               # Sổ thu chi xưởng, Zero-
 
 - **Quyết định kiến trúc (ADR) & Đo đạc:** [`docs/adr/`](docs/adr/README.md) · [`docs/BENCHMARK-VA-KIEM-CHUNG.md`](docs/BENCHMARK-VA-KIEM-CHUNG.md) · Ví dụ mở rộng ngành thứ 3: [`docs/examples/sector-che-thai-nguyen/`](docs/examples/sector-che-thai-nguyen/README.md)
 - **Bảo mật & Cộng đồng:** [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Phát hành & Chuỗi cung ứng (SBOM):** [GitHub Releases](https://github.com/dochicongg-lang/langnghe-dx-os/releases) *(gói `.tar.gz` chuẩn LF, CycloneDX SBOM & `SHA256SUMS.txt`)* · [`CITATION.cff`](CITATION.cff)
 - **Giấy phép Apache 2.0:** [`LICENSE`](LICENSE) · [`NOTICE`](NOTICE) · [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) · [`CHANGELOG.md`](CHANGELOG.md)

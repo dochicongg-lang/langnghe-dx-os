@@ -9,6 +9,6 @@
 - [ ] `cd frontend && npx tsc --noEmit && npx eslint src`
 
 ## Cam kết vệ sinh kho mã & bảo mật
-- [ ] Không chứa tệp nhạy cảm hoặc tệp cục bộ máy cá nhân (`.env`, khóa bí mật Ed25519, `docker-compose.override.yml`, `.claude/`, `noi_dung_bao_cao/`).
+- [ ] Không chứa tệp nhạy cảm hoặc tệp cục bộ máy cá nhân (`.env`, khóa bí mật Ed25519, `docker-compose.override.yml`, `.claude/`, `noi-dung-bao-cao/`).
 - [ ] Mọi tệp mới/sửa sử dụng kết thúc dòng **LF (`\n`)** (không CRLF).
 - [ ] Không tạo dữ liệu giả bằng LLM; mọi số liệu cấu hình tham khảo giữ nguyên `"verified": false` cho tới khi có xác nhận chính thức.

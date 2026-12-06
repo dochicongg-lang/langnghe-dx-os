@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: Làng Nghề Số · DX-OS Open-Core API
   version: 1.0.0
-  summary: API truy xuất nguồn gốc làng nghề, giám sát cảm biến IoT, hỗ trợ hồ sơ OCOP (Flowable BPMN) và hồ dữ liệu phân tích.
+  summary: API truy xuất nguồn gốc làng nghề, giám sát cảm biến IoT, hỗ trợ hồ sơ OCOP (Flowable BPMN) và kho dữ liệu phân tích.
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -29,7 +29,7 @@ tags:
   - name: Alerting
     description: Đề xuất cảnh báo theo ngưỡng có kiểm duyệt (Human-in-the-loop)
   - name: Lakehouse
-    description: Hồ dữ liệu Parquet phân vùng Hive và truy vấn DuckDB
+    description: Kho dữ liệu Parquet phân vùng Hive và truy vấn DuckDB
   - name: Audit
     description: Nhật ký kiểm toán nối chuỗi băm, neo Object Lock và lưu trữ vòng đời
   - name: Members

@@ -17,14 +17,14 @@ cd frontend && npm ci && npm run dev
 ```
 
 ## Trước khi gửi pull request
-Chạy đầy đủ các bước kiểm tra tĩnh sau (CI trên GitHub Actions tự động chạy lại 1–7 cùng với tích hợp Docker thật trên `ubuntu-latest`):
+Chạy đầy đủ các bước kiểm tra tĩnh sau (CI trên GitHub Actions tự động chạy lại các bước kiểm tra tĩnh cùng với tích hợp Docker thật trên `ubuntu-latest`):
 ```bash
 node scripts/add-license-headers.js --check                     # 1. Mọi tệp mã có dòng giấy phép SPDX
 node scripts/validate-schemas.js                                # 2. JSON Schema cấu hình + OpenAPI 3.1 + ví dụ ngành thứ 3
 node scripts/check-licenses.js                                  # 3. Đồng bộ giấy phép phụ thuộc & THIRD-PARTY-NOTICES.md
 npm --prefix services/trace-api audit --omit=dev --audit-level=high  # 4. Quét lỗ hổng CVE phụ thuộc backend
 npm --prefix frontend audit --omit=dev --audit-level=high            # 5. Quét lỗ hổng CVE phụ thuộc frontend
-cd services/trace-api && npm test && cd ../..                   # 6. Test đơn vị backend (226+ test)
+cd services/trace-api && npm test && cd ../..                   # 6. Test đơn vị backend (264 test)
 cd frontend && npx next typegen && npx tsc --noEmit && npx eslint src && cd ..  # 7. Kiểu và lint frontend
 bash scripts/tests/test-env-sync.sh                             # 8. Script đồng bộ .env
 bash scripts/make-release-archive.sh --check                    # 9. Kiểm tra gói phát hành sạch CRLF & mục cấm
@@ -42,7 +42,7 @@ Việc thay đổi phân quyền, cổng gác hay dữ liệu cần thêm kiểm
 1. Thiết lập đúng danh tính tác giả trước khi commit (`git config --global user.name "<Tên thật>"` và `user.email`).
 2. Luôn tách nhánh mới từ `main` (ví dụ `feat/...`, `fix/...`, `docs/...`), **không** push thẳng các thay đổi lớn lên `main`.
 3. Điền đầy đủ checklist trong [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) khi mở Pull Request và nhờ thành viên khác trong nhóm review chéo.
-4. **Không** commit `.env`, `docker-compose.override.yml`, khóa bí mật, tài liệu nội bộ (`noi_dung_bao_cao/`) hay dòng `Co-Authored-By:` không liên quan vào lịch sử Git.
+4. **Không** commit `.env`, `docker-compose.override.yml`, khóa bí mật, tài liệu nội bộ (`noi-dung-bao-cao/`) hay dòng `Co-Authored-By:` không liên quan vào lịch sử Git.
 
 ## Quy ước mã nguồn
 - Tệp mã mới phải có dòng `SPDX-License-Identifier: Apache-2.0` ở đầu (chạy `node scripts/add-license-headers.js`) và dùng kết thúc dòng **LF** (`\n`).

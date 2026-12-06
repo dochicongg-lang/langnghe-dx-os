@@ -52,18 +52,17 @@ Phiên bản chính xác nằm trong `package-lock.json` của từng thư mục
 | Thư viện | Phiên bản | Giấy phép | Dùng để |
 |---|---|---|---|
 | pg | 8.23.1 | MIT | Kết nối PostgreSQL |
-| @duckdb/node-api | 2.0.0-r.1 | MIT | Ghi/đọc tệp Parquet và truy vấn phân tích (DuckDB) cho hồ dữ liệu; kéo theo các gói nhị phân `@duckdb/node-bindings-*` (MIT) theo hệ điều hành |
+| pdfkit | ^0.21.0 | MIT | Xuất sổ thu chi (S1a/S3-HKD) và biên bản OCOP dạng PDF hỗ trợ tiếng Việt có dấu |
+| @duckdb/node-api | 2.0.0-r.1 | MIT | Ghi/đọc tệp Parquet và truy vấn phân tích (DuckDB) cho kho dữ liệu; kéo theo các gói nhị phân `@duckdb/node-bindings-*` (MIT) theo hệ điều hành |
 
 Phần còn lại của `trace-api` chỉ dùng thư viện chuẩn của Node.js (không phụ thuộc thêm).
 
 ## 3. Tóm tắt giấy phép của toàn bộ cây phụ thuộc (kể cả gián tiếp)
 
-Kiểm tra bằng cách đọc trường `license` trong `package.json` của từng gói đã cài (ngày 13/11/2026):
+Kiểm tra tự động qua `node scripts/check-licenses.js` (cập nhật ngày 06/12/2026) xác nhận toàn bộ cây phụ thuộc đều tương thích Apache-2.0 (0 gói không tương thích):
 
-- **`frontend/`:** MIT (303), ISC (19), Apache-2.0 (20), BSD-2-Clause (7), BSD-3-Clause (2), MPL-2.0 (3), và một số gói đơn lẻ:
-  CC-BY-4.0 (dữ liệu `caniuse-lite`), CC0-1.0, 0BSD, BlueOak-1.0.0, Python-2.0 (`argparse`, chỉ khi phát triển),
-  và **các gói nhị phân tùy chọn `@img/sharp-*` (`LGPL-3.0-or-later`, `Apache-2.0 AND LGPL-3.0-or-later [AND MIT]`)** của bộ tối ưu ảnh Next.js trên Windows/Linux/WASM (dự án không dùng tính năng tối ưu ảnh, không sửa đổi và không phát hành kèm gói này).
-- **`services/trace-api/`:** MIT (22), ISC (2), Apache-2.0 (1: `detect-libc`) (đọc ngày 14/11/2026 sau khi thêm DuckDB).
+- **`frontend/` (384 gói trực tiếp & gián tiếp):** MIT, ISC, Apache-2.0, BSD-2-Clause, BSD-3-Clause, MPL-2.0, CC-BY-4.0 (`caniuse-lite`), CC0-1.0, 0BSD, BlueOak-1.0.0, Python-2.0 (`argparse`, chỉ lúc phát triển), cùng các gói nhị phân tùy chọn `@img/sharp-*` (`LGPL-3.0-or-later`, `Apache-2.0 AND LGPL-3.0-or-later [AND MIT]`, không sửa đổi và không phát hành kèm mã nguồn).
+- **`services/trace-api/` (30 gói trực tiếp & gián tiếp):** MIT, ISC, Apache-2.0 (`detect-libc`) (gồm PostgreSQL, DuckDB và `pdfkit`).
 
 Tất cả đều là giấy phép tự do, tương thích với việc phát hành mã của dự án theo Apache-2.0. Dự án không sửa đổi mã của bất kỳ thư viện nào.
 
@@ -79,5 +78,4 @@ Tất cả đều là giấy phép tự do, tương thích với việc phát h�
 ## 5. Tài liệu tham khảo và nội dung do dự án tự viết
 
 - Toàn bộ mã, kịch bản, cấu hình, tài liệu và quy trình BPMN trong kho mã này do nhóm dự án viết, phát hành theo Apache-2.0.
-- Số liệu quy định OCOP và ngưỡng nung trong `config/` là **số liệu minh họa** tổng hợp từ nguồn công khai, chưa đối chiếu văn bản gốc
-  (đã đánh dấu `verified: false`), không phải trích dẫn nguyên văn từ văn bản pháp luật.
+- Bộ khung OCOP trong `config/ocop-profiles.json` (`hanoi-2026`) đã đối chiếu khung Quyết định 26/2026/QĐ-TTg & Quyết định 3488/QĐ-UBND (`verified: true`, trừ tham số vận hành `reminders`/`attachments`); các ngưỡng kỹ thuật trong `config/kiln-profiles.json` và mẫu sổ trong `config/ledger-profiles.json` giữ `verified: false` để đơn vị vận hành xác nhận tại địa phương trước khi áp dụng chính thức.

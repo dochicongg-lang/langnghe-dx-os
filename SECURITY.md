@@ -9,8 +9,8 @@ Cộng đồng và nhóm phát triển **Làng Nghề Số (`langnghe-dx-os`)** 
 | Nhánh / Phiên bản | Trạng thái hỗ trợ |
 |---|---|
 | `main` (mới nhất) | Được hỗ trợ cập nhật bảo mật |
-| `0.3.x` | Chỉ vá lỗi nghiêm trọng qua nhánh phát hành tiếp theo |
-| `< 0.3.0` | Ngừng hỗ trợ (vui lòng nâng cấp lên bản mới nhất kèm LF/Zero-Trust fixes) |
+| `1.0.x` | Được hỗ trợ cập nhật bảo mật (bản phát hành chính thức) |
+| `< 1.0.0` | Ngừng hỗ trợ (vui lòng nâng cấp lên bản mới nhất kèm LF/Zero-Trust fixes) |
 
 ---
 
@@ -44,4 +44,4 @@ Dự án công bố minh bạch các giới hạn của cấu hình phát triể
 
 1. **Khóa Object Lock phải dùng `COMPLIANCE`:** Phiên bản MinIO đang dùng cho phép gỡ khóa `GOVERNANCE` qua header `x-amz-bypass-governance-retention: true` nếu gọi thẳng vào MinIO (dù APISIX đã chặn ở route `s3`). Triển khai thật **bắt buộc** đặt `IOT_LOCK_MODE=COMPLIANCE` và `IOT_LOCK_CONFIRM_COMPLIANCE=yes` (không hoàn tác).
 2. **Bật bắt buộc quét mã độc:** Chế độ **Lite** mặc định đặt `CLAMAV_REQUIRED=false` (ghi nhận `avStatus: "skipped-lite-profile"`) để giảm RAM trên máy cấu hình thấp. Triển khai thật **bắt buộc** chạy profile `full` với `CLAMAV_REQUIRED=true`.
-3. **Bắt buộc thay bí mật & HTTPS:** Đổi toàn bộ mật khẩu mặc định, xóa tài khoản thử (`hoa`, `tuan`, `lua`, `htxlua`, `ocop`, `tester`, `viewer`), chuyển Keycloak sang chế độ `start` sau reverse proxy HTTPS, và chạy vượt qua toàn bộ kiểm tra của `node scripts/prod-check.js --env .env` (xem [`docs/TRIEN-KHAI-INTERNET.md`](docs/TRIEN-KHAI-INTERNET.md)).
+3. **Bắt buộc thay bí mật & HTTPS:** Đổi toàn bộ mật khẩu mặc định, xóa tài khoản thử (`admin`, `gom`, `lua`, `htxgom`, `htxlua`, `ocop`, `viewer`), chuyển Keycloak sang chế độ `start` sau reverse proxy HTTPS, và chạy vượt qua toàn bộ kiểm tra của `node scripts/prod-check.js --env .env` (xem [`docs/TRIEN-KHAI-INTERNET.md`](docs/TRIEN-KHAI-INTERNET.md)).
