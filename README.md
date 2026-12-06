@@ -12,7 +12,7 @@ Nền tảng chuyển đổi số **mã nguồn mở thuần túy (100% Open-Cor
 > **Live Demo trên Internet (Tailscale Funnel — mở 100% qua HTTPS):**
 > - **Địa chỉ trực tiếp:** `https://langngheso.taila6a8ac.ts.net` *(hỗ trợ quét QR trực tiếp bằng điện thoại 4G)*
 > - **Trang công khai:** [`/gioi-thieu`](https://langngheso.taila6a8ac.ts.net/gioi-thieu) · [`/san-pham`](https://langngheso.taila6a8ac.ts.net/san-pham) · [`/ho-so`](https://langngheso.taila6a8ac.ts.net/ho-so) · [`/verify/GOM-BT-0001`](https://langngheso.taila6a8ac.ts.net/verify/GOM-BT-0001) · [GS1 Digital Link](https://langngheso.taila6a8ac.ts.net/01/08936756350132/10/GOM-BT-0001) · [OpenAPI Scalar Docs](https://langngheso.taila6a8ac.ts.net/api/public/trace/docs)
-> - **Tài khoản thử nhanh:** `gom` / `gom` *(Nghệ nhân Gốm Bát Tràng — đầy đủ Sổ thu chi, VietQR, hồ sơ OCOP & Trợ lý AI)* · `lua` / `lua` *(Nghệ nhân Lụa Vạn Phúc — dùng đối chứng cách ly dữ liệu HTX)*
+> - **Tài khoản thử nhanh:** `gom` / `gom` *(Nghệ nhân Gốm Bát Tràng — đầy đủ Sổ thu chi, VietQR, hồ sơ OCOP & Trợ lý AI)* · `lua` / `lua` *(Nghệ nhân Lụa Vạn Phúc — dùng đối chứng cách ly dữ liệu HTX; các tài khoản cán bộ/quản trị `admin`, `htxgom`, `htxlua`, `ocop` dùng mật khẩu ngẫu nhiên trong `.env` và OTP)*
 
 **Mục lục:** [1. Multi-tenant](#1-mô-hình-triển-khai-multi-tenant-cấp-tỉnh--liên-minh-htx) · [2. Khởi chạy Lite/Full](#2-khởi-chạy-nhanh-2-chế-độ-lite-vs-full) · [3. Kiến trúc Zero-Trust](#3-kiến-trúc-zero-trust--dòng-dữ-liệu) · [4. Điểm khác biệt kỹ thuật](#4-điểm-khác-biệt-kỹ-thuật) · [5. Giao diện](#5-giao-diện-hệ-thống-docsscreenshots) · [6. Kiểm thử & Triển khai](#6-kiểm-thử--lưu-ý-triển-khai) · [7. Lộ trình cộng đồng](#7-lộ-trình-phát-triển-cộng-đồng-roadmap) · [Quản trị & Giấy phép](#kiến-trúc-quản-trị--giấy-phép)
 
@@ -201,8 +201,8 @@ node scripts/check-ledger-trends.js               # Sổ thu chi xưởng, Zero-
 ## 7. Lộ trình phát triển cộng đồng (Roadmap)
 
 - **Ngắn hạn (`v1.1`):** Bổ sung kênh gửi liên kết mời qua Email/Zalo OA, bổ sung bước cán bộ HTX xác thực từng công đoạn sản xuất, và mở rộng thư viện mẫu ngành nghề cộng đồng (mây tre đan, sơn mài, chè đặc sản qua `config/sectors.json`).
-- **Trung hạn (`v1.2`):** Triển khai bộ cảm biến nhiệt độ thực tế (ESP32 + cặp nhiệt điện + chữ ký số Ed25519) tại xưởng mẫu để hiệu chuẩn `kiln-profiles.json` (`verified: true`) và chuẩn hóa kết nối cổng truy xuất quốc gia.
-- **Dài hạn (`v2.0`):** Đóng gói Helm Chart / Kubernetes cho triển khai cụm liên tỉnh, mở cơ chế đóng góp hồ sơ địa phương mới qua hệ thống plugin JSON Schema theo quy trình [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Trung hạn (`v1.2`):** Triển khai bộ cảm biến nhiệt độ thực tế (ESP32 + cặp nhiệt điện + chữ ký số Ed25519) tại xưởng mẫu để hiệu chuẩn `kiln-profiles.json` (`verified: true`), bổ sung tầng **quan sát tập trung (Observability: Prometheus + Grafana + Loki)** cho APISIX/PostgreSQL/MinIO/Flowable/`trace-api`, và chuẩn hóa kết nối cổng truy xuất quốc gia.
+- **Dài hạn (`v2.0`):** Đóng gói **Helm Chart / Kubernetes** kết hợp quy trình **GitOps (Argo CD / Flux CD)** cho triển khai đa cụm liên tỉnh, mở cơ chế đóng góp hồ sơ địa phương mới qua hệ thống plugin JSON Schema theo quy trình [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 

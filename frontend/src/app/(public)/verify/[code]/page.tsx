@@ -201,7 +201,9 @@ function Verify() {
     <div className="min-h-screen bg-canvas">
       <header className="relative overflow-hidden bg-stone-900 text-white">
         <Photo
-          src={product?.sector === "lua" ? "/illustrations/craft-generic.svg" : "/illustrations/hero-workshop.svg"}
+          src={product?.sector === "lua" ? "/photos/craft-1.jpg" : "/photos/hero-painter.jpg"}
+          fallbackSrc={product?.sector === "lua" ? "/illustrations/craft-generic.svg" : "/illustrations/hero-workshop.svg"}
+          eager
           className="absolute inset-0 h-full w-full object-cover opacity-40"
         />
         <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_85%_0%,rgba(217,96,44,0.55),transparent_55%),radial-gradient(ellipse_at_0%_100%,rgba(130,50,25,0.6),transparent_50%)]" />

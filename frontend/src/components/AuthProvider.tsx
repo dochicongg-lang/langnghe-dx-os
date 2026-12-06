@@ -3,7 +3,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { SkeletonShell } from "./Skeleton";
+import LoadingPlate from "./LoadingPlate";
 import {
   createContext,
   useCallback,
@@ -243,7 +243,7 @@ export default function AuthProvider({
     );
   }
   if (!value) {
-    return <SkeletonShell />;
+    return <LoadingPlate />;
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

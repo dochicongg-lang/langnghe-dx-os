@@ -4,6 +4,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import LoadingPlate from "@/components/LoadingPlate";
 import Logo from "@/components/Logo";
 import { getKeycloak, initKeycloak } from "@/lib/keycloak";
 
@@ -69,5 +70,5 @@ export default function EnterPage() {
     );
   }
 
-  return null;
+  return <LoadingPlate label="Đang chuyển sang trang đăng nhập…" />;
 }

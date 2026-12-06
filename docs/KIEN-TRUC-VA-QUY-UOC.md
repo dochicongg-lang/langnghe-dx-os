@@ -13,7 +13,7 @@ Mục tiêu là xây dựng một mô hình thực hành số dựa trên Khung 
 - **Workflow**: Flowable
 - **Database**: PostgreSQL
 - **Object Storage**: MinIO
-- **Frontend**: Next.js (dựa trên template TailAdmin)
+- **Frontend**: Next.js 16 + React 19 + Tailwind CSS 4 (giao diện tự dựng riêng cho làng nghề, không dùng template TailAdmin)
 
 ## Quy tắc và Ranh giới Kiến trúc
 - **TUYỆT ĐỐI KHÔNG** viết code giao diện (UI) trong Tầng 1. Mọi dịch vụ ở Tầng 1 chỉ được giao tiếp qua REST API.
@@ -24,7 +24,7 @@ Mục tiêu là xây dựng một mô hình thực hành số dựa trên Khung 
 
 ## Lệnh thường dùng
 - Khởi động hệ thống: `docker compose up -d`
-- Sao lưu / khôi phục / tự phục hồi: `bash scripts/backup.sh`, `bash scripts/restore.sh <thư-mục> --yes` (xóa dữ liệu hiện có), `bash scripts/heal.sh`; kiểm chứng thật: `node scripts/check-backup-restore.js`, `node scripts/check-audit-anchor.js`, `node scripts/check-malware-scan.js`; đặt lại OTP của tuan: `bash scripts/reset-otp.sh`
+- Sao lưu / khôi phục / tự phục hồi: `bash scripts/backup.sh`, `bash scripts/restore.sh <thư-mục> --yes` (xóa dữ liệu hiện có), `bash scripts/heal.sh`; kiểm chứng thật: `node scripts/check-backup-restore.js`, `node scripts/check-audit-anchor.js`, `node scripts/check-malware-scan.js`; đặt lại OTP cán bộ HTX: `bash scripts/reset-otp.sh htxgom` (hoặc `htxlua`)
 - Chạy frontend: `cd frontend && npm run dev`
 - Chạy script giả lập IoT: `node backend/simulate-iot.js` (thêm `--post` để ghi lên MinIO)
 - Cài đặt/nâng cấp một lệnh (idempotent): `bash scripts/upgrade.sh` (đồng bộ `.env` chỉ bổ sung khóa thiếu và sinh khóa `change_me_*` ngẫu nhiên, `docker compose up`, `setup-keycloak-roles.sh`, `setup-apisix-routes.sh`, `check-iot-permissions.sh`)
@@ -32,7 +32,9 @@ Mục tiêu là xây dựng một mô hình thực hành số dựa trên Khung 
 - Tạo gói phát hành (LF, có kiểm): `bash scripts/make-release-archive.sh <phiên-bản>` (CI chạy `--check`); gói v0.1.0–v0.2.1 đã đăng bị CRLF. Đã thử Debian/Alpine (test đơn vị, cú pháp, build giao diện), và đã kiểm chứng chạy Docker Compose đầy đủ (Zero-Trust, OCOP BPMN, Audit) tự động trên Ubuntu Linux (`ubuntu-latest`) qua GitHub Actions CI; chưa thử trên macOS.
 - Test backend Tầng 3: `cd services/trace-api && npm test` (node:test, không cần cài thêm; quy trình OCOP thật qua cổng gác: `node scripts/check-ocop-flow.js`); test script `.env`: `bash scripts/tests/test-env-sync.sh`
 
-## Trạng thái hiện tại (cập nhật 2026-11-12)
+## Nhật ký lịch sử phát triển (lưu trữ từ tháng 11/2026)
+
+> **Lưu ý:** Các ghi chú dưới đây lưu giữ nhật ký kỹ thuật theo dòng thời gian phát triển từ tháng 11/2026 (một số tên tài khoản thử cũ như `hoa`/`tuan`/`tester`, ghi chú `verified: false` của hồ sơ OCOP hay "chưa triển khai" chỉ phản ánh trạng thái tại thời điểm viết). Để xem trạng thái hiện hành của phiên bản **`v1.0.1`**, vui lòng đọc [`README.md`](../README.md), [`docs/BENCHMARK-VA-KIEM-CHUNG.md`](BENCHMARK-VA-KIEM-CHUNG.md), [`docs/TRIEN-KHAI-INTERNET.md`](TRIEN-KHAI-INTERNET.md) và [`docs/adr/`](adr/README.md).
 Hướng dẫn chạy từng bước cho người mới: `docs/HUONG-DAN-CHAY.md`. Người dùng là người mới, cần giải thích kỹ khi hướng dẫn chạy.
 
 **Đã có (đều đã merge vào `main`):**
