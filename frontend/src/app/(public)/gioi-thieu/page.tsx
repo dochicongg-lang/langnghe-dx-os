@@ -68,7 +68,7 @@ export default function IntroPage() {
 
       <main className="page-enter">
         <section className="relative overflow-hidden bg-stone-900 text-white">
-          <Photo src="/photos/hero-painter.jpg" className="absolute inset-0 h-full w-full object-cover object-right opacity-90" />
+          <Photo src="/illustrations/hero-workshop.svg" className="absolute inset-0 h-full w-full object-cover object-right opacity-90" />
           <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,rgba(28,16,10,0.94)_0%,rgba(28,16,10,0.72)_42%,rgba(28,16,10,0.08)_100%)]" />
           <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-24">
             <h1 className="max-w-3xl font-display text-4xl font-bold leading-[1.12] tracking-tight sm:text-5xl">Giữ lửa nghề xưa, gửi trọn niềm tin trong từng sản phẩm</h1>

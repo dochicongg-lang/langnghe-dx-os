@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import KilnCurve from "@/components/KilnCurve";
+import Photo from "@/components/Photo";
 import StageIcon from "@/components/StageIcon";
 import SupplyChainGraph from "@/components/SupplyChainGraph";
 import { SkeletonDetail, SkeletonLine } from "@/components/Skeleton";
@@ -199,10 +200,10 @@ function Verify() {
   return (
     <div className="min-h-screen bg-canvas">
       <header className="relative overflow-hidden bg-stone-900 text-white">
-        {hasPhotos && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={product?.sector === "lua" ? "/photos/craft-1.jpg" : "/photos/hero-painter.jpg"} alt="" aria-hidden="true" onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover opacity-40" />
-        )}
+        <Photo
+          src={product?.sector === "lua" ? "/illustrations/craft-generic.svg" : "/illustrations/hero-workshop.svg"}
+          className="absolute inset-0 h-full w-full object-cover opacity-40"
+        />
         <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_85%_0%,rgba(217,96,44,0.55),transparent_55%),radial-gradient(ellipse_at_0%_100%,rgba(130,50,25,0.6),transparent_50%)]" />
         <div className="relative mx-auto max-w-5xl px-4 pb-16 pt-8 sm:pt-12">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-300">Làng Nghề Số · Tra cứu nguồn gốc</p>

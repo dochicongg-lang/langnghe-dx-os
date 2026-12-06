@@ -60,7 +60,7 @@ node scripts/seed-demo.js     # Nạp dữ liệu mẫu gốm & lụa (an toàn 
   - Tra cứu sản phẩm công khai: `http://localhost:3000/san-pham`
   - Tra cứu trạng thái hồ sơ OCOP công khai: `http://localhost:3000/ho-so`
   - Truy xuất nguồn gốc sản phẩm mẫu: `http://localhost:3000/verify/GOM-BT-0001`
-  - Chuẩn GS1 Digital Link: `http://localhost:3000/01/08936001230018/10/GOM-BT-0001`
+  - Chuẩn GS1 Digital Link: `http://localhost:3000/01/08936756350132/10/GOM-BT-0001`
   - Tài liệu API tương tác công khai (Scalar OpenAPI 3.1): `http://localhost:3000/api/public/trace/docs` (hoặc `/api/trace/v1/docs` qua APISIX JWT)
 
 ---
