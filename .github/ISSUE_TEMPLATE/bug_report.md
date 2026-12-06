@@ -20,6 +20,6 @@ Lỗi là gì, xảy ra ở đâu (trang, API, script)?
 **Môi trường**
 - Phiên bản (xem `CHANGELOG.md`) hoặc mã commit:
 - Hệ điều hành, phiên bản Docker, phiên bản Node.js:
-- Tài khoản/vai trò đang dùng (hoa, tuan, ocop, tester, viewer…):
+- Tài khoản/vai trò đang dùng (admin, gom, lua, htxgom, htxlua, ocop…):
 
 Lưu ý: không dán mật khẩu, khóa hay token thật vào issue.

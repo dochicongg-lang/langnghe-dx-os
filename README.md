@@ -51,7 +51,7 @@ node scripts/seed-demo.js     # Nạp dữ liệu mẫu gốm & lụa (an toàn 
 
 | Tài khoản | Vai trò | HTX (`coop`) | Ghi chú |
 |---|---|---|---|
-| `admin` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo *(trước đây là `tester`)* |
+| `admin` | Quản trị (`admin`) | Toàn hệ thống | Quản trị, cấu hình & duyệt cảnh báo |
 | `gom` | Nghệ nhân (`producer`) | `htx-demo` (Gốm) | Lập sản phẩm, sổ thu chi xưởng & hồ sơ OCOP *(mật khẩu mặc định `gom`)* |
 | `lua` | Nghệ nhân (`producer`) | `htx-lua` (Lụa) | Cách ly hoàn toàn khỏi `htx-demo` *(mật khẩu mặc định `lua`)* |
 | `htxgom` | Cán bộ HTX (`coop-officer`) | `htx-demo` (Gốm) | Sơ duyệt hồ sơ HTX Gốm *(bắt buộc OTP khi đăng nhập trình duyệt; chạy `bash scripts/reset-otp.sh htxgom` khi cần test CLI)* |
@@ -117,6 +117,17 @@ flowchart LR
 **Nguyên tắc bảo mật cốt lõi:**
 1. **Không giữ quyền tối cao ở tầng ứng dụng:** `trace-api` đọc bucket IoT bằng tài khoản chỉ-đọc `TRACE_S3_USER` (tuyệt đối không dùng `MINIO_ROOT_USER`).
 2. **Bảo vệ Flowable & MinIO đa lớp:** Flowable không mở cổng ra host; `trace-api` chỉ gọi được đúng 3 thao tác quy trình OCOP qua cổng nội bộ APISIX `:9081` ([`apisix/`](apisix/)). Mọi truy cập S3 trực tiếp vào bucket nhạy cảm đều bị IAM policy từ chối, và APISIX chặn header gỡ khóa `Governance`.
+
+### Ánh xạ Khung kiến trúc DX-OS 3 tầng & Không gian H-P-D-I
+
+| Tầng / Không gian | Nguyên tắc DX-OS | Hiện thực chiều sâu trong kho mã |
+|---|---|---|
+| **Tầng 1 — Headless Core** | 0% giao diện, chỉ cung cấp dịch vụ lõi qua API & giao thức chuẩn | **Identity/SSO & MFA:** Keycloak 26 · **Zero-Trust Gateway:** Apache APISIX 3.9 + etcd + Lua Guard · **Workflow Engine:** Flowable 7.0.1 (khóa cổng host) · **Data & Security:** PostgreSQL 16 + MinIO WORM Object Lock (4 bucket tách quyền) + DuckDB + ClamAV 1.4 + Mosquitto/Ed25519 |
+| **Tầng 2 — H (Human)** | Một lần đăng nhập, định danh chuẩn & phân quyền theo vai trò | Đăng nhập OIDC PKCE; phân quyền 1 nguồn từ `config/access.json` + cách ly `coop`; OTP bắt buộc cho cán bộ HTX; tự mời thành viên qua liên kết/QR dùng một lần (`/thanh-vien`, `/moi/[token]`) |
+| **Tầng 2 — P (Process)** | Số hóa luồng công việc & kiểm soát lỗi đầu vào (Poka-yoke) | Quy trình OCOP BPMN 2.0 trên Flowable (Timer `P12D`/`P15D`, Hội đồng song song); chặn sai định dạng/mã độc (`magic bytes` + ClamAV + khóa dòng DB + máy trạng thái); nhắc hạn & xuất biên bản PDF có SHA-256 (`/process`, `/ocop`) |
+| **Tầng 2 — D (Data)** | Dữ liệu đồng bộ, bất biến & mở theo chuẩn liên thông | Vòng đời nóng (`PostgreSQL`) → lạnh (`NDJSON.gz` SHA-256) → **Kho dữ liệu phân tích** Parquet Hive (DuckDB + truy vết lineage); `audit_log` nối chuỗi băm + neo WORM; chuẩn OpenAPI 3.1, GS1 Digital Link, EPCIS 2.0, XML QĐ 1450, VietQR (`/data`) |
+| **Tầng 2 — I (Intelligence)** | Phân tích giải thích được & Tác tử có người duyệt (HITL) | Phân tích lò nung/bể nhuộm (**Heat Work**, **Sakoe-Chiba DTW**, chống `curve-replay`/`synthetic-smooth`); xu hướng thị trường ẩn danh (`k ≥ 3`, MAD, khử mùa vụ); **Tác tử HITL** (`agent_proposals`) & **Trợ lý AI 3 nhân vật Zero-Leakage** (BM25 + How-To Router + Ollama `qwen2.5:0.5b` tùy chọn) (`/intelligence`, `/tro-ly`) |
+| **Tầng 3 — Nghiệp vụ** | Ứng dụng chuyên ngành tách rời lõi, mở rộng không sửa FE | `services/trace-api/` (8 router độc lập): **(1)** Truy xuất nguồn gốc đa ngành (Gốm + Lụa, thêm ngành từ JSON), **(2)** Hỗ trợ hồ sơ OCOP, **(3)** Sổ thu chi xưởng không nhập tay S1a/S3-HKD (`/thu-nhap`) |
 
 ### Bảng công nghệ & chuẩn mở cốt lõi
 

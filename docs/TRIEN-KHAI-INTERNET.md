@@ -76,7 +76,7 @@ Những thay đổi cấu hình phải làm cùng lúc:
 
 - **Sao lưu định kỳ (cron hàng ngày lúc 02:30):** `30 2 * * * cd /root/langnghe-dx-os && bash scripts/backup.sh --keep 7 >> /var/log/dxos-backup.log 2>&1` (đưa bản sao lưu ra khỏi máy chủ vì có chứa `.env`, thử khôi phục định kỳ trên máy khác).
 - **Tự phục hồi (cron mỗi 5 phút):** `*/5 * * * * cd /root/langnghe-dx-os && bash scripts/heal.sh >> /var/log/dxos-heal.log 2>&1` (xem [`docs/HUONG-DAN-CHAY.md`](HUONG-DAN-CHAY.md), mục 13).
-- **Nhật ký kiểm toán:** đã chống sửa lén và được neo định kỳ vào bucket có khóa; kiểm tra toàn vẹn ở trang Data.
+- **Nhật ký kiểm toán:** đã chống sửa lén và được neo định kỳ vào bucket có khóa; kiểm tra toàn vẹn qua API `GET /api/trace/audit/verify` hoặc script `node scripts/check-audit-log.js`.
 - **Nâng cấp:** `git pull`, rồi `bash scripts/upgrade.sh` (an toàn chạy lại; tự restart cổng gác để nhận cấu hình mới).
 
 ## 7. Kiểm tra cuối
