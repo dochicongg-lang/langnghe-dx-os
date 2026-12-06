@@ -113,7 +113,7 @@ export default function DatePartInput({
     <div
       role="group"
       aria-label={label}
-      className={`inline-flex items-center rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500 ${className}`}
+      className={`inline-flex h-[38px] items-center rounded-lg border border-stone-300 bg-white px-2.5 text-xs text-stone-800 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500 ${className}`}
     >
       {name && <input type="hidden" name={name} value={partsToIso(value)} />}
       <input
@@ -125,9 +125,9 @@ export default function DatePartInput({
         placeholder="dd"
         aria-label={`${label} - ngày`}
         maxLength={2}
-        className="w-6 bg-transparent text-center outline-none placeholder:text-stone-400"
+        className="w-6 border-0 bg-transparent p-0 text-center shadow-none outline-none ring-0 placeholder:text-stone-400"
       />
-      <span aria-hidden="true" className="select-none text-stone-400">/</span>
+      <span aria-hidden="true" className="select-none px-0.5 text-stone-400">/</span>
       <input
         ref={mRef}
         type="text"
@@ -140,9 +140,9 @@ export default function DatePartInput({
         placeholder="mm"
         aria-label={`${label} - tháng`}
         maxLength={2}
-        className="w-7 bg-transparent text-center outline-none placeholder:text-stone-400"
+        className="w-7 border-0 bg-transparent p-0 text-center shadow-none outline-none ring-0 placeholder:text-stone-400"
       />
-      <span aria-hidden="true" className="select-none text-stone-400">/</span>
+      <span aria-hidden="true" className="select-none px-0.5 text-stone-400">/</span>
       <input
         ref={yRef}
         type="text"
@@ -155,7 +155,7 @@ export default function DatePartInput({
         placeholder="yyyy"
         aria-label={`${label} - năm`}
         maxLength={4}
-        className="w-10 bg-transparent text-center outline-none placeholder:text-stone-400"
+        className="w-10 border-0 bg-transparent p-0 text-center shadow-none outline-none ring-0 placeholder:text-stone-400"
       />
     </div>
   );

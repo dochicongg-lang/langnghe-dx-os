@@ -163,9 +163,17 @@ export function fmtVnd(amount: number, masked = false): string {
   return `${Math.round(Number(amount || 0)).toLocaleString("vi-VN")} đ`;
 }
 
+const CHANNEL_FALLBACK_LABELS: Record<string, string> = {
+  "hoi-cho-ocop": "Hội chợ OCOP",
+  "tai-xuong": "Tại xưởng / Khách du lịch",
+  "dai-ly": "Đại lý / Khách sỉ",
+  "online": "Bán trực tuyến",
+  "livestream": "Livestream / Mạng xã hội",
+};
+
 export function channelLabel(profile: LedgerProfile | null, key: string | null): string {
   if (!key) return "—";
-  return profile?.channels.find((c) => c.key === key)?.label ?? key;
+  return profile?.channels.find((c) => c.key === key)?.label ?? CHANNEL_FALLBACK_LABELS[key] ?? key;
 }
 
 export function paymentLabel(profile: LedgerProfile | null, key: string): string {

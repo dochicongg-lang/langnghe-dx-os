@@ -352,14 +352,14 @@ export default function WorkshopLedgerPage() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-xs">
+                <table className="w-full min-w-[780px] text-left text-xs">
                   <thead className="border-b border-stone-200 text-[11px] uppercase text-stone-500">
                     <tr>
-                      <th className="py-2 pr-3">Ngày</th>
+                      <th className="w-px py-2 pr-3 whitespace-nowrap">Ngày</th>
                       <th className="py-2 pr-3">Nội dung</th>
-                      <th className="py-2 pr-3">Hình thức</th>
-                      <th className="py-2 pr-3 text-right">Số tiền</th>
-                      <th className="py-2 text-right">Trạng thái</th>
+                      <th className="w-px py-2 pr-3 whitespace-nowrap">Hình thức</th>
+                      <th className="w-px py-2 pr-3 text-right whitespace-nowrap">Số tiền</th>
+                      <th className="w-px py-2 text-right whitespace-nowrap">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -369,7 +369,7 @@ export default function WorkshopLedgerPage() {
                       const detail = [e.counterparty_name, e.note].filter(Boolean).join(" · ");
                       return (
                         <tr key={e.id} className="align-middle hover:bg-stone-50/70">
-                          <td className="py-2 pr-3 whitespace-nowrap font-medium text-stone-700">{fmtDay(e.occurred_on)}</td>
+                          <td className="w-px py-2 pr-3 whitespace-nowrap font-medium text-stone-700">{fmtDay(e.occurred_on)}</td>
                           <td className="py-2 pr-3">
                             <div className="flex flex-wrap items-center gap-1.5 text-stone-900">
                               {e.product_code ? (
@@ -383,30 +383,30 @@ export default function WorkshopLedgerPage() {
                               {detail && <span className="text-stone-500">· {detail}</span>}
                             </div>
                           </td>
-                          <td className="py-2 pr-3 whitespace-nowrap text-stone-600">{paymentLabel(profile, e.payment_method)}</td>
-                          <td className={`py-2 pr-3 text-right font-semibold whitespace-nowrap ${e.entry_type === "income" ? "text-emerald-700" : "text-stone-900"}`}>
+                          <td className="w-px py-2 pr-3 whitespace-nowrap text-stone-600">{paymentLabel(profile, e.payment_method)}</td>
+                          <td style={{ whiteSpace: "nowrap" }} className={`w-px py-2 pr-3 text-right font-semibold whitespace-nowrap ${e.entry_type === "income" ? "text-emerald-700" : "text-stone-900"}`}>
                             {e.entry_type === "income" ? "+" : "-"}
                             {fmtVnd(e.amount_vnd, masked)}
                           </td>
-                          <td className="py-2 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-2">
+                          <td style={{ whiteSpace: "nowrap" }} className="w-px py-2 text-right whitespace-nowrap">
+                            <div style={{ whiteSpace: "nowrap" }} className="inline-flex items-center gap-2 whitespace-nowrap">
                               {owed > 0 ? (
-                                <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
+                                <span style={{ whiteSpace: "nowrap" }} className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
                                   Còn nợ {fmtVnd(owed, masked)}
                                 </span>
                               ) : nonCashWarn ? (
-                                <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
+                                <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
                                   Tiền mặt lớn
                                 </span>
                               ) : (
-                                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-600">Đầy đủ</span>
+                                <span className="whitespace-nowrap rounded-full bg-stone-100 px-2 py-0.5 text-stone-600">Đầy đủ</span>
                               )}
                               {owed > 0 && (
-                                <button type="button" onClick={() => void markFullyPaid(e)} className="font-medium text-brand-700 hover:underline">
+                                <button type="button" onClick={() => void markFullyPaid(e)} className="whitespace-nowrap font-medium text-brand-700 hover:underline">
                                   Thu đủ
                                 </button>
                               )}
-                              <button type="button" onClick={() => setVoidTarget(e)} className="text-stone-400 hover:text-red-700">
+                              <button type="button" onClick={() => setVoidTarget(e)} className="whitespace-nowrap text-stone-400 hover:text-red-700">
                                 Hủy
                               </button>
                             </div>

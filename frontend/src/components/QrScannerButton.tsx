@@ -107,7 +107,7 @@ export default function QrScannerButton({
           setErr(null);
           setOpen(true);
         }}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-800 hover:bg-stone-50"
+        className="inline-flex h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium text-stone-800 hover:bg-stone-50"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M4 7V4h3M17 4h3v3M4 17v3h3M17 20h3v-3M7 12h10" />

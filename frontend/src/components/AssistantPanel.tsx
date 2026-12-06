@@ -197,7 +197,7 @@ export default function AssistantPanel({ compact = false }: { compact?: boolean 
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${pillCls}`}>{meta.roleLabel}</span>
             {user.coop && (
               <span className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 text-xs font-medium text-stone-700">
-                HTX: {user.coop}
+                HTX: {user.coop === "htx-demo" ? "Gốm Bát Tràng" : user.coop === "htx-lua" ? "Lụa Vạn Phúc" : user.coop}
               </span>
             )}
           </div>
@@ -218,7 +218,7 @@ export default function AssistantPanel({ compact = false }: { compact?: boolean 
       </div>
 
       <form
-        className="mt-3 flex gap-2"
+        className="mt-3 flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void ask(q);
@@ -233,9 +233,9 @@ export default function AssistantPanel({ compact = false }: { compact?: boolean 
           onChange={(e) => setQ(e.target.value)}
           maxLength={300}
           placeholder={meta.suggestions[0] ?? "Nhập câu hỏi trong phạm vi công việc của bạn..."}
-          className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+          className="h-[38px] min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
         />
-        <button type="submit" disabled={busy || !q.trim()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+        <button type="submit" disabled={busy || !q.trim()} className="h-[38px] shrink-0 whitespace-nowrap rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
           {busy ? "Đang tra…" : "Hỏi"}
         </button>
       </form>

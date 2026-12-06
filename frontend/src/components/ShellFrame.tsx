@@ -38,7 +38,7 @@ export default function ShellFrame({ children }: { children: React.ReactNode }) 
             </div>
           )}
         </main>
-        <footer className="border-t border-stone-200 bg-white/60 px-4 py-4 text-center text-xs text-stone-500">
+        <footer className="border-t border-stone-200 bg-white/60 px-4 pt-4 pb-16 text-center text-xs text-stone-500">
           <div className="mx-auto flex max-w-5xl flex-col items-center gap-1">
             <p className="text-stone-600">
               <span className="font-semibold text-stone-800">Làng Nghề Số</span>

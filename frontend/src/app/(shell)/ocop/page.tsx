@@ -247,7 +247,7 @@ export default function OcopPage() {
                                 </span>
                               )}
                             </label>
-                            <button type="button" onClick={() => setStep(2)} disabled={!pname.trim()} className="w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                            <button type="button" onClick={() => setStep(2)} disabled={!pname.trim()} className="h-[38px] w-full rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
                               Tiếp tục: Tự chấm điểm ›
                             </button>
                 </div>
@@ -256,8 +256,8 @@ export default function OcopPage() {
                               <legend className="px-1 text-sm text-stone-600">Tự chấm điểm (dự kiến)<Tip text="Điểm dự kiến để ước hạng sao. Điểm chính thức do Hội đồng quyết định." /></legend>
                               <div className="grid grid-cols-3 gap-2">
                                 {parts.map((p) => (
-                                  <label key={p.key} className="block text-xs text-stone-500" title={p.label}>
-                                    {p.key} (tối đa {p.max})
+                                  <label key={p.key} className="flex flex-col justify-between gap-1 text-xs text-stone-600" title={p.label}>
+                                    <span>{p.label} (tối đa {p.max})</span>
                                     <input
                                       type="number"
                                       min={0}

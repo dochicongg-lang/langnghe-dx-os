@@ -6,7 +6,7 @@ import { create as createQr } from "qrcode";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import Card from "./Card";
-import DatePartInput, { isoToParts, partsToIso } from "./DatePartInput";
+import DatePartInput, { EMPTY_DATE_PARTS, partsToIso, type DateParts } from "./DatePartInput";
 import QrScannerButton from "./QrScannerButton";
 import {
   fmtVnd,
@@ -22,7 +22,7 @@ import type { Sector } from "@/lib/sectors";
 import { fmtDay, type ProductSummary } from "@/lib/trace";
 
 const inputCls =
-  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500";
+  "h-[38px] w-full min-w-0 truncate whitespace-nowrap rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500";
 
 function buildQrSvgPath(text: string) {
   const { modules } = createQr(text, { errorCorrectionLevel: "M" });
@@ -80,7 +80,9 @@ export default function AutoLedgerTools({
   const [dAmount, setDAmount] = useState("");
   const [dPaid, setDPaid] = useState("");
   const [dPartner, setDPartner] = useState("");
-  const [dDue, setDDue] = useState("");
+  const [pickedFileName, setPickedFileName] = useState("");
+  const [dDueParts, setDDueParts] = useState<DateParts>(EMPTY_DATE_PARTS);
+  const dDue = partsToIso(dDueParts);
   const [dLocation, setDLocation] = useState("Xuất xưởng giao đại lý");
 
   function extractProductCodeFromQr(raw: string): string {
@@ -124,6 +126,7 @@ export default function AutoLedgerTools({
   async function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPickedFileName(file.name);
     const text = await file.text();
     const isXml = file.name.toLowerCase().endsWith(".xml") || text.trimStart().startsWith("<");
     const mode = isXml ? "einvoice_xml" : "bank_csv";
@@ -327,7 +330,7 @@ export default function AutoLedgerTools({
       setDAmount("");
       setDPaid("");
       setDPartner("");
-      setDDue("");
+      setDDueParts(EMPTY_DATE_PARTS);
       await onCommitted(`Đã ghi công đoạn phân phối cho lô ${targetCode} và tạo sổ thu kèm mã đối soát ${j.reconcile_code}.`);
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : "Không thực hiện được xuất hàng");
@@ -368,7 +371,7 @@ export default function AutoLedgerTools({
 
       {toolTab === "import" && (
         <div className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-[170px_1fr_1.45fr]">
             <label className="block text-xs">
               <span className="mb-1 block font-medium text-stone-600">Ngành nghề</span>
               <select value={effectiveImportSector} onChange={(e) => setImportSector(e.target.value)} className={inputCls}>
@@ -380,15 +383,14 @@ export default function AutoLedgerTools({
               </select>
             </label>
 
-            <label className="block text-xs">
+            <div className="block text-xs">
               <span className="mb-1 block font-medium text-stone-600">Tải tệp hóa đơn / sao kê</span>
-              <input
-                type="file"
-                accept=".xml,.csv,.txt"
-                onChange={(e) => void onPickFile(e)}
-                className="block w-full rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-1.5 text-xs text-stone-700"
-              />
-            </label>
+              <label className="flex h-[38px] w-full cursor-pointer items-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 text-xs text-stone-700 hover:bg-stone-100">
+                <span className="shrink-0 rounded bg-white px-2 py-0.5 font-semibold text-stone-700 ring-1 ring-stone-300">Chọn tệp</span>
+                <span className="truncate text-stone-500">{pickedFileName || "XML, CSV hoặc TXT"}</span>
+                <input type="file" accept=".xml,.csv,.txt" onChange={(e) => void onPickFile(e)} className="sr-only" />
+              </label>
+            </div>
 
             <div className="block text-xs">
               <span className="mb-1 block font-medium text-stone-600">Hoặc quét / dán mã QR hóa đơn</span>
@@ -397,7 +399,7 @@ export default function AutoLedgerTools({
                   value={qrInput}
                   onChange={(e) => setQrInput(e.target.value)}
                   placeholder="Dán mã QR..."
-                  className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900"
+                  className="h-[38px] min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 text-xs text-stone-900"
                 />
                 <QrScannerButton
                   label="Quét QR"
@@ -414,7 +416,7 @@ export default function AutoLedgerTools({
                     setImportMode("einvoice_qr");
                     void runPreview("einvoice_qr", { content: qrInput });
                   }}
-                  className="rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+                  className="h-[38px] shrink-0 whitespace-nowrap rounded-lg bg-stone-900 px-3 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
                 >
                   Đọc
                 </button>
@@ -557,7 +559,7 @@ export default function AutoLedgerTools({
                   <input value={accountNo} onChange={(e) => setAccountNo(e.target.value)} required className={inputCls} />
                 </label>
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr]">
                 <label className="block text-xs">
                   <span className="mb-1 block text-stone-600">Gắn lô</span>
                   <select value={vqrProduct} onChange={(e) => setVqrProduct(e.target.value)} className={inputCls}>
@@ -578,7 +580,7 @@ export default function AutoLedgerTools({
                   <input value={vqrNote} onChange={(e) => setVqrNote(e.target.value)} maxLength={30} className={inputCls} />
                 </label>
               </div>
-              <button type="submit" disabled={busy} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+              <button type="submit" disabled={busy} className="h-[38px] whitespace-nowrap rounded-lg bg-brand-600 px-4 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                 Tạo mã nhận tiền
               </button>
             </form>
@@ -711,7 +713,7 @@ export default function AutoLedgerTools({
               }}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block text-xs">
               <span className="mb-1 block text-stone-600">Sản phẩm / Lô hàng *</span>
               <select value={dProduct || products[0]?.code || ""} onChange={(e) => setDProduct(e.target.value)} className={inputCls}>
@@ -744,9 +746,9 @@ export default function AutoLedgerTools({
               <span className="mb-1 block text-stone-600">Hạn thanh toán</span>
               <DatePartInput
                 label="Hạn thanh toán"
-                value={isoToParts(dDue)}
-                onChange={(p) => setDDue(partsToIso(p))}
-                className="w-full py-2"
+                value={dDueParts}
+                onChange={setDDueParts}
+                className="w-full"
               />
             </label>
             <label className="block text-xs">
@@ -754,7 +756,7 @@ export default function AutoLedgerTools({
               <input value={dLocation} onChange={(e) => setDLocation(e.target.value)} className={inputCls} />
             </label>
           </div>
-          <button type="submit" disabled={busy || !products.length} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+          <button type="submit" disabled={busy || !products.length} className="h-[38px] whitespace-nowrap rounded-lg bg-brand-600 px-4 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
             Xuất giao đại lý & Ghi sổ
           </button>
         </form>

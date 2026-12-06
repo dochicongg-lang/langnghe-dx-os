@@ -434,7 +434,7 @@ function compareToReference(curve, ref, terms = {}) {
     if (cur && (!best || cur.end - cur.start > best.end - best.start)) best = { ...cur };
   });
   if (!best || best.end - best.start + 1 < 3) {
-    return { level: "ok", dtwC, text: `${T.curve} nằm trong dải thường gặp của các ${T.batch} đạt trước đó (sai lệch DTW ${dtwC} °C).` };
+    return { level: "ok", dtwC, text: `${T.curve} nằm trong dải thường gặp của các ${T.batch} đạt trước đó (sai lệch đường cong nhiệt ${dtwC} °C).` };
   }
   const len = best.end - best.start + 1;
   const hour = (i) => Math.round(((i / (r.length - 1)) * spanMin) / 6) / 10;
@@ -442,7 +442,7 @@ function compareToReference(curve, ref, terms = {}) {
   return {
     level: "warn",
     dtwC,
-    text: `Từ khoảng giờ thứ ${hour(best.start)} đến giờ thứ ${hour(best.end)}, ${T.batch} này ${best.side > 0 ? "cao hơn" : "thấp hơn"} dải thường gặp của các ${T.batch} đạt khoảng ${diff} °C (sai lệch DTW ${dtwC} °C).`,
+    text: `Từ khoảng giờ thứ ${hour(best.start)} đến giờ thứ ${hour(best.end)}, ${T.batch} này ${best.side > 0 ? "cao hơn" : "thấp hơn"} dải thường gặp của các ${T.batch} đạt khoảng ${diff} °C (sai lệch đường cong nhiệt ${dtwC} °C).`,
   };
 }
 
