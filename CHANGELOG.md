@@ -3,6 +3,11 @@
 Theo khuôn dạng [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và [Semantic Versioning](https://semver.org/lang/vi/).
 Số `#n` là pull request trên GitHub.
 
+## [1.0.2] - 2026-12-06
+
+### Sửa
+- **Tinh chỉnh giao diện & câu chữ tiếng Việt (`1c530a3`):** Căn chỉnh đồng đều bố cục nút/trường nhập ở trang OCOP, Sổ thu chi (`/thu-nhap` chống xuống dòng cột số tiền/trạng thái), `DatePartInput`, `QrScannerButton`, `AssistantPanel`, `AutoLedgerTools` và khoảng đệm chân trang `ShellFrame`; bổ sung nhãn tiếng Việt dự phòng cho kênh bán (`frontend/src/lib/ledger.ts`) và đổi thuật ngữ hiển thị `"sai lệch DTW"` → `"sai lệch đường cong nhiệt"` trong `services/trace-api/kiln.js`.
+
 ## [1.0.1] - 2026-12-06
 
 ### Sửa
