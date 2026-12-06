@@ -156,9 +156,27 @@ fi
 
 chmod 600 .env 2>/dev/null || true
 
+if [ "$FULL" = 1 ] && [ -r /proc/meminfo ]; then
+  mem_kb=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+  swap_kb=$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)
+  if [ "${mem_kb:-0}" -le 4800000 ] && [ "${swap_kb:-0}" -lt 1000000 ]; then
+    echo "CẢNH BÁO: Máy chỉ có ~$((mem_kb / 1024)) MB RAM và ít swap ($((swap_kb / 1024)) MB)."
+    echo "  Nên tạo trước 4 GB swap (sudo fallocate -l 4G /swapfile ...) để ClamAV chạy ổn định trên VPS 4 GB."
+  fi
+fi
+
 UPGRADE_ARGS=(--skip-check)
 [ "$MODE" = "demo" ] && UPGRADE_ARGS+=(--demo)
-[ "$NO_BUILD" = 1 ] && UPGRADE_ARGS+=(--no-build)
+
+if [ "$FULL" = 1 ] && [ "$NO_BUILD" = 0 ]; then
+  echo "==> [2b/6] Dựng sẵn image trước khi bật ClamAV (tiết kiệm RAM trên VPS 4 GB)"
+  set -a; . ./.env; set +a
+  docker compose stop clamav >/dev/null 2>&1 || true
+  docker compose --profile full build trace-api frontend iot-mqtt-bridge
+  UPGRADE_ARGS+=(--no-build)
+elif [ "$NO_BUILD" = 1 ]; then
+  UPGRADE_ARGS+=(--no-build)
+fi
 
 echo "==> [3/6] Dựng dịch vụ và thiết lập Keycloak / APISIX / Flowable"
 bash scripts/upgrade.sh "${UPGRADE_ARGS[@]}"
@@ -167,6 +185,16 @@ echo "==> [4/6] Cập nhật URL công khai HTTPS & CORS cho $DOMAIN"
 bash scripts/set-public-urls.sh "https://$DOMAIN"
 bash scripts/setup-apisix-routes.sh >/dev/null
 docker compose up -d caddy >/dev/null
+
+if [ "$FULL" = 1 ]; then
+  echo "  chờ dxos-clamav nạp cơ sở dữ liệu mẫu virus (tối đa ~5 phút lần đầu)..."
+  for i in $(seq 1 60); do
+    cs=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' dxos-clamav 2>/dev/null || echo none)
+    [ "$cs" = "healthy" ] && { echo "  dxos-clamav sẵn sàng (healthy)"; break; }
+    [ "$i" = 60 ] && { echo "CẢNH BÁO: dxos-clamav chưa healthy (trạng thái: $cs); xem docker logs dxos-clamav"; }
+    sleep 5
+  done
+fi
 
 if [ "$MODE" = "demo" ] && [ "$SEED" = 1 ]; then
   echo "==> [5/6] Nạp dữ liệu trình diễn mẫu (seed-demo.js)"

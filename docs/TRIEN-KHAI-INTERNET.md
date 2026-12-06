@@ -14,13 +14,13 @@ Nó liệt kê mục **ĐẠT**, **LƯU Ý** và **KHÔNG ĐẠT** (thoát mã 1
 ## 0. Triển khai nhanh trên VPS Ubuntu 24.04 (P.A Việt Nam / Cloud Server)
 
 1. **Chuẩn bị VPS & DNS:**
-   - Gói tối thiểu: **4 GB RAM / 2+ vCPU / 40+ GB SSD** cho chế độ gọn (`--mode demo`, ~1,03 GiB RAM) hoặc **8 GB RAM** cho chế độ đầy đủ có ClamAV quét virus (`--mode prod --full`).
-   - Trên trang quản trị tên miền (P.A Việt Nam), trỏ bản ghi DNS `A` của tên miền (ví dụ `langnghe.id.vn` hoặc `truyxuat.example.vn`) về IPv4 public của VPS.
+   - Gói tối thiểu: **4 GB RAM / 2+ vCPU / 40+ GB SSD** kèm **4 GB swap** (Cloud Server #2) chạy được cả chế độ gọn lẫn chế độ đầy đủ có ClamAV quét virus (`--mode demo --full --seed`, nhờ `deploy-vps.sh` build image trước rồi mới bật ClamAV); chọn **8 GB RAM** (Cloud Server #4) nếu cần thêm dư địa chịu tải nhiều người dùng hoặc bật Ollama AI.
+   - Trên trang quản trị tên miền (P.A Việt Nam), trỏ bản ghi DNS `A` của tên miền (ví dụ `langngheso.id.vn` hoặc `truyxuat.example.vn`) về IPv4 public của VPS.
    - Mở tường lửa chỉ 3 cổng cần thiết (`22` SSH, `80` HTTP cấp SSL, `443` HTTPS):
      ```bash
      sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw enable
      ```
-   - *(Nếu VPS có 4 GB RAM)* tạo thêm 4 GB swap để không tràn RAM khi build Next.js lần đầu:
+   - *(Bắt buộc nếu VPS có 4 GB RAM)* tạo thêm 4 GB swap trước khi chạy script để tránh tràn RAM lúc build và khi ClamAV nạp mẫu virus:
      ```bash
      sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
      echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
@@ -28,8 +28,11 @@ Nó liệt kê mục **ĐẠT**, **LƯU Ý** và **KHÔNG ĐẠT** (thoát mã 1
 2. **Cài Docker & chạy 1 lệnh triển khai tự động ([`scripts/deploy-vps.sh`](../scripts/deploy-vps.sh)):**
    ```bash
    git clone https://github.com/dochicongg-lang/langnghe-dx-os.git && cd langnghe-dx-os
-   # Bản trình diễn / chấm thi (giữ dữ liệu mẫu + tài khoản demo, Caddy HTTPS):
-   bash scripts/deploy-vps.sh truyxuat.example.vn --mode demo --seed
+   # Bản trình diễn / chấm thi ĐẦY ĐỦ (có ClamAV quét mã độc + MQTT Ed25519 + dữ liệu mẫu + HTTPS):
+   bash scripts/deploy-vps.sh langngheso.id.vn --mode demo --full --seed
+
+   # Hoặc bản trình diễn gọn (tắt ClamAV để nhẹ RAM tối đa):
+   bash scripts/deploy-vps.sh langngheso.id.vn --mode demo --seed
 
    # HOẶC bản vận hành thật (COMPLIANCE + bắt buộc ClamAV + khóa cổng nội bộ):
    bash scripts/deploy-vps.sh truyxuat.example.vn --mode prod --full
