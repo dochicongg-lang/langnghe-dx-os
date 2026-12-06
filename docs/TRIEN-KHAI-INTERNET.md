@@ -1,6 +1,6 @@
 # Triển khai lên Internet
 
-Tài liệu này là danh sách việc và các lệnh để đưa hệ thống ra Internet an toàn bằng **VPS Linux + Tên miền thật + Caddy HTTPS** (tự động cấp chứng chỉ Let's Encrypt).
+Tài liệu này là danh sách việc và các lệnh để đưa hệ thống ra Internet an toàn trên máy chủ Linux bằng **Caddy HTTPS** (tự động cấp chứng chỉ Let's Encrypt) hoặc qua tunnel tự quản lý.
 
 Đầu ra chính của việc kiểm tra mức sẵn sàng là công cụ rà soát:
 
@@ -11,35 +11,7 @@ node scripts/prod-check.js --env .env.production  # rà soát một tệp cấu 
 
 Nó liệt kê mục **ĐẠT**, **LƯU Ý** và **KHÔNG ĐẠT** (thoát mã 1 nếu còn mục không đạt), không sửa gì. Chạy trên máy phát triển sẽ báo nhiều mục không đạt: đó là đúng, vì máy phát triển cố ý dùng mật khẩu mẫu, `start-dev` và tài khoản thử.
 
-## 0. Triển khai nhanh trên VPS Ubuntu 24.04 (P.A Việt Nam / Cloud Server)
-
-1. **Chuẩn bị VPS & DNS:**
-   - Gói tối thiểu: **4 GB RAM / 2+ vCPU / 40+ GB SSD** kèm **4 GB swap** (Cloud Server #2) chạy được cả chế độ gọn lẫn chế độ đầy đủ có ClamAV quét virus (`--mode demo --full --seed`, nhờ `deploy-vps.sh` build image trước rồi mới bật ClamAV); chọn **8 GB RAM** (Cloud Server #4) nếu cần thêm dư địa chịu tải nhiều người dùng hoặc bật Ollama AI.
-   - Trên trang quản trị tên miền (P.A Việt Nam), trỏ bản ghi DNS `A` của tên miền (ví dụ `langngheso.id.vn` hoặc `truyxuat.example.vn`) về IPv4 public của VPS.
-   - Mở tường lửa chỉ 3 cổng cần thiết (`22` SSH, `80` HTTP cấp SSL, `443` HTTPS):
-     ```bash
-     sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw enable
-     ```
-   - *(Bắt buộc nếu VPS có 4 GB RAM)* tạo thêm 4 GB swap trước khi chạy script để tránh tràn RAM lúc build và khi ClamAV nạp mẫu virus:
-     ```bash
-     sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-     echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-     ```
-2. **Cài Docker & chạy 1 lệnh triển khai tự động ([`scripts/deploy-vps.sh`](../scripts/deploy-vps.sh)):**
-   ```bash
-   git clone https://github.com/dochicongg-lang/langnghe-dx-os.git && cd langnghe-dx-os
-   # Bản trình diễn / chấm thi ĐẦY ĐỦ (có ClamAV quét mã độc + MQTT Ed25519 + dữ liệu mẫu + HTTPS):
-   bash scripts/deploy-vps.sh langngheso.id.vn --mode demo --full --seed
-
-   # Hoặc bản trình diễn gọn (tắt ClamAV để nhẹ RAM tối đa):
-   bash scripts/deploy-vps.sh langngheso.id.vn --mode demo --seed
-
-   # HOẶC bản vận hành thật (COMPLIANCE + bắt buộc ClamAV + khóa cổng nội bộ):
-   bash scripts/deploy-vps.sh truyxuat.example.vn --mode prod --full
-   ```
-   Script sẽ tự đồng bộ `.env`, sinh mật khẩu mạnh ngẫu nhiên, ghi `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` (chuyển Keycloak sang `start` và khóa cổng `3000`/`8080`/`9080`/`9180` về `127.0.0.1`), dựng container, cập nhật Keycloak redirect URI & APISIX CORS, bật Caddy HTTPS và chạy kiểm tra cuối.
-
-## 1. Chuẩn bị thủ công (chi tiết cấu hình)
+## 1. Chuẩn bị
 
 - Máy chủ Linux có Docker Engine và Docker Compose v2, tối thiểu khoảng 4 GB RAM (ClamAV dùng 1 đến 2 GB), đĩa đủ cho dữ liệu và bản sao lưu.
 - Tên miền và bản ghi DNS trỏ về máy chủ (ví dụ `truyxuat.example.vn` cho giao diện, `dangnhap.example.vn` cho Keycloak, một tên cho cổng gác API nếu tách riêng).
@@ -88,7 +60,7 @@ Những thay đổi cấu hình phải làm cùng lúc:
 
 ### Việc còn cần cấu hình trước khi lên Internet thật
 
-1. **Vận hành thật vs Demo:** dùng `docker-compose.prod.yml` để chạy Keycloak ở chế độ `start` và khóa cổng nội bộ; nếu là **hệ thống thật** cần đặt `IOT_LOCK_MODE=COMPLIANCE` (`IOT_LOCK_CONFIRM_COMPLIANCE=yes`), bật ClamAV (`--profile full`, `CLAMAV_REQUIRED=true`), thay toàn bộ mật khẩu mẫu và xóa tài khoản thử (`node scripts/prod-check.js --env .env` không còn mục KHÔNG ĐẠT). (`scripts/deploy-vps.sh <tên-miền> --mode prod --full` tự làm các bước này.)
+1. **Vận hành thật vs Demo:** dùng `docker-compose.prod.yml` để chạy Keycloak ở chế độ `start` và khóa cổng nội bộ; nếu là **hệ thống thật** cần đặt `IOT_LOCK_MODE=COMPLIANCE` (`IOT_LOCK_CONFIRM_COMPLIANCE=yes`), bật ClamAV (`--profile full`, `CLAMAV_REQUIRED=true`), thay toàn bộ mật khẩu mẫu và xóa tài khoản thử (`node scripts/prod-check.js --env .env` không còn mục KHÔNG ĐẠT).
 2. **Máy chủ thư (SMTP):** nếu cần tính năng quên mật khẩu hoặc gửi cảnh báo qua email cho nghệ nhân/cán bộ.
 3. **Quan sát & kiểm thử tải:** chưa gắn giám sát bên ngoài (metrics/alerting tập trung) và chưa chạy kiểm thử tải thực tế theo quy mô địa phương.
 4. Trong realm Keycloak, địa chỉ `localhost` còn lại chỉ dùng cho cài đặt phát triển hoặc console MinIO vốn mặc định đã tắt (`docker-compose.console.yml`).
