@@ -6,6 +6,7 @@ Số `#n` là pull request trên GitHub.
 ## [1.0.1] - 2026-12-06
 
 ### Sửa
+- **Chuẩn hóa tác giả & đồng bộ tài liệu lịch sử:** Thêm `.mailmap` ánh xạ đúng tên tác giả `Nguyễn Hoàng` và gộp email `phantuan112`; đánh dấu rõ phần lưu trữ lịch sử trong `docs/KIEN-TRUC-VA-QUY-UOC.md` (gỡ nhắc TailAdmin); bổ sung lộ trình **Observability (Prometheus/Grafana)** và **GitOps (Argo CD/Flux CD)** vào `README.md`.
 - **Khôi phục màn hình chờ đĩa gốm (`LoadingPlate`):** Khôi phục `LoadingPlate` (đĩa gốm xoay + 4 ảnh nền làng nghề quét chéo, tự lùi về nền gradient nếu thiếu ảnh cục bộ) tại `AuthProvider.tsx` và trang chuyển hướng đăng nhập `/vao`.
 - **Khôi phục ảnh nền trang công khai kèm dự phòng SVG:** Bổ sung `fallbackSrc` và `eager` cho `frontend/src/components/Photo.tsx`; trang `/gioi-thieu` và `/verify/[code]` ưu tiên hiển thị ảnh chụp làng nghề (`/photos/hero-painter.jpg`, `/photos/craft-1.jpg`) khi có sẵn cục bộ và tự chuyển mượt sang hình vẽ SVG nguồn mở (`/illustrations/hero-workshop.svg`, `/illustrations/craft-generic.svg`) trên bản clone sạch không kèm thư mục ảnh.
 - **Hoàn thiện tài liệu & Proof of Freedom (`#105`):** Bổ sung bảng ánh xạ DX-OS 3 tầng & H-P-D-I, mục lục và badge Release trong `README.md`; thay `frontend/README.md` mặc định; cập nhật `THIRD-PARTY-NOTICES.md` (`pdfkit`), `NOTICE`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/adr/0002`, `docs/TRIEN-KHAI-INTERNET.md`, `openapi.yaml` và mẫu issue/PR; xóa `import` thừa ở `ho-so/page.tsx`.
