@@ -170,7 +170,7 @@ docker exec dxos-minio sh -c "mc alias set local http://localhost:9000 minioadmi
 
 (Dùng `MINIO_ROOT_USER` và `MINIO_ROOT_PASSWORD` trong `.env` của bạn nếu đã đổi.)
 
-Trang quản trị MinIO (xem tệp bằng giao diện) **mặc định KHÔNG được mở** vì nó đi thẳng vào MinIO mà không qua cổng gác. Cần dùng thì bật tạm cho quản trị viên (chỉ nghe trên chính máy chạy Docker): `docker compose -f docker-compose.yml -f docker-compose.console.yml up -d minio`, rồi mở http://localhost:9001, bấm **Keycloak SSO** và đăng nhập `tester`/`tester`. Dùng xong tắt lại bằng `docker compose up -d minio`.
+Trang quản trị MinIO (xem tệp bằng giao diện) **mặc định KHÔNG được mở** vì nó đi thẳng vào MinIO mà không qua cổng gác. Cần dùng thì bật tạm cho quản trị viên (chỉ nghe trên chính máy chạy Docker): `docker compose -f docker-compose.yml -f docker-compose.console.yml up -d minio`, rồi mở http://localhost:9001, bấm **Keycloak SSO** và đăng nhập bằng tài khoản `admin` (mật khẩu sinh trong `.env`). Dùng xong tắt lại bằng `docker compose up -d minio`.
 
 ## 9. Dừng và dọn dẹp
 
@@ -479,9 +479,9 @@ Hệ thống tự quét hồ sơ OCOP mỗi giờ (`NOTIFY_INTERVAL_MINUTES` tro
 
 Mỗi sự việc chỉ thông báo một lần; trạng thái "đã đọc" riêng cho từng người; thông báo gắn với một hợp tác xã không hiện cho người của hợp tác xã khác. Các ngưỡng nằm trong `config/ocop-profiles.json` (`communeReviewWorkingDays`, `renewalWindowDays`, khối `reminders`). Quản trị có thể quét ngay bằng `POST /api/trace/notifications/scan`. **Giới hạn:** ngày làm việc chỉ trừ thứ Bảy và Chủ nhật (chưa trừ ngày lễ); chưa gửi email (cần máy chủ SMTP). Kiểm chứng thật: `node scripts/check-notifications.js`.
 
-## 18. Hồ dữ liệu phân tích và truy vết nguồn gốc dữ liệu
+## 18. Kho dữ liệu phân tích và truy vết nguồn gốc dữ liệu
 
-Dữ liệu chính của hệ thống nằm ở PostgreSQL (đang dùng) và kho lưu trữ lạnh. Để phân tích nhanh mà không làm chậm hệ thống, quản trị có thể xuất bản sao dạng bảng cột (**Parquet**) sang MinIO (tiền tố `lake/` của bucket tệp) và chạy phân tích trên đó bằng **DuckDB**. Ở trang **Dữ liệu**, thẻ "Hồ dữ liệu phân tích":
+Dữ liệu chính của hệ thống nằm ở PostgreSQL (đang dùng) và kho lưu trữ lạnh. Để phân tích nhanh mà không làm chậm hệ thống, quản trị có thể xuất bản sao dạng bảng cột (**Parquet**) sang MinIO (tiền tố `lake/` của bucket tệp) và chạy phân tích trên đó bằng **DuckDB**. Ở trang **Dữ liệu**, thẻ "Kho dữ liệu phân tích":
 
 - Nút **Xuất dữ liệu sang hồ ngay** (hoặc tự động mỗi `LAKE_INTERVAL_HOURS` giờ, mặc định 24, 0 để tắt) tạo bốn bộ dữ liệu: hồ sơ OCOP, lịch sử xử lý (gộp cả tầng nóng và các tệp đã lưu trữ lạnh), mẻ nung có bằng chứng cảm biến, nhật ký kiểm toán (đã bỏ đường dẫn và địa chỉ IP).
 - Mỗi lần xuất tạo tệp **mới** (không ghi đè) và ghi **truy vết nguồn gốc**: dữ liệu lấy từ bảng nào, từ tệp lưu trữ nào (kèm mã kiểm tra), số dòng, mã kiểm tra của chính tệp Parquet. Tệp được đọc lại và đối chiếu mã trước khi ghi sổ; khi phân tích, mã trong sổ phải khớp tệp thật, nếu không truy vấn bị từ chối.

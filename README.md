@@ -1,17 +1,20 @@
 # Làng Nghề Số (`langnghe-dx-os`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/dochicongg-lang/langnghe-dx-os?color=orange)](https://github.com/dochicongg-lang/langnghe-dx-os/releases)
 [![CI](https://github.com/dochicongg-lang/langnghe-dx-os/actions/workflows/ci.yml/badge.svg)](https://github.com/dochicongg-lang/langnghe-dx-os/actions/workflows/ci.yml)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539.svg)](openapi.yaml)
 [![Standards: GS1 Digital Link · EPCIS 2.0](https://img.shields.io/badge/Standards-GS1%20Digital%20Link%20%C2%B7%20EPCIS%202.0-0055A4.svg)](services/trace-api/gs1.js)
 [![PoF: SPDX Verified](https://img.shields.io/badge/Proof%20of%20Freedom-SPDX%20Verified-brightgreen.svg)](THIRD-PARTY-NOTICES.md)
 
-Nền tảng chuyển đổi số **mã nguồn mở thuần túy (100% Open-Core / Proof of Freedom)** cho hệ sinh thái **làng nghề và hồ sơ OCOP**, xây dựng theo kiến trúc **DX-OS 3 tầng** kết hợp **Zero-Trust API Gateway**, **chuẩn truy xuất TCVN 13274 / GS1 Digital Link & EPCIS 2.0**, **quy trình BPMN 2.0 trên Flowable**, và **chống gian lận dữ liệu IoT bằng chữ ký số Ed25519 + phân tích đường cong nhiệt (Heat Work / DTW)**.
+Nền tảng chuyển đổi số **mã nguồn mở thuần túy (100% Open-Core / Proof of Freedom)** cho hệ sinh thái **làng nghề và hồ sơ OCOP**, giải quyết trực tiếp **3 nút thắt thực tế**: (1) **người mua** khó kiểm chứng nguồn gốc chống giả khi quét QR, (2) **hợp tác xã và Hội đồng OCOP** thiếu công cụ số hóa quy trình lập–duyệt–lưu vết hồ sơ theo chuẩn **BPMN 2.0**, và (3) **nghệ nhân** cần sổ thu chi riêng tư kèm xu hướng thị trường ẩn danh. Hệ thống xây dựng theo kiến trúc **DX-OS 3 tầng** kết hợp **Zero-Trust API Gateway**, **chuẩn truy xuất TCVN 13274 / GS1 Digital Link & EPCIS 2.0**, và **chống gian lận dữ liệu IoT bằng chữ ký số Ed25519 + phân tích đường cong nhiệt (Heat Work / DTW)**.
 
 > **Live Demo trên Internet (Tailscale Funnel — mở 100% qua HTTPS):**
 > - **Địa chỉ trực tiếp:** `https://langngheso.taila6a8ac.ts.net` *(hỗ trợ quét QR trực tiếp bằng điện thoại 4G)*
 > - **Trang công khai:** [`/gioi-thieu`](https://langngheso.taila6a8ac.ts.net/gioi-thieu) · [`/san-pham`](https://langngheso.taila6a8ac.ts.net/san-pham) · [`/ho-so`](https://langngheso.taila6a8ac.ts.net/ho-so) · [`/verify/GOM-BT-0001`](https://langngheso.taila6a8ac.ts.net/verify/GOM-BT-0001) · [GS1 Digital Link](https://langngheso.taila6a8ac.ts.net/01/08936756350132/10/GOM-BT-0001) · [OpenAPI Scalar Docs](https://langngheso.taila6a8ac.ts.net/api/public/trace/docs)
 > - **Tài khoản thử nhanh:** `gom` / `gom` *(Nghệ nhân Gốm Bát Tràng — đầy đủ Sổ thu chi, VietQR, hồ sơ OCOP & Trợ lý AI)* · `lua` / `lua` *(Nghệ nhân Lụa Vạn Phúc — dùng đối chứng cách ly dữ liệu HTX)*
+
+**Mục lục:** [1. Multi-tenant](#1-mô-hình-triển-khai-multi-tenant-cấp-tỉnh--liên-minh-htx) · [2. Khởi chạy Lite/Full](#2-khởi-chạy-nhanh-2-chế-độ-lite-vs-full) · [3. Kiến trúc Zero-Trust](#3-kiến-trúc-zero-trust--dòng-dữ-liệu) · [4. Điểm khác biệt kỹ thuật](#4-điểm-khác-biệt-kỹ-thuật) · [5. Giao diện](#5-giao-diện-hệ-thống-docsscreenshots) · [6. Kiểm thử & Triển khai](#6-kiểm-thử--lưu-ý-triển-khai) · [7. Lộ trình cộng đồng](#7-lộ-trình-phát-triển-cộng-đồng-roadmap) · [Quản trị & Giấy phép](#kiến-trúc-quản-trị--giấy-phép)
 
 ---
 
@@ -196,4 +199,5 @@ node scripts/check-ledger-trends.js               # Sổ thu chi xưởng, Zero-
 
 - **Quyết định kiến trúc (ADR) & Đo đạc:** [`docs/adr/`](docs/adr/README.md) · [`docs/BENCHMARK-VA-KIEM-CHUNG.md`](docs/BENCHMARK-VA-KIEM-CHUNG.md) · Ví dụ mở rộng ngành thứ 3: [`docs/examples/sector-che-thai-nguyen/`](docs/examples/sector-che-thai-nguyen/README.md)
 - **Bảo mật & Cộng đồng:** [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Phát hành & Chuỗi cung ứng (SBOM):** [GitHub Releases](https://github.com/dochicongg-lang/langnghe-dx-os/releases) *(gói `.tar.gz` chuẩn LF, CycloneDX SBOM & `SHA256SUMS.txt`)* · [`CITATION.cff`](CITATION.cff)
 - **Giấy phép Apache 2.0:** [`LICENSE`](LICENSE) · [`NOTICE`](NOTICE) · [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) · [`CHANGELOG.md`](CHANGELOG.md)

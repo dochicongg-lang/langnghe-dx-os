@@ -2,7 +2,6 @@
 // Copyright 2026 The Làng Nghề Số contributors
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import PublicFooter from "@/components/PublicFooter";
