@@ -48,11 +48,11 @@ Thay vì kiểm tra đơn thuần "chức năng chạy được khi nhập đún
 ## 3. Kiểm thử Tự động Cục bộ & CI
 
 Lệnh kiểm chứng hiện tại (đã chạy đạt trên commit trước khi mở PR):
-- **Backend Unit Tests:** `cd services/trace-api && npm test` — **253 / 253 bài test đạt** (248 bài ngoài `scan.test.js` + 5 bài trong `scan.test.js`).
+- **Backend Unit Tests:** `cd services/trace-api && npm test` — **264 / 264 bài test đạt** (259 bài ngoài `scan.test.js` + 5 bài trong `scan.test.js`).
 - **Frontend TypeScript & Lint:** `cd frontend && npx tsc --noEmit && npx eslint src` — **0 lỗi**.
 - **Proof of Freedom & Chuẩn mở:**
   - `node scripts/add-license-headers.js --check` — 100% tệp mã có `SPDX-License-Identifier: Apache-2.0`.
-  - `node scripts/check-licenses.js` — kiểm tra đồng bộ **11 Docker images**, **3 phông chữ** (`Cormorant Garamond`, `Be Vietnam Pro`, `Geist Mono`), **18 phụ thuộc `trace-api`** và **384 phụ thuộc `frontend`**.
+  - `node scripts/check-licenses.js` — kiểm tra đồng bộ **11 Docker images**, **3 phông chữ** (`Cormorant Garamond`, `Be Vietnam Pro`, `Geist Mono`), **30 phụ thuộc `trace-api`** và **384 phụ thuộc `frontend`**.
   - `node scripts/validate-schemas.js` — toàn bộ `config/*.json` và ví dụ mở rộng ngành thứ 3 (`docs/examples/sector-che-thai-nguyen/`) khớp `schemas/*.schema.json`, và `openapi.yaml` (`3.1.0`) hợp lệ.
   - `bash scripts/make-release-archive.sh --check` — kiểm tra gói phát hành sạch CRLF và không chứa tệp cấm.
 - **CI Ubuntu Linux (`ubuntu-latest`):** Cả job kiểm tra tĩnh (`checks`) và job `Kiểm thử tích hợp Docker thật (Zero-Trust, OCOP BPMN, Audit, Sổ thu chi, Trợ lý AI)` đều tự động dựng Compose trên GitHub Actions (chạy `demo-zero-trust.js`, `check-ocop-flow.js`, `check-audit-log.js`, `seed-demo.js`, `check-ledger-trends.js`, `check-assistant-agent.js`) và PASS.

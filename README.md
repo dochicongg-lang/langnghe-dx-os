@@ -8,6 +8,11 @@
 
 Nền tảng chuyển đổi số **mã nguồn mở thuần túy (100% Open-Core / Proof of Freedom)** cho hệ sinh thái **làng nghề và hồ sơ OCOP**, xây dựng theo kiến trúc **DX-OS 3 tầng** kết hợp **Zero-Trust API Gateway**, **chuẩn truy xuất TCVN 13274 / GS1 Digital Link & EPCIS 2.0**, **quy trình BPMN 2.0 trên Flowable**, và **chống gian lận dữ liệu IoT bằng chữ ký số Ed25519 + phân tích đường cong nhiệt (Heat Work / DTW)**.
 
+> **Live Demo trên Internet (Tailscale Funnel — mở 100% qua HTTPS):**
+> - **Địa chỉ trực tiếp:** `https://langngheso.taila6a8ac.ts.net` *(hỗ trợ quét QR trực tiếp bằng điện thoại 4G)*
+> - **Trang công khai:** [`/gioi-thieu`](https://langngheso.taila6a8ac.ts.net/gioi-thieu) · [`/san-pham`](https://langngheso.taila6a8ac.ts.net/san-pham) · [`/ho-so`](https://langngheso.taila6a8ac.ts.net/ho-so) · [`/verify/GOM-BT-0001`](https://langngheso.taila6a8ac.ts.net/verify/GOM-BT-0001) · [GS1 Digital Link](https://langngheso.taila6a8ac.ts.net/01/08936756350132/10/GOM-BT-0001) · [OpenAPI Scalar Docs](https://langngheso.taila6a8ac.ts.net/api/public/trace/docs)
+> - **Tài khoản thử nhanh:** `gom` / `gom` *(Nghệ nhân Gốm Bát Tràng — đầy đủ Sổ thu chi, VietQR, hồ sơ OCOP & Trợ lý AI)* · `lua` / `lua` *(Nghệ nhân Lụa Vạn Phúc — dùng đối chứng cách ly dữ liệu HTX)*
+
 ---
 
 ## 1. Mô hình triển khai Multi-tenant (Cấp Tỉnh / Liên minh HTX)
@@ -110,6 +115,17 @@ flowchart LR
 1. **Không giữ quyền tối cao ở tầng ứng dụng:** `trace-api` đọc bucket IoT bằng tài khoản chỉ-đọc `TRACE_S3_USER` (tuyệt đối không dùng `MINIO_ROOT_USER`).
 2. **Bảo vệ Flowable & MinIO đa lớp:** Flowable không mở cổng ra host; `trace-api` chỉ gọi được đúng 3 thao tác quy trình OCOP qua cổng nội bộ APISIX `:9081` ([`apisix/`](apisix/)). Mọi truy cập S3 trực tiếp vào bucket nhạy cảm đều bị IAM policy từ chối, và APISIX chặn header gỡ khóa `Governance`.
 
+### Bảng công nghệ & chuẩn mở cốt lõi
+
+| Tầng | Thành phần mã nguồn mở | Giấy phép OSI | Vai trò |
+|---|---|---|---|
+| **Giao diện** | Next.js 16 + React 19 + Tailwind CSS | MIT | Ứng dụng web đa vai trò, PWA quét QR & đồ thị |
+| **API Gateway & Định danh** | Apache APISIX 3.9 + Lua · Keycloak 26 | Apache-2.0 | Xác thực OIDC/MFA/STS, phân quyền & bảo vệ WORM |
+| **Quy trình nghiệp vụ** | Flowable BPMN 2.0 | Apache-2.0 | Luồng sơ duyệt, timer nhắc hạn P12D/P15D & Hội đồng |
+| **Dịch vụ lõi & Phân tích** | Node.js 22 (`trace-api`) · DuckDB · PostgreSQL 16 · MinIO | Apache-2.0 / MIT / PostgreSQL / AGPL-3.0 | REST API, truy xuất nguồn gốc, Lakehouse k-anonymity & WORM |
+| **Biên IoT & An toàn tệp** | Eclipse Mosquitto · Ed25519 · ClamAV 1.4 | EPL-2.0 / GPL-2.0 | Thu nhận telemetry có chữ ký số & quét mã độc tệp đính kèm |
+| **Chuẩn liên thông** | OpenAPI 3.1 · JSON Schema · TCVN 13274 / GS1 Digital Link · EPCIS 2.0 · VietQR NAPAS EMVCo · XML QĐ 1450 | Chuẩn mở | Đặc tả API, tem truy xuất quốc gia, đối soát & hóa đơn |
+
 ---
 
 ## 4. Điểm khác biệt kỹ thuật
@@ -146,7 +162,7 @@ flowchart LR
 
 ```bash
 # Kiểm tra tĩnh, chuẩn mở & Proof of Freedom (không cần Docker)
-cd services/trace-api && npm test                 # 248+ unit test
+cd services/trace-api && npm test                 # 264 unit test
 cd frontend && npx tsc --noEmit && npx eslint src # Kiểu TypeScript & ESLint
 node scripts/add-license-headers.js --check       # 100% tệp mã có SPDX Apache-2.0
 node scripts/check-licenses.js                    # Kiểm tra giấy phép Docker, font & NPM
@@ -167,6 +183,14 @@ node scripts/check-ledger-trends.js               # Sổ thu chi xưởng, Zero-
 - **Trạng thái đối chiếu cấu hình (`verified`):** Bộ khung OCOP trong [`config/ocop-profiles.json`](config/ocop-profiles.json) (`hanoi-2026`) đã đối chiếu khung Quyết định 26/2026/QĐ-TTg & Quyết định 3488/QĐ-UBND (`"verified": true`; trừ `reminders` và `attachments` là tham số vận hành của nền tảng). Các ngưỡng kỹ thuật trong [`config/kiln-profiles.json`](config/kiln-profiles.json) và mẫu sổ/kênh bán trong [`config/ledger-profiles.json`](config/ledger-profiles.json) vẫn giữ trạng thái `"verified": false` để đơn vị vận hành tự đối chiếu với nghệ nhân và cơ quan thuế địa phương trước khi áp dụng chính thức.
 - **Ranh giới pháp lý:** Hệ thống **hỗ trợ lập, sơ duyệt, chấm điểm Hội đồng và theo dõi hồ sơ OCOP**, không thay thế giấy chứng nhận OCOP của cơ quan nhà nước có thẩm quyền. Trang công khai luôn tách bạch rõ kết quả OCOP chính thức và xác nhận dữ liệu của nền tảng.
 - **Triển khai Internet thật:** Đổi toàn bộ mật khẩu mặc định, tắt/xóa tài khoản thử, bật MinIO Object Lock chế độ `COMPLIANCE`, bật `CLAMAV_REQUIRED=true` (`--profile full`), chạy HTTPS qua Caddy (`--profile prod` hoặc `--profile full`) và vượt qua kiểm tra `node scripts/prod-check.js`. Xem thêm [`docs/TRIEN-KHAI-INTERNET.md`](docs/TRIEN-KHAI-INTERNET.md) và [`docs/HUONG-DAN-CHAY.md`](docs/HUONG-DAN-CHAY.md).
+
+## 7. Lộ trình phát triển cộng đồng (Roadmap)
+
+- **Ngắn hạn (`v1.1`):** Bổ sung kênh gửi liên kết mời qua Email/Zalo OA, bổ sung bước cán bộ HTX xác thực từng công đoạn sản xuất, và mở rộng thư viện mẫu ngành nghề cộng đồng (mây tre đan, sơn mài, chè đặc sản qua `config/sectors.json`).
+- **Trung hạn (`v1.2`):** Triển khai bộ cảm biến nhiệt độ thực tế (ESP32 + cặp nhiệt điện + chữ ký số Ed25519) tại xưởng mẫu để hiệu chuẩn `kiln-profiles.json` (`verified: true`) và chuẩn hóa kết nối cổng truy xuất quốc gia.
+- **Dài hạn (`v2.0`):** Đóng gói Helm Chart / Kubernetes cho triển khai cụm liên tỉnh, mở cơ chế đóng góp hồ sơ địa phương mới qua hệ thống plugin JSON Schema theo quy trình [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+---
 
 ## Kiến trúc, Quản trị & Giấy phép
 
