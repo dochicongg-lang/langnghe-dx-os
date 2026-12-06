@@ -2,5 +2,18 @@
 # Copyright 2026 The Làng Nghề Số contributors
 {$CADDY_DOMAIN:localhost} {
 	encode gzip zstd
-	reverse_proxy frontend:3000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	@keycloak_public {
+		path /realms/{$KEYCLOAK_REALM:dxos}/* /resources/*
+	}
+	handle @keycloak_public {
+		reverse_proxy keycloak:8080
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
 }

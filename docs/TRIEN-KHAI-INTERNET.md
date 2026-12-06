@@ -1,11 +1,11 @@
 # Triển khai lên Internet
 
-Tài liệu này là danh sách việc và các lệnh để đưa hệ thống ra Internet an toàn. **Hệ thống mới được chạy thật trên máy phát triển, chưa từng triển khai lên Internet**, nên tài liệu nêu rõ cả phần đã kiểm chứng và phần còn phải làm.
+Tài liệu này là danh sách việc và các lệnh để đưa hệ thống ra Internet an toàn trên máy chủ Linux bằng **Caddy HTTPS** (tự động cấp chứng chỉ Let's Encrypt) hoặc qua tunnel tự quản lý.
 
-Đầu ra chính của việc chuẩn bị là công cụ rà soát:
+Đầu ra chính của việc kiểm tra mức sẵn sàng là công cụ rà soát:
 
 ```bash
-node scripts/prod-check.js                      # rà soát .env hiện tại và trạng thái Keycloak đang chạy
+node scripts/prod-check.js                      # rà soát .env hiện tại, docker-compose.prod.yml (nếu có) và Keycloak
 node scripts/prod-check.js --env .env.production  # rà soát một tệp cấu hình sẽ dùng khi triển khai
 ```
 
@@ -40,7 +40,7 @@ COMPLIANCE **không hoàn tác**: tệp đã ghi không ai xóa được trướ
 
 ## 4. HTTPS và địa chỉ công khai
 
-Hệ thống đã kèm sẵn mẫu proxy HTTPS **Caddy** (tự cấp chứng chỉ Let's Encrypt) tại `caddy/Caddyfile` (bật qua `--profile prod` hoặc `--profile full`, đặt `CADDY_DOMAIN` trong `.env` trỏ tới `frontend:3000`; Next.js chuyển tiếp cùng gốc cho `/api/public/trace/*` và `/realms/<realm>/*`). Nếu cần tách tên miền riêng cho giao diện, Keycloak và APISIX, có thể cấu hình thêm Caddy theo mẫu:
+Hệ thống đã kèm sẵn cấu hình ghi đè [`docker-compose.prod.yml`](../docker-compose.prod.yml) và proxy HTTPS **Caddy** (tự cấp chứng chỉ Let's Encrypt) tại [`caddy/Caddyfile`](../caddy/Caddyfile) (bật qua `--profile prod` hoặc `--profile full`, đặt `CADDY_DOMAIN` trong `.env`). Caddy chuyển thẳng `/realms/<realm>/*` và `/resources/*` sang `keycloak:8080`, còn lại trỏ tới `frontend:3000`, đồng thời khóa cổng nội bộ `3000`, `8080`, `9080`, `9180` về `127.0.0.1`. Nếu cần tách tên miền riêng cho giao diện, Keycloak và APISIX, có thể cấu hình thêm Caddy theo mẫu:
 
 ```
 truyxuat.example.vn { reverse_proxy frontend:3000 }
@@ -52,15 +52,15 @@ Những thay đổi cấu hình phải làm cùng lúc:
 
 | Việc | Cách làm |
 |---|---|
-| Địa chỉ công khai của Keycloak | đặt `KC_HOSTNAME_URL=https://dangnhap.example.vn` trong `.env` (đã tham số hóa trong `docker-compose.yml`); cần thêm biến proxy của Keycloak (`KC_PROXY_HEADERS=xforwarded`) trong tệp ghi đè compose của bạn |
+| Địa chỉ công khai của Keycloak | đặt `KC_HOSTNAME_URL=https://<tên-miền>` trong `.env` (đã tham số hóa trong `docker-compose.yml` và kèm `KC_PROXY_HEADERS=xforwarded`, `KC_HTTP_ENABLED=true` trong `docker-compose.prod.yml`) |
 | Client đăng nhập của giao diện | `bash scripts/set-public-urls.sh https://truyxuat.example.vn` (cập nhật đường dẫn quay lại, nguồn được phép gọi, đường dẫn sau đăng xuất; đã kiểm chứng chạy đúng và đảo ngược được) |
 | CORS của cổng gác | đặt `FRONTEND_ORIGIN=https://truyxuat.example.vn` trong `.env`, rồi `bash scripts/setup-apisix-routes.sh` |
 | Địa chỉ cho giao diện (khi tách tên miền) | đặt các biến `NEXT_PUBLIC_KEYCLOAK_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_PUBLIC_BASE_URL` (nội dung mã QR) rồi dựng lại container `dxos-frontend` (`docker compose --profile prod up -d --build`) |
-| Chế độ chạy của Keycloak | thay `start-dev` bằng `start` kèm HTTPS và tên miền trong tệp ghi đè compose (xem tài liệu Keycloak "production configuration") |
+| Chế độ chạy của Keycloak | `docker-compose.prod.yml` đã thay `start-dev` bằng `start --import-realm` kèm proxy HTTPS và tên miền |
 
 ### Việc còn cần cấu hình trước khi lên Internet thật
 
-1. **Chế độ sản xuất của Keycloak & xoay vòng bí mật:** chuyển Keycloak từ `start-dev` sang `start`, đặt `IOT_LOCK_MODE=COMPLIANCE` (`IOT_LOCK_CONFIRM_COMPLIANCE=yes`), bật ClamAV (`--profile full`, `CLAMAV_REQUIRED=true`), thay toàn bộ mật khẩu mẫu và xóa tài khoản thử (`node scripts/prod-check.js --env .env` không còn mục KHÔNG ĐẠT).
+1. **Vận hành thật vs Demo:** dùng `docker-compose.prod.yml` để chạy Keycloak ở chế độ `start` và khóa cổng nội bộ; nếu là **hệ thống thật** cần đặt `IOT_LOCK_MODE=COMPLIANCE` (`IOT_LOCK_CONFIRM_COMPLIANCE=yes`), bật ClamAV (`--profile full`, `CLAMAV_REQUIRED=true`), thay toàn bộ mật khẩu mẫu và xóa tài khoản thử (`node scripts/prod-check.js --env .env` không còn mục KHÔNG ĐẠT).
 2. **Máy chủ thư (SMTP):** nếu cần tính năng quên mật khẩu hoặc gửi cảnh báo qua email cho nghệ nhân/cán bộ.
 3. **Quan sát & kiểm thử tải:** chưa gắn giám sát bên ngoài (metrics/alerting tập trung) và chưa chạy kiểm thử tải thực tế theo quy mô địa phương.
 4. Trong realm Keycloak, địa chỉ `localhost` còn lại chỉ dùng cho cài đặt phát triển hoặc console MinIO vốn mặc định đã tắt (`docker-compose.console.yml`).
@@ -74,8 +74,8 @@ Những thay đổi cấu hình phải làm cùng lúc:
 
 ## 6. Vận hành
 
-- **Sao lưu:** đặt lịch `bash scripts/backup.sh --keep 7` (cron), đưa bản sao lưu ra khỏi máy chủ (chứa `.env`). Thử khôi phục định kỳ trên máy khác.
-- **Tự phục hồi:** `bash scripts/heal.sh` định kỳ (xem `docs/HUONG-DAN-CHAY.md`, mục 13).
+- **Sao lưu định kỳ (cron hàng ngày lúc 02:30):** `30 2 * * * cd /root/langnghe-dx-os && bash scripts/backup.sh --keep 7 >> /var/log/dxos-backup.log 2>&1` (đưa bản sao lưu ra khỏi máy chủ vì có chứa `.env`, thử khôi phục định kỳ trên máy khác).
+- **Tự phục hồi (cron mỗi 5 phút):** `*/5 * * * * cd /root/langnghe-dx-os && bash scripts/heal.sh >> /var/log/dxos-heal.log 2>&1` (xem [`docs/HUONG-DAN-CHAY.md`](HUONG-DAN-CHAY.md), mục 13).
 - **Nhật ký kiểm toán:** đã chống sửa lén và được neo định kỳ vào bucket có khóa; kiểm tra toàn vẹn ở trang Data.
 - **Nâng cấp:** `git pull`, rồi `bash scripts/upgrade.sh` (an toàn chạy lại; tự restart cổng gác để nhận cấu hình mới).
 

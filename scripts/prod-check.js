@@ -63,9 +63,32 @@ function audit(env, ctx = {}) {
   else add("ok", "keycloak-hostname", `Keycloak có địa chỉ công khai HTTPS: ${env.KC_HOSTNAME_URL}`);
 
   if (ctx.composeText !== undefined) {
-    if (/command:\s*start-dev/.test(ctx.composeText)) add("fail", "keycloak-dev", "Keycloak đang chạy ở chế độ phát triển (start-dev): bộ nhớ đệm giao diện tắt, không dùng cho sản xuất; cần chế độ start với HTTPS và tên miền");
+    const override = ctx.composeOverrideText ?? "";
+    const prodStart = /^\s*command:\s*start(?!-dev)(\s|$)/m.test(override);
+    if (!prodStart && /command:\s*start-dev/.test(ctx.composeText)) add("fail", "keycloak-dev", "Keycloak đang chạy ở chế độ phát triển (start-dev): bộ nhớ đệm giao diện tắt, không dùng cho sản xuất; cần chế độ start với HTTPS và tên miền");
     else add("ok", "keycloak-dev", "Keycloak không chạy ở chế độ start-dev");
-    const open = [...ctx.composeText.matchAll(/^\s+-\s+"(?!127\.0\.0\.1:)(\$\{[A-Z_]+\}|\d+):(\d+)"/gm)].map((m) => m[1].replace(/[${}]/g, ""));
+
+    const localRe = /^\s+-\s+"127\.0\.0\.1:(\$\{([A-Z0-9_]+)(?::-[^}]+)?\}|\d+):(\d+)(?:\/[a-z]+)?"/gm;
+    const overriddenVars = new Set();
+    const overriddenTargets = new Set();
+    for (const m of override.matchAll(localRe)) {
+      if (m[2]) overriddenVars.add(m[2]);
+      if (m[3]) overriddenTargets.add(m[3]);
+    }
+
+    const openRe = /^\s+-\s+"(?!127\.0\.0\.1:)(\$\{([A-Z0-9_]+)(?::-[^}]+)?\}|\d+):(\d+)(?:\/[a-z]+)?"/gm;
+    const openSet = new Set();
+    for (const text of [ctx.composeText, override]) {
+      for (const m of text.matchAll(openRe)) {
+        const host = m[1];
+        const varName = m[2];
+        const target = m[3];
+        if (host === "80" || host === "443" || target === "80" || target === "443") continue;
+        if ((varName && overriddenVars.has(varName)) || overriddenTargets.has(target)) continue;
+        openSet.add(varName ?? host);
+      }
+    }
+    const open = [...openSet];
     if (open.length) add("warn", "open-ports", `Các cổng đang mở ra mọi địa chỉ máy chủ: ${open.join(", ")}. Khi triển khai thật chỉ mở 443 (và 80 để cấp chứng chỉ), đặt cổng gác và Keycloak sau proxy HTTPS`);
   }
 
@@ -120,7 +143,11 @@ if (require.main === module) {
   const i = process.argv.indexOf("--env");
   const file = i > 0 ? process.argv[i + 1] : ".env";
   const env = Object.fromEntries(fs.readFileSync(file, "utf8").split(/\r?\n/).map((l) => l.match(/^([A-Za-z_]\w*)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
-  const findings = audit(env, { composeText: fs.readFileSync("docker-compose.yml", "utf8"), keycloakUsers: i > 0 ? null : keycloakUsers(env) });
+  const cIdx = process.argv.indexOf("--compose");
+  const composeParts = String(env.COMPOSE_FILE ?? "").split(/[:;]/).map((s) => s.trim()).filter(Boolean);
+  const overridePath = cIdx > 0 ? process.argv[cIdx + 1] : (composeParts.includes("docker-compose.prod.yml") && fs.existsSync("docker-compose.prod.yml") ? "docker-compose.prod.yml" : null);
+  const composeOverrideText = overridePath ? fs.readFileSync(overridePath, "utf8") : undefined;
+  const findings = audit(env, { composeText: fs.readFileSync("docker-compose.yml", "utf8"), composeOverrideText, keycloakUsers: i > 0 ? null : keycloakUsers(env) });
   const icon = { ok: "ĐẠT     ", fail: "KHÔNG ĐẠT", warn: "LƯU Ý    " };
   console.log(`Rà soát mức sẵn sàng đưa lên Internet (${file})\n`);
   for (const f of findings) console.log(`${icon[f.level]}  ${f.msg}`);
